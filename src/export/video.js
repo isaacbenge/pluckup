@@ -34,7 +34,7 @@ export async function videoFile(s,theme,plan,renderer,progress) {
   const ctx = canvas.getContext('2d');
   const step = RATE/frameRate;
   const map=s.timeline;
-  const names=s.tracks.filter(t=>t.audible&&t.patch.volume).map(t=>INSTRUMENTS[t.instrument].label);
+  const names=s.tracks.filter(t=>t.audible&&t.patch.volume).map(t=>t.board?.name??INSTRUMENTS[t.instrument].label);
   const mix=names.length>3?names.length+' instruments':names.join(' + ')||'Silent';
   let first = -1;
   for (let frame=0;frame<plan.frames;frame+=step) {

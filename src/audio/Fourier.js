@@ -1,5 +1,4 @@
-// Radix-2 transform of a Hann-windowed frame. Used only for inspecting the
-// final mix, so cancellation is visible separately from the source layers.
+// Radix-2 transform shared by the mix display and the instrument analyzer.
 export class Fourier {
   constructor(size = 4096) {
     if (size < 2 || (size & (size-1))) throw new Error('Expected a power of two');
@@ -26,6 +25,23 @@ export class Fourier {
       re[reverse[i]]=(signal[start+i]??0)*window[i];
       im[i]=0;
     }
+    this.transform();
+  }
+  // Invert a modified spectrum to reconstruct a window for overlap-add.
+  inverse() {
+    const {size,re,im,reverse}=this;
+    for(let i=0;i<size;i++) {
+      const j=reverse[i];
+      if(i>j)continue;
+      const a=re[i],b=im[i];
+      re[i]=re[j];im[i]=-im[j];re[j]=a;im[j]=-b;
+    }
+    this.transform();
+    for(let i=0;i<size;i++)re[i]/=size;
+    return re;
+  }
+  transform() {
+    const {size,re,im,sin,cos}=this;
     for(let half=1;half<size;half*=2) {
       const step=size/(2*half);
       for(let base=0;base<size;base+=half*2) {

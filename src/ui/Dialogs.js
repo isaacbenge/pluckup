@@ -2,6 +2,7 @@ import {initialSettings,fields} from '../music/timeline.js';
 import {LAYER,MACROS,TEMPO,INSTRUMENTS,previewPitch,pitchName} from '../music/definitions.js';
 import {spectrum,component,limit} from '../audio/synthesis.js';
 import {button,keyOptions,meterOptions,meterValue} from './layout.js';
+import {safeText} from '../music/workshop.js';
 import {icon} from './icons.js';
 import {surface} from './Score.js';
 
@@ -89,10 +90,12 @@ export class Dialogs {
       this.dialog.close();
     };
   }
-  addStaff(add) {
+  addStaff(add,workshop) {
     this.show('Add staff',`<p>Choose an instrument. All staves share one key, time signature and tempo.</p>
+      <button id="makeInstrument"><img src="./assets/workshop.svg" alt=""><span><b>Instrument Workshop</b>Make an instrument from a recording</span>${icon('right',18)}</button>
       <div class="instrumentGrid">${Object.entries(INSTRUMENTS).map(([id,info])=>`<button data-add="${id}">
         <img src="./assets/${id}.svg" alt="">${info.label}</button>`).join('')}</div>`,true);
+    $('#makeInstrument').onclick=workshop;
     for(const button of this.body.querySelectorAll('[data-add]')) button.onclick=()=>{
       this.dialog.close();
       add(button.dataset.add);
@@ -101,7 +104,7 @@ export class Dialogs {
   removeStaff(id) {
     const {tracks,rows}=this.api.getSnapshot();
     const index=tracks.findIndex(t=>t.id===id);
-    const label=INSTRUMENTS[tracks[index].instrument].label;
+    const label=safeText(tracks[index].board?.name??INSTRUMENTS[tracks[index].instrument].label);
     const remove=()=>this.api.removeTrack(id);
     if(!rows.get(id).length) return remove();
     this.show('Remove staff?',`<p>Remove staff ${index+1} (${label}) and its notes and rests? You can undo this change.</p>
@@ -113,6 +116,7 @@ export class Dialogs {
   }
   guide() {
     this.show('Quick guide',`<p><b>Staves.</b> Add staff creates another row in the same song. Click the instrument name to switch sounds or Instrument Settings to shape it. M mutes a row. S solos one or more rows. Both affect playback and exports. Click Tone field to see the mix.</p>
+    <p><b>Instrument Workshop.</b> Under Add staff or Instrument Settings, select a sound, trim up to 3 seconds and compare the cleanup. Shape the suggested family, listen to the keys or pads, then apply. Pads enter notes in Draw mode. Select mode lets you audition them. Save a portable instrument for other projects.</p>
     <p><b>Write.</b> Pick a duration (1–8) and click a line or space. D draws, V selects, E erases and R toggles rests. Add different pitches at the same time for a chord. Rests clear overlapping notes on that staff.</p>
     <p><b>Edit.</b> Drag a note or select it and use ↑ ↓ for semitones, ← → for timing, or Delete. In Select mode a duration changes the selected event. Zoom in for short notes.</p>
     <p><b>Select.</b> Press V and drag a box from an empty area. Shift-click adds or removes notes. Ctrl or ⌘ + A selects the active staff. Copy to another staff by clicking its number before pasting. Copy with Ctrl or ⌘ + C, click the ruler to set the destination and paste with Ctrl or ⌘ + V. Each paste advances the cursor.</p>
@@ -151,7 +155,7 @@ export class Dialogs {
   toneEditor(offset=0) {
     const {track}=this.api.getSnapshot();
     const {layers}=track.patch;
-    const midi=previewPitch(track.instrument);
+    const midi=previewPitch(track);
     const max=MACROS.harmonics[2];
     this.show('Tone editor',`<canvas id="tonePreview"></canvas>
     <div class="layerActions">
@@ -194,11 +198,11 @@ export class Dialogs {
   drawWaves() {
     const {c,w,h}=surface($('#tonePreview'));
     const {track}=this.api.getSnapshot();
-    const tones=spectrum(track,previewPitch(track.instrument));
+    const tones=spectrum(track,previewPitch(track));
     const theme=this.theme;
     c.font='11px Consolas, monospace';
     c.fillStyle=theme.text;
-    c.fillText(pitchName(previewPitch(track.instrument))+'   /   SUM',15,20);
+    c.fillText(pitchName(previewPitch(track))+'   /   SUM',15,20);
     for (let n=0;n<Math.min(6,tones.length)+1;n++) {
       c.lineWidth=n===0?2:1;
       c.strokeStyle=n===0?theme.cream:theme.bands[n%4];

@@ -48,7 +48,7 @@ export function drawField(ctx, s, theme, first, last, left, right, top, bottom) 
       const pos = y(tone.hz);
       if (pos < top-5 || pos > bottom+5) continue;
       const start = left+(e.start-from)*scale;
-      const range = Math.min(right-start,(tone.offset+(tone.span??gate+tone.release))*scale);
+      const range = Math.min(right-start,(e.end-e.start)*scale,(tone.offset+(tone.span??gate+tone.release))*scale);
       const begin = Math.max(left-start,tone.offset*scale);
       if (range <= begin) continue;
       count++;
@@ -59,7 +59,7 @@ export function drawField(ctx, s, theme, first, last, left, right, top, bottom) 
         if (volume < .000035) continue;
         const energy = clamp((Math.log10(volume)+3.93)/2.86,0,1);
         const size = (.48+random()*.95+energy*.62)*clamp(height/146,.86,1.5);
-        const px = start+i, py = (tone.click||e.playing.motion==='normal'?pos:y(tone.hz*pitchRatio(e,i/scale))) + (random()-.5)*2.25;
+        const px = start+i, py = (tone.click||tone.fixed||e.playing.motion==='normal'?pos:y(tone.hz*pitchRatio(e,i/scale))) + (random()-.5)*2.25;
         ctx.globalAlpha = Math.min(1,(.39+random()*.8)*energy);
         ctx.fillRect(px,py,size,size);
         ctx.globalAlpha = energy*.065;

@@ -1,6 +1,7 @@
 import {validateExpression} from './expression.js';
 import BaseModel from '../core/BaseModel.js';
-import { MACROS, LAYER, INSTRUMENTS, MIDI, PPQ, canFret, TUNING, BASS_TUNING,
+import {families} from './workshop.js';
+import { MACROS, LAYER, instrumentInfo, INSTRUMENTS, MIDI, PPQ, canFret, TUNING, BASS_TUNING,
   duration, makeLayer, makePatch, defaultStaff } from './definitions.js';
 import {timeline,barStart,initialSettings,GRID} from './timeline.js';
 
@@ -32,7 +33,9 @@ export class Track extends Record {
   static modelType = 'track';
   constructor(json) {
     const instrument = json.instrument ?? 'piano';
-    check(Object.hasOwn(INSTRUMENTS,instrument), 'Unknown instrument');
+    check(typeof instrument==='string'&&Object.hasOwn(instrumentInfo,instrument),'Unknown instrument');
+    check(instrumentInfo[instrument].kind ? typeof json.boardId==='string'&&!!json.boardId : json.boardId==null,'Invalid board reference');
+    check(!Object.hasOwn(json,'board')&&!Object.hasOwn(json,'profile'),'Unexpected nested sound');
     // Import projects from the initial oscillator-only preview. Preserve
     // hand-edited patches in raw sine mode and upgrade untouched presets.
     if (Array.isArray(json.patch?.layers) && json.patch.layers[0]?.band === undefined) {
@@ -63,7 +66,7 @@ export class Track extends Record {
     const {patch, instrument} = this.getJson();
     if (key === 'instrument') {
       check(Object.hasOwn(INSTRUMENTS,value),'Unknown instrument');
-      return {instrument: value, patch: makePatch(value)};
+      return {instrument: value, boardId:null, patch: makePatch(value)};
     }
     if (key === 'reset') return {patch: makePatch(instrument)};
     if (key === 'sine') return {patch: {...patch, harmonics:1, layers:[makeLayer(1,false)], click:0,resonance:false}};
@@ -76,6 +79,44 @@ export class Track extends Record {
       patch.layers = Array.from({length:value}, (_,i) => patch.layers[i] ?? makeLayer(i+1,patch.resonance));
     }
     return {patch: {...patch, [key]:value}};
+  }
+}
+
+const within=(x,a,b)=>Number.isFinite(x)&&x>=a&&x<=b;
+const nameOK=(s,limit)=>typeof s==='string'&&s.trim().length&&s.length<=limit;
+const only=(obj,...keys)=>Object.keys(obj).every(key=>keys.includes(key));
+const header=['schemaVersion','type','id'];
+export class InstrumentProfile extends Record {
+  static modelType='instrumentProfile';
+  matches(other) {
+    return Object.keys(this.json).every(key=>key==='id'||
+      JSON.stringify(this.json[key])===JSON.stringify(other.json[key]));
+  }
+  constructor(json) {
+    super(json,{});
+    const p=this.json;
+    check(only(p,...header,'rootHz','duration','attack','modes','noise','pulses','pitched','suggestion')&&
+      typeof p.suggestion==='string'&&Object.hasOwn(families,p.suggestion)&&typeof p.pitched==='boolean'&&within(p.rootHz,20,12000)&&
+      within(p.duration,.008,3)&&within(p.attack,0,.5),'Invalid fitted profile');
+    check(Array.isArray(p.modes)&&p.modes.length>0&&p.modes.length<=48&&p.modes.every(m=>
+      Array.isArray(m)&&m.length===5&&within(m[0],20,21000)&&within(m[1],0,1)&&within(m[2],.1,500)&&
+      within(m[3],-3.15,3.15)&&integer(m[4],0,1)),'Invalid resonance');
+    check(Array.isArray(p.noise)&&p.noise.length===10&&p.noise.every(v=>within(v,0,1))&&
+      Array.isArray(p.pulses)&&p.pulses.length<=48&&p.pulses.every(v=>within(v,0,3)),'Invalid texture');
+  }
+}
+export class SoundBoard extends Record {
+  static modelType='soundBoard';
+  constructor(json) {
+    super(json,{});
+    const b=this.json;
+    check(only(b,...header,'name','profileId','family','root','body','texture','keepTuning','unpitched','pads')&&
+      typeof b.profileId==='string'&&!!b.profileId&&nameOK(b.name,48)&&typeof b.family==='string'&&Object.hasOwn(families,b.family)&&
+      integer(b.root,21,108)&&integer(b.body,0,100)&&integer(b.texture,0,100)&&
+      typeof b.keepTuning==='boolean'&&typeof b.unpitched==='boolean','Invalid instrument settings');
+    check(Array.isArray(b.pads)&&b.pads.length===8&&b.pads.every(p=>p&&only(p,'label','steps','hardness','velocity','gate','choke')&&
+      nameOK(p.label,18)&&integer(p.steps,-48,48)&&integer(p.velocity,1,100)&&integer(p.hardness,0,100)&&
+      ['hit','hold'].includes(p.gate)&&integer(p.choke,0,4)),'Invalid pad settings');
   }
 }
 
@@ -110,6 +151,7 @@ export class Note extends ScoreEvent {
   constructor(json) {
     super(json, {staff:defaultStaff(json.midi), velocity:.85, string:null, flat:false,expression:{}});
     validateExpression(this.json.expression);
+    check(this.json.pad==null||integer(this.json.pad,0,7),'Invalid pad');
     const {midi, velocity, string, flat} = this.json;
     check(integer(midi, ...MIDI) && Number.isFinite(velocity) && velocity > 0 && velocity <= 1 && typeof flat === 'boolean', 'Invalid pitch or velocity');
     check(string===null||[TUNING,BASS_TUNING].some(tuning=>canFret(midi,string,tuning)), 'Invalid fingering');

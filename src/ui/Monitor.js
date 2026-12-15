@@ -71,16 +71,18 @@ export class Monitor {
 
 export function keyboard(element,octave) {
   const count=clamp(Math.floor(element.clientWidth/185),1,6);
-  const start=clamp(octave,1,8-count);
+  const start=clamp(octave,0,8-count);
+  const first=Math.max(21,(start+1)*12),last=(start+1+count)*12;
+  const whites=count*7-(start===0?5:0)+(last===108?1:0);
   const keys=[];
   let white=0;
-  for(let midi=(start+1)*12;midi<(start+1+count)*12;midi++) {
+  for(let midi=first;midi<last||midi===108;midi++) {
     const name=pitchName(midi),black=name.includes('♯');
-    keys.push(`<button class="${black?'black':'white'}" data-midi="${midi}" aria-label="${name}" title="${name}" ${black?`style="left:${white*100/(count*7)}%;width:${61/(count*7)}%"`:''}>${midi%12?'':name}</button>`);
+    keys.push(`<button class="${black?'black':'white'}" data-midi="${midi}" aria-label="${name}" title="${name}" ${black?`style="left:${white*100/whites}%;width:${61/whites}%"`:''}>${midi%12?'':name}</button>`);
     if(!black) white++;
   }
   element.innerHTML=keys.join('');
-  document.querySelector('#lower').disabled=start<=1;
+  document.querySelector('#lower').disabled=start<=0;
   document.querySelector('#higher').disabled=start+count>=8;
   return start;
 }

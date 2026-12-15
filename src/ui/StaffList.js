@@ -1,3 +1,4 @@
+import {labelFor} from '../music/workshop.js';
 import {INSTRUMENTS} from '../music/definitions.js';
 import {icon} from './icons.js';
 import {instrumentOptions} from './layout.js';
@@ -62,7 +63,7 @@ export default class StaffList {
       const {row}=sc;
       const current=track.id===s.activeId;
       const number=i+1;
-      const {label}=INSTRUMENTS[track.instrument];
+      const label=labelFor(track,INSTRUMENTS);
       if(this.container.children[i]!==row) this.container.insertBefore(row,this.container.children[i]??null);
       row.setAttribute('aria-label',`Staff ${number}, ${label}`);
       row.classList.toggle('active',current);
@@ -73,9 +74,12 @@ export default class StaffList {
       for(const key of ['muted','solo']) row.querySelector(`[data-action="${key}"]`).setAttribute('aria-pressed',track[key]);
       const select=row.querySelector('select');
       select.setAttribute('aria-label','Staff '+number+' instrument');
-      if(sc.instrument!==track.instrument) {
+      if(sc.instrument!==track.instrument||sc.boardId!==track.boardId) {
         sc.instrument=track.instrument;
-        row.querySelector('.staffArt').src='./assets/'+track.instrument+'.svg';
+        sc.boardId=track.boardId;
+        select.querySelector('[data-custom]')?.remove();
+        if(track.board){const item=new Option(label,track.instrument);item.dataset.custom='';select.prepend(item);}
+        row.querySelector('.staffArt').src='./assets/'+(track.board?'workshop':track.instrument)+'.svg';
         row.querySelector('.staffChoice span').textContent=label;
       }
       select.value=track.instrument;

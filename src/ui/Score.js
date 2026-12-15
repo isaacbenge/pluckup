@@ -59,7 +59,7 @@ export class Score {
     const start = this.time(x,Math.min(duration(length).ticks,PPQ));
     let staff = Number(y >= this.mid);
     if (rest) return {type:'rest',start,duration:length,staff:tab?Number(y<this.mid):staff};
-    if (tab) {
+    if (tab&&this.tuning.length) {
       const string = clamp(Math.round((y-this.tabTop)/this.stringGap),0,this.tuning.length-1);
       const midi = this.tuning[string]+fret;
       return {type:'note',start,duration:length,midi,string,staff:defaultStaff(midi)};
@@ -81,7 +81,7 @@ export class Score {
     const {c,w,h} = surface(this.canvas);
     if (!w || !h) return;
     const {ink,paper,sub,line,rust,blue,gridLight} = this.theme;
-    const tab = mode.tab;
+    const tab = mode.tab&&tuningFor(this.instrument).length>0;
     this.tuning=tuningFor(this.instrument);
     this.map=s.timeline;
     this.first=clamp(this.first,0,s.totalTicks-GRID);
@@ -310,6 +310,7 @@ export class Score {
       if(prev&&Object.keys(inherited).some(k=>inherited[k]!==baseline[k]))
         flags.unshift({start:prev.start,values:inherited,carry:true});
     }
+    for(const {x,y,e} of this.hits)if(e.pad!=null)label('P'+(e.pad+1),x+g*1.1,y-g*1.2,9,blue);
     const local=[];
     for(const e of shown) {
       if(!e.expression||e.start<this.first||local.at(-1)?.start===e.start)continue;

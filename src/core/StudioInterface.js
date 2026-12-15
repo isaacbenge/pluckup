@@ -1,19 +1,23 @@
 import ModelFactory from './ModelFactory.js';
 import Observer from './Observer.js';
 import ScoreWarehouse from './ScoreWarehouse.js';
-import {Composition,Track,Note,Rest,ExpressionMark} from '../music/models.js';
+import {Composition,Track,Note,Rest,ExpressionMark,InstrumentProfile,SoundBoard} from '../music/models.js';
 
 export default class StudioInterface {
   #warehouse;
   #observer = new Observer();
   #player;
   #exporter;
+  #workshop;
+  #library;
   #clipboard=[];
-  constructor({player,exporter} = {}) {
+  constructor({player,exporter,workshop,library} = {}) {
     const factory = new ModelFactory();
-    for (const model of [Composition,Track,Note,Rest,ExpressionMark]) factory.register(model.modelType,model);
+    for (const model of [Composition,Track,Note,Rest,ExpressionMark,InstrumentProfile,SoundBoard]) factory.register(model.modelType,model);
     this.#warehouse = new ScoreWarehouse(factory,this.#observer);
     this.#player = player;
+    this.#workshop=workshop;
+    this.#library=library;
     this.#exporter = exporter;
     this.subscribe(snapshot => { if(!snapshot.focusOnly) player?.update(snapshot); });
   }
@@ -41,14 +45,23 @@ export default class StudioInterface {
   remove(id) { this.#warehouse.remove(id); }
   duplicateBar(index) { this.#warehouse.duplicateBar(index); }
 
+  listBoards() { return this.#library.list(); }
+  removeBoard(name) { return this.#library.remove(name); }
+  storeBoard(data) { this.inspectBoard(data);return this.#library.save(data); }
+  analyze(request) { return this.#workshop.analyze(request); }
+  cancelAnalysis() { this.#workshop?.cancel();this.#player?.stopPreview?.(); }
+  playClip(samples,reference) { return this.#player.clip(samples,reference); }
+  previewBoard(data,midi,pad) { return this.#player.preview([midi],this.#warehouse.workshopSound(data),undefined,pad); }
+  inspectBoard(data) { return this.#warehouse.workshopSound(data); }
+  applyBoard(data,add=false) { return this.#warehouse.workshopSound(data,true,add); }
   onTransport(fn) { return this.#player.subscribe(fn); }
   playPause() { return this.#player.toggle(this.getSnapshot()); }
   stop() { this.#player?.stop(); }
   seek(tick) { this.#player.seek(tick,this.getSnapshot()); }
   loop() { this.#player.loop(); }
   setVolume(percent) { this.#player.setVolume(percent); }
-  preview(midi,playing) { return this.#player.preview(midi,this.#warehouse.getTrack(),playing); }
+  preview(midi,playing,pad) { return this.#player.preview(midi,this.#warehouse.getTrack(),playing,pad); }
   export(format,theme,onProgress) { return this.#exporter.render(this.getSnapshot(),format,theme,onProgress); }
   cancelExport() { this.#exporter.cancel(); }
-  dispose() { this.#player.dispose(); this.cancelExport(); }
+  dispose() { this.cancelAnalysis();this.#player.dispose(); this.cancelExport(); }
 }

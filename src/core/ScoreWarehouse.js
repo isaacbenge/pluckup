@@ -1,5 +1,7 @@
+import {workshopType} from '../music/workshop.js';
+import {makePatch} from '../music/definitions.js';
 import {resolveRow,expressionPatch} from '../music/expression.js';
-import {Composition, Track, ScoreEvent,ExpressionMark} from '../music/models.js';
+import {Composition, Track, ScoreEvent,ExpressionMark,InstrumentProfile,SoundBoard} from '../music/models.js';
 import {duration, tabPositions, defaultStaff, stepMidi, tuningFor, canFret} from '../music/definitions.js';
 import {autumnLight} from '../music/demo.js';
 import {barIndex,barStart,secondsAt,editSettings,atBar,fields,spell,atTick} from '../music/timeline.js';
@@ -28,11 +30,12 @@ export default class ScoreWarehouse {
       const item = this.factory.create(e.type,{...e,trackId:activeId});
       sequence.set(item.json.id,item);
     }
-    return {song,tracks:new Map([[activeId,track]]),sequence,activeId,marks:new Map()};
+    return {song,tracks:new Map([[activeId,track]]),sequence,activeId,profiles:new Map(),boards:new Map(),marks:new Map()};
   }
   exportSave() {
     const {song,tracks,sequence,activeId} = this.#state;
-    return { schemaVersion:1, song:song.getJson(), tracks:records(tracks), events:records(sequence), marks:records(this.#state.marks), activeId };
+    const sounds=this.#state.boards.size?{profiles:records(this.#state.profiles),boards:records(this.#state.boards)}:{};
+    return { ...sounds,schemaVersion:1, song:song.getJson(), tracks:records(tracks), events:records(sequence), marks:records(this.#state.marks), activeId };
   }
   restore(save) {
     if (save?.schemaVersion !== 1 || !Array.isArray(save.tracks) || !Array.isArray(save.events))
@@ -49,11 +52,21 @@ export default class ScoreWarehouse {
     const tracks = new Map(save.tracks.map(t => [t.id,hydrate(t,Track)]));
     const activeId = save.activeId;
     if (!tracks.has(activeId)) throw new Error('Missing active track');
+    const {profiles:rawProfiles=[],boards:rawBoards=[]}=save;
+    if(!Array.isArray(rawProfiles)||!Array.isArray(rawBoards)||rawBoards.length>tracks.size||rawProfiles.length>rawBoards.length)
+      throw new Error('Invalid instrument library');
+    const profiles=new Map(rawProfiles.map(p=>[p.id,hydrate(p,InstrumentProfile)]));
+    const boards=new Map(rawBoards.map(b=>[b.id,hydrate(b,SoundBoard)]));
+    for(const t of tracks.values())if(t.json.boardId){
+      const board=boards.get(t.json.boardId)?.json;
+      if(!board||!profiles.has(board.profileId)||t.json.instrument!==workshopType(board.family))throw new Error('Missing or incompatible instrument');
+    }
     const sequence = new Map();
     const end=song.end;
     for (const e of save.events) {
       const item = hydrate(e,ScoreEvent);
       if (!tracks.has(e.trackId) || item.end > end) throw new Error('Event outside score');
+      if(e.pad!=null&&!tracks.get(e.trackId).json.boardId)throw new Error('Missing soundboard');
       if(e.string!=null&&!canFret(e.midi,e.string,tuningFor(tracks.get(e.trackId).json.instrument))) throw new Error('Invalid fingering for staff');
       sequence.set(e.id,item);
     }
@@ -66,9 +79,42 @@ export default class ScoreWarehouse {
       positions.add(key);
       marks.set(raw.id,mark);
     }
-    this.#commit({song,tracks,sequence,activeId,marks});
+    this.#commit({song,tracks,sequence,activeId,marks,profiles,boards});
   }
-  getTrack() { return this.#state.tracks.get(this.#state.activeId).getJson(); }
+  #resolve(track,boards=this.#state.boards,profiles=this.#state.profiles) {
+    if(!track.boardId)return track;
+    const board=boards.get(track.boardId).getJson();
+    return {...track,board,profile:profiles.get(board.profileId).getJson()};
+  }
+  getTrack() { return this.#resolve(this.#state.tracks.get(this.#state.activeId).getJson()); }
+  // Preview and commit use exactly the same model validation. A portable board
+  // receives a fresh board ID, so editing one staff never changes another.
+  workshopSound(data,apply=false,add=false) {
+    if(data?.format!=='pluck-board-1'||!data.profile||!data.board)throw new Error('Choose a Pluck Up instrument file');
+    const {activeId,tracks}=this.#state;
+    const draft=this.factory.create('instrumentProfile',{...data.profile,id:null});
+    // Immutable numerical profiles can be shared. Each staff keeps its own
+    // pad settings, mix and effects, even when a file is imported twice.
+    const profile=apply?[...this.#state.profiles.values()].find(p=>p.matches(draft))??draft:draft;
+    const board=this.factory.create('soundBoard',{...data.board,id:null,profileId:profile.json.id});
+    const instrument=workshopType(board.json.family);
+    const old=add?null:tracks.get(activeId).getJson();
+    const keep=old?.boardId&&old.instrument===instrument&&data.board.id===old.boardId;
+    const track=this.factory.create('track',{...old,instrument,boardId:board.json.id,
+      patch:keep?old.patch:makePatch(instrument)});
+    const result={...track.getJson(),profile:profile.getJson(),board:board.getJson()};
+    if(!apply)return result;
+    const next=new Map(tracks).set(track.json.id,track);
+    const sequence=new Map(this.#state.sequence);
+    if(!add) for(const [key,e] of sequence) {
+      if(e.json.trackId!==activeId||e.json.string==null||canFret(e.json.midi,e.json.string,tuningFor(instrument)))continue;
+      sequence.set(key,this.factory.create('note',{...e.getJson(),string:null}));
+    }
+    const boards=new Map(this.#state.boards).set(board.json.id,board);
+    const profiles=new Map(this.#state.profiles).set(profile.json.id,profile);
+    this.#commit({profiles,boards,sequence,tracks:next,activeId:track.json.id});
+    return track.json.id;
+  }
   selectTrack(id) {
     if(!this.#state.tracks.has(id)) throw new Error('Unknown staff');
     if(id===this.#state.activeId) return;
@@ -103,7 +149,7 @@ export default class ScoreWarehouse {
   }
   getSnapshot() {
     const {song,activeId}=this.#state;
-    const tracks=records(this.#state.tracks);
+    const tracks=records(this.#state.tracks).map(track=>this.#resolve(track));
     const solo=tracks.some(t=>t.solo);
     const rows=new Map();
     for(const t of tracks) {
@@ -138,7 +184,14 @@ export default class ScoreWarehouse {
     }
     this.#group = group;
     this.#future = [];
-    this.#state = {...this.#state,...patch};
+    const next={...this.#state,...patch};
+    if(patch.tracks&&next.boards.size) {
+      const used=new Set([...next.tracks.values()].map(t=>t.json.boardId));
+      next.boards=new Map([...next.boards].filter(([id])=>used.has(id)));
+      const needed=new Set([...next.boards.values()].map(b=>b.json.profileId));
+      next.profiles=new Map([...next.profiles].filter(([id])=>needed.has(id)));
+    }
+    this.#state=next;
     this.#notify();
   }
   history(redo = false) {
@@ -201,11 +254,13 @@ export default class ScoreWarehouse {
     const track = tracks.get(activeId);
     const next = this.factory.create('track',{...track.getJson(),...track.change(key,value)});
     const patch={tracks:new Map(tracks).set(activeId,next)};
-    if(tuningFor(track.json.instrument)!==tuningFor(next.json.instrument)) {
+    if((track.json.boardId&&!next.json.boardId)||tuningFor(track.json.instrument)!==tuningFor(next.json.instrument)) {
       patch.sequence=new Map(this.#state.sequence);
       for(const [id,event] of patch.sequence) {
-        if(event.json.trackId!==activeId||event.json.string==null) continue;
-        patch.sequence.set(id,this.factory.create('note',{...event.getJson(),string:null}));
+        if(event.json.trackId!==activeId||event.json.type!=='note'||(event.json.string==null&&event.json.pad==null)) continue;
+        const data=event.getJson();
+        if(!next.json.boardId)delete data.pad;
+        patch.sequence.set(id,this.factory.create('note',{...data,string:null}));
       }
     }
     this.#commit(patch,group);
@@ -224,6 +279,7 @@ export default class ScoreWarehouse {
     const previous = id ? sequence.get(id) : null;
     if (id && previous?.json.trackId!==activeId) throw new Error('Missing event on this staff');
     const record = {...previous?.getJson(), ...data, trackId:activeId};
+    if(record.pad!=null&&!this.#state.tracks.get(activeId).json.boardId)throw new Error('Choose a soundboard first');
     if(record.string!=null&&!canFret(record.midi,record.string,tuningFor(this.#state.tracks.get(activeId).json.instrument)))
       throw new Error('Invalid fingering for staff');
     const item = this.factory.create(record.type,record);
@@ -276,6 +332,7 @@ export default class ScoreWarehouse {
     const tuning=tuningFor(tracks.get(activeId).json.instrument);
     const items=clipboard.map(e=>{
       const data={...e,start:start+e.start,trackId:activeId};
+      if(!tracks.get(activeId).json.boardId)delete data.pad;
       if(data.string!=null&&!canFret(data.midi,data.string,tuning)) data.string=null;
       return this.factory.create(e.type,data);
     });

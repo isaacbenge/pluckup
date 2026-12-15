@@ -1,9 +1,11 @@
 import StudioInterface from './core/StudioInterface.js';
 import StudioView from './ui/StudioView.js';
+import BoardLibrary from './audio/BoardLibrary.js';
+import Workshop from './audio/Workshop.js';
 import Player from './audio/Player.js';
 import Exporter from './export/Exporter.js';
 
-const api = new StudioInterface({player:new Player(),exporter:new Exporter()});
+const api = new StudioInterface({player:new Player(),exporter:new Exporter(),workshop:new Workshop(),library:new BoardLibrary()});
 const key = 'pluck-up:session:1';
 const session = {
   status:'Autosave ready',

@@ -10,6 +10,18 @@ Use Node 18 or later. Run `npm start` and open the HTTP address printed by the s
 - `npm run build` produces `dist/itch` from an explicit allowlist.
 - `npm run itch:zip` rebuilds and verifies `pluck-up-itch.zip` on Windows. Upload as an HTML project when ready. A 1280 × 720 or larger landscape embed with fullscreen enabled is a good starting size. Use HTTPS for MP4 and permit downloads in the embedding frame.
 
+## Make a custom instrument
+
+1. Open **Add staff → Instrument Workshop** or **Instrument Settings → Instrument Workshop**. Select or drop a recording. The file stays on your device.
+2. Drag the selection across the waveform or enter a start and length. Choose **15 ms to 3 seconds** with a single clean attack and as much decay as possible. For background hiss, include a little quiet room tone. Compare **Original**, **Cleaned** and **Removed noise**. Lower Cleanup if it removes the sound you want. For a stereo clip try one side if the mix sounds hollow.
+3. Click **Shape instrument**. The suggested family is a starting point. Pick plucked strings, a hollow hit, a drumhead, a windchime, a scratch or brush, or drops and rain. Set the root key and listen to nearby notes. **Keep tuning** preserves the measured detuning. **Fixed pitch** triggers the same nominal pitch on every key.
+4. Play a pad to select it. Edit its name, semitone offset, velocity, contact hardness and trigger. **One shot** uses the fitted duration and **Note length** follows the score. Use a shared choke group to stop the previous sound when another pad plays.
+5. Apply to the staff or save the instrument as a portable file. **Pads** below the staff changes the keyboard to eight pads. In this mode **1–8** trigger pads. Select mode auditions them, and the pencil enters score notes. Each note keeps its pitch and pad slot. **Instrument Settings → Edit instrument & pads** reopens the design.
+
+Long recordings are welcome. A mono or stereo RIFF WAV can be longer than three minutes. The worker reads PCM in chunks, including 8, 16, 24 and 32-bit integers and 32-bit float, at 8–192 kHz. The overview of very long files is approximate. Selected samples come from the original frames. Other formats depend on the browser's audio decoder and are limited to 64 MB and ten minutes. Use PCM WAV if a video or compressed file fails to open.
+
+Projects retain the fitted numbers and board settings. Keep the original separately for retrimming. The named library uses IndexedDB and may be unavailable or cleared in an iframe. Download a portable instrument or project for a durable copy. No AI model, uploaded audio or sound service is required. [Test recordings and limits](Technique-comparisons.md#instrument-workshop) · [Planned improvements](Todo.md#custom-instruments-and-soundboards)
+
 ## Write and listen
 
 The first session contains an original eight-bar example, *Autumn Light*. Open the project title menu to start a blank project, rename, load the example or save an editable JSON file. Local storage is best effort and depends on the browser's iframe settings. Save project files to keep independent versions.

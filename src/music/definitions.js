@@ -1,3 +1,4 @@
+import {workshopTypes} from './workshop.js';
 export const PPQ = 960;
 export const DURATIONS = [
   ['breve', 8, 0xe1d0, 0xe4e2], ['whole', 4, 0xe1d2, 0xe4e3],
@@ -77,10 +78,11 @@ export const INSTRUMENTS = {
     defaults:{volume:100,attack:1,release:350,brightness:50,click:52,harmonics:36},
   },
 };
-export const tuningFor=instrument=>INSTRUMENTS[instrument].tuning??TUNING;
+export const instrumentInfo={...INSTRUMENTS,...workshopTypes};
+export const tuningFor=instrument=>instrumentInfo[instrument].family==='percussion'?[]:instrumentInfo[instrument].tuning??TUNING;
 export const canFret=(midi,string,tuning)=>Number.isInteger(string)&&string>=0&&string<tuning.length&&
   midi>=tuning[string]&&midi<=tuning[string]+MAX_FRET;
-export const previewPitch=instrument=>INSTRUMENTS[instrument].preview??60;
+export const previewPitch=instrument=>typeof instrument==='object'?instrument.board?.root??previewPitch(instrument.instrument):instrumentInfo[instrument].preview??60;
 
 export const MACROS = {
   volume: ['Instrument level', 0, 100, '%'],
@@ -100,7 +102,7 @@ export function makeLayer(n, measured = true) {
     phase:0, delay:0, invert:false, mute:false };
 }
 export function makePatch(instrument) {
-  const settings = INSTRUMENTS[instrument].defaults;
+  const settings = instrumentInfo[instrument].defaults;
   return { ...settings, resonance:true, layers: Array.from({length: settings.harmonics}, (_, i) => makeLayer(i+1)) };
 }
 

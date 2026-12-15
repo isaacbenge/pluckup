@@ -1,5 +1,6 @@
 import {INSTRUMENTS,frequency,clamp} from '../music/definitions.js';
 import {playChord,shapeVoice,pitchCurve,STRIDE} from './performance.js';
+import {workshopSpectrum} from './workshopSpectrum.js';
 import {profiles,times,units} from './profiles.js';
 import {secondsAt} from '../music/timeline.js';
 
@@ -15,11 +16,13 @@ const anchors=Object.fromEntries(Object.entries(profiles).map(([id,bank])=>[
 // Each measured band supplies a carrier frequency and sparse, time-varying
 // sine/cosine weights. No audio buffers, samples or recorded loops are loaded.
 export function spectrum(track, midi, velocity = .86) {
-  const profile = INSTRUMENTS[track.instrument];
+  if(track.profile&&track.patch.resonance)return workshopSpectrum(track,midi,velocity);
+  const bankId=track.profile?'guitar':track.instrument;
+  const profile = INSTRUMENTS[bankId];
   const p = track.patch;
   const root = frequency(midi);
-  const anchor = anchors[track.instrument].reduce((a,b)=>Math.abs(b-midi)<Math.abs(a-midi)?b:a);
-  const shape = profiles[track.instrument][anchor];
+  const anchor = anchors[bankId].reduce((a,b)=>Math.abs(b-midi)<Math.abs(a-midi)?b:a);
+  const shape = profiles[bankId][anchor];
   const shift = root/frequency(anchor);
   const strength = velocity * (p.volume / 100) ** 1.35;
   const pan = clamp((midi-60)/58,-.7,.7) * profile.spread;
@@ -92,6 +95,7 @@ export function component(tone,age,gate,signal=false) {
     return gain*(signal ? s.a*Math.sin(phase)+s.b*Math.cos(phase) : Math.hypot(s.a,s.b))/units;
   }
   const weight=tone.span ? (t>=tone.span?0:Math.sin(Math.PI*t/tone.span)) : Math.exp(-tone.decay*t);
+  if(signal&&tone.grain)return gain*weight*tone.grain[(tone.from+Math.round(t*RATE))&8191];
   return gain*weight*(signal?Math.sin(phase):1);
 }
 export const envelope = (tone,age,gate) => component(tone,age,gate);
@@ -117,6 +121,18 @@ export function sequence(snapshot) {
   }
   if(chords.size)flush();
   notes.sort((a,b)=>a.start-b.start);
+  const groups=new Map();
+  for(const n of notes) {
+    if(n.choke){
+      const key=n.track.id+'-'+n.choke;
+      const previous=groups.get(key);
+      if(previous&&previous.start<n.start&&previous.end>n.start){
+        previous.cut=n.start;
+        previous.end=Math.min(previous.end,n.start+.012);
+      }
+      groups.set(key,n);
+    }
+  }
   for(const n of notes) {
     length=Math.max(length,n.end);
     level=Math.max(level,n.track.patch.volume);
@@ -124,7 +140,9 @@ export function sequence(snapshot) {
   return {notes,level,length,frames:Math.ceil(length*RATE)};
 }
 export function voiceSpectrum(v) {
-  return shapeVoice(spectrum(v.track,v.midi,v.velocity),v);
+  const partials=v.track.profile&&v.track.patch.resonance?
+    workshopSpectrum(v.track,v.midi,v.velocity,v.pad,v.seed):spectrum(v.track,v.midi,v.velocity);
+  return shapeVoice(partials,v);
 }
 function dropGain(tone,frame) {
   return tone.drop?1-(1-tone.drop)*clamp((frame/RATE-.042)/.092,0,1):1;
@@ -139,11 +157,12 @@ function mixTone(left,right,frame,voice,tone) {
   const gate = Math.round((voice.gate-(tone.gateTrim??0))*RATE);
   const release = tone.release*RATE;
   const base = tone.span ? origin : start;
-  const last = Math.min(left.length,Math.ceil(base+gate+release-frame),
+  const cut=voice.cut===undefined?Infinity:Math.round(voice.cut*RATE)-frame;
+  const last = Math.min(left.length,cut+576,Math.ceil(base+gate+release-frame),
     tone.span ? Math.ceil(start+tone.span*RATE-frame) : Infinity);
   if (first >= last) return;
   const omega = TAU*tone.hz/RATE;
-  const curve=tone.click?null:voice.curve;
+  const curve=tone.click||tone.fixed?null:voice.curve;
   let cos = Math.cos(omega), sin = Math.sin(omega);
   let j = first+frame-start;
   let x = Math.cos(tone.phase+omega*j), y = Math.sin(tone.phase+omega*j);
@@ -165,7 +184,7 @@ function mixTone(left,right,frame,voice,tone) {
     }
     const local=i+frame-base;
     const f=local>gate ? 1-(local-gate)/release:1;
-    const gateLevel=(aliased?0:amp)*(local<attack?local/attack:f*f*f)*dropGain(tone,local);
+    const gateLevel=(i>cut?1-(i-cut)/576:1)*(aliased?0:amp)*(local<attack?local/attack:f*f*f)*dropGain(tone,local);
     amp*=damping;
     if(amp<1e-8)break;
     let sample;
@@ -177,7 +196,8 @@ function mixTone(left,right,frame,voice,tone) {
       sample=(y*part.a+x*part.b)*gateLevel/units;
       part.a+=part.da; part.b+=part.db;
     } else if(tone.span) {
-      sample=y*gateLevel*Math.sin(Math.PI*j/(tone.span*RATE));
+      const carrier=tone.grain?tone.grain[(tone.from+j)&8191]:y;
+      sample=carrier*gateLevel*Math.sin(Math.PI*j/(tone.span*RATE));
     } else {
       sample=y*gateLevel;
     }

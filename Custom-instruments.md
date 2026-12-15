@@ -1,6 +1,10 @@
 # From a three-second sound to a playable instrument
 
-**Design proposal for Pluck Up.** The first release should turn a single isolated pluck, tap or chime into a keyboard instrument and a bank of playable pads. All analysis and synthesis run locally in the browser using deterministic digital signal processing. This document describes planned behavior. [Implementation checklist](Todo.md#custom-instruments-and-soundboards)
+**Implementation status.** The first [Instrument Workshop](README.md#make-a-custom-instrument) ships with six sound families and eight editable pads per board. See [measurement notes](Technique-comparisons.md#instrument-workshop) and the [implementation checklist](Todo.md#custom-instruments-and-soundboards). The design below also covers planned behavior, including multi-clip fitting, more performance controls, blown instruments and choir.
+
+The current worker analyzes 15 ms to 3 s at 48 kHz. It reads long PCM recordings by range and accepts bounded browser-decoded media. It estimates noise from quiet regions, fits up to 32 modal peaks, ten excitation bands and 48 contact times, and returns preview buffers to the dialog. These temporary buffers never enter a model. Fitting, inference and synthesis all use local deterministic signal processing.
+
+`InstrumentProfile` stores the numerical fit. `SoundBoard` references it and stores the mapping and pad parameters. `ScoreWarehouse` validates and deduplicates immutable fits, resolves the active track and prunes unused profiles. A note retains the entered MIDI pitch and an optional fixed pad slot. Two pads can share a pitch, but simultaneous unison hits on the same staff still follow the existing note collision rules. Portable files use `pluck-board-1`. The optional library holds independent named copies. A project opens without library access.
 
 ## What the player does
 

@@ -43,12 +43,31 @@ export default class Player {
     this.#notify();
   }
   #audition=0;
-  async preview(midi,track,playing) {
-    await this.#unlock();
-    this.#worker.postMessage({op:'preview',midi,track,playing,take:this.#audition++,id:this.#generation});
+  #previewId=0;
+  stopPreview() {
+    this.#previewId++;
+    for(const source of this.#previews)source.stop();
   }
-  #receive({op,id,frame,channels}) {
-    if (id !== this.#generation) return;
+  async clip(samples,reference=samples) {
+    this.stopPreview();
+    const previewId=this.#previewId;
+    await this.#unlock();
+    if(previewId!==this.#previewId)return;
+    let peak=0;
+    for(const v of reference)peak=Math.max(peak,Math.abs(v));
+    for(const v of samples)peak=Math.max(peak,Math.abs(v));
+    const gain=Math.min(6,.105/(peak||1));
+    const mono=samples.map(x=>x*gain);
+    this.#receive({op:'preview',id:this.#generation,previewId,channels:[mono,mono]});
+  }
+  async preview(midi,track,playing,pad) {
+    const previewId=this.#previewId;
+    await this.#unlock();
+    if(previewId!==this.#previewId)return;
+    this.#worker.postMessage({op:'preview',previewId,midi,track,playing,pad,take:this.#audition++,id:this.#generation});
+  }
+  #receive({op,id,previewId,frame,channels}) {
+    if (id !== this.#generation || op==='preview'&&previewId!==this.#previewId) return;
     const ctx = this.#context;
     const source = ctx.createBufferSource();
     const buffer = ctx.createBuffer(2,channels[0].length,RATE);

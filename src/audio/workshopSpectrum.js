@@ -1,0 +1,153 @@
+import {clamp,frequency} from '../music/definitions.js';
+import {randomFor} from '../music/expression.js';
+import {Fourier} from './Fourier.js';
+
+// Cache a random-phase sum of sines per octave. Sample different sections
+// of each band per contact so a long scrape doesn't whistle or loop.
+const textures=new Map();
+function textureBand(index) {
+  if(textures.has(index))return textures.get(index);
+  const size=8192,fft=new Fourier(size),random=randomFor('band'+index);
+  const low=Math.ceil(42*2**index*size/48000);
+  const high=Math.min(2*low,Math.floor(size*.45));
+  const weight=size/(2*Math.sqrt(high-low));
+  for(let i=low;i<high;i++) {
+    const angle=random()*Math.PI;
+    fft.re[i]=fft.re[size-i]=weight*Math.cos(angle);
+    fft.im[i]=weight*Math.sin(angle);
+    fft.im[size-i]=-fft.im[i];
+  }
+  const wave=Float32Array.from(fft.inverse());
+  textures.set(index,wave);
+  return wave;
+}
+
+// A played note can change the exciter, the vibrating object or both.
+// Each returned partial uses the same renderer as the built-in instruments.
+export function workshopSpectrum(track,midi,velocity,padIndex,seed=0) {
+  const {profile:p,board:b,patch}=track;
+  const pad=b.pads[padIndex];
+  const kind=b.family,body=b.body/100,texture=b.texture/100;
+  const hardness=pad?pad.hardness/100:.5;
+  // Changing the root remaps the recorded key, including octave corrections.
+  // Quantize only the fine tuning, leaving the chosen key assignment intact.
+  const nearest=Math.round(69+12*Math.log2(p.rootHz/440));
+  const tune=b.keepTuning?1:frequency(nearest)/p.rootHz;
+  const ratio=b.unpitched?1:tune*2**((midi-b.root)/12);
+  const target=p.rootHz*ratio;
+  const order=clamp(ratio,.125,8);
+  const level=.153*velocity*(patch.volume/100)**1.35;
+  const base={attack:Math.max(.00012,patch.attack/1000),release:patch.release/1000,
+    pan:clamp((midi-60)/120,-.36,.36),offset:0};
+  const random=randomFor('texture'+seed+'-'+midi);
+  const tones=[],modes=p.modes;
+  const energy=Math.sqrt(modes.reduce((s,m)=>s+m[1]**2,0))||1;
+  const scratch=kind==='scratch',rain=kind==='drops';
+  const shells=modes.filter(m=>!m[4]).slice(0,6);
+  // Approximate modes of a tensioned circular membrane. Leave unrelated
+  // peaks attached to the shell as tension changes.
+  const headRatios=[1,1.594,2.136,2.296,2.653,2.918,3.156,3.5,3.6,4.1];
+  function response(hz) {
+    let boost=0;
+    for(const [center,weight] of shells)boost+=weight/(1+((hz-center)/(center*.09+16))**2);
+    return 1+body*Math.min(1,boost);
+  }
+  for(const layer of patch.layers){
+    if(layer.mute)continue;
+    const mode=modes[layer.band-1];
+    if(!mode)continue;
+    const [measured,weight,loss,phase,aligned]=mode;
+    const n=Math.max(1,Math.round(measured/p.rootHz));
+    let hz=measured*ratio,decay=loss,amount=weight/energy;
+    let fixed=false;
+    if(kind==='pluck'){
+      fixed=!aligned;
+      if(fixed) {hz=measured;amount*=body;decay=Math.max(loss,6);}
+      else {
+        // Small stretch increases in the upper partials of heavier strings.
+        hz*=Math.sqrt(1+(texture-.45)*.00016*Math.min(650,n*n-1));
+        decay*=order**.22*(.68+texture*.72);
+        amount*=response(hz);
+      }
+    }else if(kind==='skin'){
+      fixed=!headRatios.some(r=>Math.abs(measured/(r*p.rootHz)-1)<.055);
+      if(fixed){hz=measured;amount*=body;}
+      decay*=.56+texture*1.9;
+    }else if(kind==='hollow'){
+      // The low cavity mode and the shell move at different rates.
+      if(!aligned){
+        // Broad low modes are more sensitive to a change in air volume
+        // than the higher bending modes of the container.
+        const cavity=1/(1+(measured/420)**2);
+        hz=measured*order**(.68+.28*cavity);
+        amount*=body;
+      }
+      decay*=order**.32*(.6+texture*1.32);
+    }else if(kind==='chime'){
+      const length=1/Math.sqrt(ratio);
+      hz=measured/(length*length);
+      decay=clamp(loss,.42,12)*(.42+texture*1.35)*order**.18;
+    }else if(scratch){
+      fixed=true;hz=measured;amount*=body*.12;decay=18;
+    }else if(rain){
+      amount*=.48;decay=Math.max(28,loss);
+    }
+    hz*=layer.ratio/layer.band*2**(layer.cents/1200);
+    if(hz<18||hz>21500)continue;
+    const color=(patch.brightness/100-.5)*1.3+(hardness-.5)*.86+(velocity-.85)*.4;
+    const gain=level*amount*10**(layer.db/20)*(layer.invert?-1:1)*
+      clamp((measured/p.rootHz)**color,.13,3);
+    const tone={...base,mode:layer.band,hz,gain,decay,phase:phase+layer.phase*Math.PI/180,
+      offset:layer.delay/1000,fixed};
+    tones.push(tone);
+    if(kind==='chime'&&layer.band<=6&&body>0) {
+      tones.push({...tone,hz:hz*(1.00042+layer.band*.00012),gain:gain*.38*body,pan:-tone.pan,decay:decay*1.3});
+    }
+  }
+  if(!patch.click)return tones;
+  // Short windowed sine packets recreate the measured attack texture. Contact
+  // speed affects packet spacing, independent of the fixed surface modes.
+  const excitation=level*patch.click/50;
+  const weights=p.noise.map((x,i)=>Math.sqrt(x)*(.23+Math.min(1,i*.19)));
+  const norm=Math.sqrt(weights.reduce((a,x)=>a+x*x,0))||1;
+  function contact(time,span,strength,speed=1) {
+    for(let i=0;i<10;i++){
+      if(i===9||weights[i]<.012)continue;
+      for(let k=0;k<(scratch?1:3);k++){
+        const hz=42*2**i*(1.42+.4*random())*speed;
+        if(hz>20000||hz<30)continue;
+        const grain=scratch?textureBand(i):null;
+        tones.push({...base,hz,gain:excitation*strength*weights[i]/norm*(scratch?.65:.56),
+          grain,from:grain?Math.floor((1+random())*4096):0,
+          offset:time,span,phase:random()*Math.PI,click:true,attack:0});
+      }
+    }
+  }
+  if(scratch) {
+    const speed=order**.65,interval=(.028-.015*texture)/speed;
+    const length=clamp(p.duration/speed,.075,3);
+    for(let t=0;t<length;t+=Math.max(.009,interval*(1+random()*.3)))
+      contact(t,clamp(interval*2.4,.021,.09),(.44+.2*random())*Math.min(1,(length-t)/.04),speed**.24);
+  } else if(rain) {
+    const count=1+Math.floor(texture**2*22);
+    for(let j=0;j<count;j++){
+      const time=j?(p.pulses[j]??(j+.16*random())*Math.max(p.duration,.52)/count):0;
+      const freq=clamp(target*(1+random()*.17),55,7800);
+      contact(time,.014,.45);
+      for(let k=0;k<5;k++)tones.push({...base,mode:1,hz:freq*(.9+.054*k),offset:time+k*.006,
+        span:.022,phase:0,gain:excitation*(1-k*.16)*.56,click:true,attack:0,pan:random()*.46});
+      if(body)tones.push({...base,mode:1,hz:modes[0][0],offset:time,phase:0,
+        gain:excitation*body*.31,decay:24,click:true,span:.046});
+    }
+  }else{
+    contact(0,clamp(p.attack*.4+.012,.009,.035)*(1.32-hardness*.65),
+      (kind==='chime'?.08:kind==='pluck'?.19:.62)*(.6+hardness));
+    if(kind==='pluck'||kind==='skin') {
+      // Keep body response at its absolute frequencies even on a strongly
+      // harmonic clip with no clearly isolated cavity peak.
+      for(const [hz,weight] of modes.slice(0,4))tones.push({...base,click:true,hz,phase:0,
+        gain:excitation*weight*body*.19,decay:34,span:.062});
+    }
+  }
+  return tones;
+}

@@ -1,0 +1,292 @@
+import {clamp,pitchName} from '../music/definitions.js';
+import {families,defaultBoard,padPitch,safeText as esc} from '../music/workshop.js';
+import {surface} from './Score.js';
+import {icon} from './icons.js';
+
+const format='pluck-board-1';
+const time=s=>Math.floor(s/60)+':'+(s%60).toFixed(3).padStart(6,'0');
+const opt=(key,label,selected)=>`<option value="${key}" ${selected?'selected':''}>${esc(label)}</option>`;
+const range=(id,label,value,min=0,max=100)=>`<label class="wsRange"><span>${label}</span><output>${value}</output>
+  <input id="${id}" type="range" min="${min}" max="${max}" value="${value}" aria-label="${label}"></label>`;
+const preview=(id,text)=>`<button class="outlined" id="${id}">${icon('play',13)}${text}</button>`;
+const stepName={pluck:'Related peaks suggest a vibrating string.',hollow:'A short impact excites several resonances.',
+  skin:'Low modes ring after a strike.',chime:'Narrow peaks carry on after the attack.',
+  drops:'Brief high-frequency contacts suggest droplets.',scratch:'A noisy texture changes through the clip.'};
+
+// The draft lives only for the lifetime of the dialog. No mutation of the
+// song occurs until the validated profile and board are committed together.
+export default class WorkshopView {
+  constructor(dialogs,add,done,download) {
+    this.dialogs=dialogs;this.api=dialogs.api;this.add=add;this.done=done;this.download=download;
+    this.theme=dialogs.theme;this.pad=0;this.serial=0;
+    const {track}=this.api.getSnapshot();
+    this.existing=!add&&track.board;
+    this.name='New instrument';
+    this.cleanup=55;this.channel='mix';
+    dialogs.show('Instrument Workshop','<div id="workshop"></div>',true);
+    this.root=dialogs.body.querySelector('#workshop');
+    dialogs.dialog.addEventListener('close',()=>{
+      this.serial++;this.closed=true;clearTimeout(this.timer);this.api.cancelAnalysis();
+      this.raw=this.fit=this.audio=null;
+    },{once:true});
+    if(this.existing)this.edit({format,board:track.board,profile:track.profile});
+    else this.choose();
+  }
+  el(id){return this.root.querySelector('#'+id);}
+  view(html){
+    this.root.innerHTML=html+'<div id="wsError" role="alert" hidden></div>';
+    this.dialogs.dialog.scrollTop=0;
+  }
+  error(e) {
+    if(this.closed||e?.message==='Cancelled')return;
+    const box=this.el('wsError');
+    box.hidden=false;box.textContent=e.message||e;
+    box.scrollIntoView({block:'nearest'});
+  }
+  bind(id,fn) {
+    this.el(id).onclick=async()=>{try{this.el('wsError').hidden=true;await fn();}catch(e){this.error(e);}};
+  }
+  choose(){
+    this.serial++;clearTimeout(this.timer);this.api.cancelAnalysis();this.audio=this.fit=null;
+    this.view(`<div class="wsLead">${this.add?'Add a new staff':'Replace this staff’s instrument'} · Processed on this device</div>
+      <button id="wsDrop"><img src="./assets/workshop.svg" alt=""><strong>Choose a recording</strong>
+        <span>Drop audio or video here, or browse</span>
+        <small>Trim a sound to 3 seconds · PCM WAV recommended</small></button>
+      <input type="file" id="wsFile" accept="audio/*,video/*,.wav,.mp3,.ogg,.m4a,.flac,.webm,.mp4,.json" hidden>
+      <div class="wsRow"><b>My instruments</b><button class="outlined" id="wsImport">Open instrument file</button></div>
+      <div id="wsLibrary">Checking local library…</div>
+      ${this.data?'<button class="outlined" id="wsBack">Back to instrument</button>':''}`);
+    const file=this.el('wsFile'),drop=this.el('wsDrop');
+    file.onchange=()=>this.open(file.files[0]);
+    this.bind('wsDrop',()=>file.click());this.bind('wsImport',()=>file.click());
+    if(this.data)this.bind('wsBack',()=>this.design());
+    drop.ondragover=e=>{e.preventDefault();drop.classList.add('over');};
+    drop.ondragleave=()=>drop.classList.remove('over');
+    drop.ondrop=e=>{e.preventDefault();this.open(e.dataTransfer.files[0]);};
+    this.library();
+  }
+  async library(){
+    const target=this.el('wsLibrary');
+    try{
+      const rows=await this.api.listBoards();
+      if(!target.isConnected)return;
+      target.textContent=rows.length?'':'Save an instrument here to use it in another song.';
+      for(const {key,data} of rows) {
+        const row=document.createElement('div');
+        row.innerHTML=`<button class="outlined">${esc(key)}</button><button aria-label="Remove saved instrument">${icon('trash',14)}</button>`;
+        row.firstChild.onclick=()=>{try{this.edit(data);}catch(e){this.error(e);}};
+        row.lastChild.onclick=async()=>{
+          if(row.lastChild.textContent!=='Remove?'){row.lastChild.textContent='Remove?';return;}
+          try{await this.api.removeBoard(key);this.library();}catch(e){this.error(e);}
+        };
+        target.append(row);
+      }
+    }catch{target.textContent='Storage unavailable here. Use portable instrument files.';}
+  }
+  async open(file){
+    if(!file)return;
+    const token=++this.serial;
+    try{
+      if(/\.json$/i.test(file.name)){
+        if(file.size>262144)throw Error('This instrument file is too large.');
+        const data=JSON.parse(await file.text());
+        if(token===this.serial)this.edit(data);
+        return;
+      }
+      this.name=file.name.replace(/\.[^.]+$/,'').trim().slice(0,48)||'New instrument';
+      this.view('<div class="wsBusy">Reading the recording…</div><button id="wsAbort" class="outlined">Cancel</button>');
+      this.bind('wsAbort',()=>this.choose());
+      const audio=await this.api.analyze({op:'open',file});
+      if(token!==this.serial)return;
+      this.audio=audio;
+      this.start=audio.start;this.length=Math.min(3,audio.duration);this.channel='mix';
+      this.data=null;this.fit=null;this.trim();
+    }catch(e){if(token===this.serial){this.choose();this.error(e);}}
+  }
+  trim(){
+    const {duration,channels,sampleRate}=this.audio;
+    this.view(`<div class="wsRow"><strong>${esc(this.name)}</strong><button id="wsAnother" class="outlined">Change file</button></div>
+      <div class="wsLead">${time(duration)} · ${sampleRate/1000} kHz · ${channels===1?'Mono':'Stereo'} · Drag the window to choose one sound</div>
+      <canvas id="wsWave" aria-label="Recording overview"></canvas>
+      <input type="range" id="wsPosition" aria-label="Selection position" min="0" step="0.001">
+      <div class="wsWindow settings">
+        <label>Start (seconds)<input id="wsStart" type="number" step="0.001" min="0"></label>
+        <label>Length (max 3 s)<input id="wsLength" type="number" min="0.015" max="3" step="0.001"></label>
+        <label ${channels===1?'hidden':''}>Channel<select id="wsChannel">${['mix','left','right'].map(v=>opt(v,v,this.channel===v)).join('')}</select></label>
+        ${range('wsCleanup','Cleanup',this.cleanup)}
+      </div>
+      <div class="wsRow"><b>Selected sound</b><output class="wsTime" id="wsTime"></output></div>
+      <canvas id="wsDetail" aria-label="Selected waveform"></canvas>
+      <div class="wsRow" id="wsCompare">${preview('wsRaw','Original')}${preview('wsClean','Cleaned')}${preview('wsRemoved','Removed noise')}</div>
+      <div id="wsAnalysis" role="status">Analyzing…</div>
+      <div class="wsFooter"><button class="accent" id="wsDesign" disabled>Shape instrument ${icon('right',14)}</button></div>`);
+    this.bind('wsAnother',()=>this.choose());
+    const input=this.el('wsPosition'),wave=this.el('wsWave');
+    const change=(start,len)=>{
+      this.length=clamp(len||.015,.015,Math.min(3,duration));
+      this.start=clamp(start||0,0,duration-this.length);
+      this.el('wsStart').value=this.start.toFixed(3);this.el('wsLength').value=this.length.toFixed(3);
+      input.max=duration-this.length;input.value=this.start;input.disabled=this.length===duration;
+      this.el('wsTime').textContent=time(this.start)+' – '+time(this.start+this.length);
+      this.draw(wave,this.audio.peaks,this.start/duration,this.length/duration);
+      this.schedule();
+    };
+    input.oninput=()=>change(+input.value,this.length);
+    this.el('wsStart').onchange=e=>change(+e.target.value,this.length);
+    this.el('wsLength').onchange=e=>change(this.start,+e.target.value);
+    this.el('wsCleanup').oninput=e=>{this.cleanup=+e.target.value;e.target.previousElementSibling.value=this.cleanup;this.schedule();};
+    this.el('wsChannel').onchange=e=>{this.channel=e.target.value;this.schedule();};
+    const move=e=>change(e.offsetX/wave.clientWidth*duration-this.length/2,this.length);
+    wave.onpointerdown=e=>{wave.setPointerCapture(e.pointerId);move(e);};
+    wave.onpointermove=e=>{if(wave.hasPointerCapture(e.pointerId))move(e);};
+    for(const [key,id] of [['raw','wsRaw'],['clean','wsClean'],['removed','wsRemoved']])
+      this.bind(id,()=>this.api.playClip(this.fit?.[key]??this.raw,this.raw));
+    this.bind('wsDesign',()=>{
+      const {profile}=this.fit;
+      const root=clamp(Math.round(69+12*Math.log2(profile.rootHz/440)),21,108);
+      const board=this.data?.board??defaultBoard(this.name,profile.suggestion,root);
+      if(this.changed&&this.data) {board.root=root;board.family=profile.suggestion;}
+      this.data={format,profile,board};this.changed=false;this.design();
+    });
+    change(this.start,this.length);
+    this.changed=false;
+  }
+  draw(canvas,signal,from,width) {
+    if(!canvas)return;
+    const {c,w,h}=surface(canvas);
+    if(!w)return;
+    const theme=this.theme;
+    c.fillStyle=theme.dark;c.fillRect(0,0,w,h);
+    let peak=.0001;
+    for(const x of signal)peak=Math.max(peak,Math.abs(x));
+    if(width!==undefined){
+      c.fillStyle=theme.blue;c.globalAlpha=.52;
+      c.fillRect(from*w,0,Math.max(3,width*w),h);c.globalAlpha=1;
+    }
+    for(let i=0;i<w;i+=2){
+      let a=0;
+      for(let j=Math.floor(i/w*signal.length);j<Math.min(signal.length,(i+2)/w*signal.length);j++)a=Math.max(a,Math.abs(signal[j]));
+      c.fillStyle=width===undefined||i/w>=from&&i/w<=from+width?theme.orange:theme.light;
+      const size=Math.max(.7,a/peak*h*.43);
+      c.fillRect(i,h/2-size,1.5,2*size);
+    }
+    if(width!==undefined){
+      c.strokeStyle=theme.cream;c.lineWidth=2;
+      c.strokeRect(from*w,1,Math.max(3,width*w),h-2);
+    }
+  }
+  schedule(){
+    this.changed=true;clearTimeout(this.timer);
+    const id=++this.serial;
+    this.el('wsAnalysis').textContent='Analyzing…';this.fit=null;
+    this.el('wsError').hidden=true;
+    for(const el of this.root.querySelectorAll('#wsCompare button,#wsDesign'))el.disabled=true;
+    this.timer=setTimeout(async()=>{
+      const request={start:this.start,length:this.length,channel:this.channel,cleanup:this.cleanup};
+      try{
+        const {raw}=await this.api.analyze({op:'window',...request});
+        if(id!==this.serial)return;
+        this.raw=raw;this.draw(this.el('wsDetail'),raw);this.el('wsRaw').disabled=false;
+        const result=await this.api.analyze({op:'fit',...request});
+        if(id!==this.serial)return;
+        this.fit=result;const {profile:p,warnings}=result;
+        for(const el of this.root.querySelectorAll('#wsCompare button,#wsDesign'))el.disabled=false;
+        this.el('wsAnalysis').innerHTML=`<strong>Suggested · ${families[p.suggestion].label}</strong> ${stepName[p.suggestion]}
+          <small>${p.modes.length} modes · ${p.rootHz.toFixed(1)} Hz ${warnings.length?' · '+warnings.join(' · '):''}</small>`;
+      }catch(e){if(id===this.serial){this.el('wsAnalysis').textContent='Choose another region.';this.error(e);}}
+    },140);
+  }
+  edit(data){
+    const track=this.api.inspectBoard(data);
+    this.data={format,board:{...track.board,id:data.board.id},profile:track.profile};
+    this.design();
+  }
+  design(){
+    const {board:b,profile:p}=this.data;
+    this.view(`<div class="wsRow"><button class="outlined" id="wsReturn">${icon('left',14)}${this.audio?'Trim recording':'Choose another sound'}</button>
+      <span class="wsLead">Detected ${p.rootHz.toFixed(1)} Hz · ${p.modes.length} modes</span></div>
+      <div class="wsSplit settings">
+        <section>
+          <label>Instrument name<input type="text" id="wsName" maxlength="48" value="${esc(b.name)}"></label>
+          <label>Sound family<select id="wsFamily">${Object.entries(families).map(([id,f])=>opt(id,f.label+(p.suggestion===id?' · suggested':''),id===b.family)).join('')}</select></label>
+          <div class="wsDesc" id="wsHint"></div>
+          <div class="wsRoot"><label>Root key<select id="wsRoot">${Array.from({length:88},(_,i)=>opt(i+21,pitchName(i+21),b.root===i+21)).join('')}</select></label>
+            <label><input type="checkbox" id="wsTune" ${b.keepTuning?'checked':''}> Keep tuning</label>
+            <label><input type="checkbox" id="wsFixed" ${b.unpitched?'checked':''}> Fixed pitch</label></div>
+          ${range('wsBody','Body',b.body)}${range('wsTexture','Texture',b.texture)}
+          <div id="wsKeys"></div>
+          <small id="wsRangeNote"></small>
+        </section>
+        <section id="wsBoard">
+          <strong>Soundboard</strong><small>Play a pad to edit its sound</small>
+          <div id="wsPads"></div><div id="wsPadEditor"></div>
+        </section>
+      </div>
+      <div class="wsFooter"><button id="wsStore" class="outlined">Save to library</button>
+        <button class="outlined" id="wsDownload">Save file</button>
+        <button class="accent" id="wsApply">${this.add?'Add staff':this.existing?'Apply changes':'Use on staff'}</button></div>`);
+    this.bind('wsReturn',()=>this.audio?this.trim():this.choose());
+    this.el('wsName').oninput=e=>{b.name=e.target.value;};
+    this.el('wsFamily').onchange=e=>{b.family=e.target.value;refresh();};
+    this.el('wsRoot').onchange=e=>{b.root=+e.target.value;refresh();};
+    this.el('wsTune').onchange=e=>{b.keepTuning=e.target.checked;};
+    this.el('wsFixed').onchange=e=>{b.unpitched=e.target.checked;refresh();};
+    for(const key of ['body','texture'])this.el(key==='body'?'wsBody':'wsTexture').oninput=e=>{
+      b[key]=+e.target.value;e.target.previousElementSibling.value=b[key];
+    };
+    const refresh=()=>{
+      this.el('wsHint').textContent=families[b.family].hint;
+      const axes=families[b.family].axes;
+      this.el('wsBody').parentElement.firstChild.textContent=axes[0];
+      this.el('wsTexture').parentElement.firstChild.textContent=axes[1];
+      const midi=[-12,-5,0,7,12].map(x=>b.root+x).filter(m=>m>=21&&m<=108);
+      this.el('wsKeys').innerHTML=midi.map(m=>`<button data-listen="${m}" aria-pressed="${m===b.root}">${pitchName(m)}</button>`).join('');
+      this.el('wsRangeNote').textContent='A0 to C8 · Best near '+pitchName(b.root)+'. Distant keys are estimates.';
+      for(const el of this.root.querySelectorAll('[data-listen]'))el.onclick=()=>this.play(+el.dataset.listen);
+      this.el('wsTune').disabled=b.unpitched;
+      if(b.unpitched)this.el('wsRangeNote').textContent='All keys trigger the recorded pitch.';
+      this.pads();
+    };
+    refresh();this.padEditor();
+    this.bind('wsStore',async()=>{
+      if((await this.api.listBoards()).some(row=>row.key===b.name)&&this.overwrite!==b.name) {
+        this.overwrite=b.name;this.el('wsStore').textContent='Replace saved copy?';return;
+      }
+      await this.api.storeBoard(this.data);
+      this.el('wsStore').textContent='Saved locally';this.overwrite=null;
+    });
+    this.bind('wsDownload',()=>{
+      this.api.inspectBoard(this.data);
+      this.download(b.name+'.instrument.json',new Blob([JSON.stringify(this.data)],{type:'application/json'}));
+    });
+    this.bind('wsApply',()=>{
+      this.api.applyBoard(this.data,this.add);this.dialogs.dialog.close();this.done();
+    });
+  }
+  async play(midi,pad){
+    try{await this.api.previewBoard(this.data,midi,pad);}catch(e){this.error(e);}
+  }
+  pads(){
+    const b=this.data.board;
+    this.el('wsPads').innerHTML=b.pads.map((pad,i)=>`<button data-work-pad="${i}" aria-pressed="${i===this.pad}"><span>${esc(pad.label)}</span><small>${pitchName(padPitch(b,i))}</small></button>`).join('');
+    for(const el of this.root.querySelectorAll('[data-work-pad]'))el.onclick=()=>{
+      this.pad=+el.dataset.workPad;this.play(padPitch(b,this.pad),this.pad);this.pads();this.padEditor();
+    };
+  }
+  padEditor(){
+    const p=this.data.board.pads[this.pad];
+    this.el('wsPadEditor').innerHTML=`<div class="wsPadLine">
+      <label>Pad ${this.pad+1}<input id="wsPadLabel" type="text" maxlength="18" value="${esc(p.label)}"></label>
+      <label>Semitones<input id="wsSteps" type="number" min="-48" max="48" value="${p.steps}"></label></div>
+      ${range('wsHardness','Hardness',p.hardness)}${range('wsVelocity','Velocity',p.velocity,1)}
+      <div class="wsPadLine"><label>Trigger<select id="wsGate">${opt('hit','One shot',p.gate==='hit')}${opt('hold','Note length',p.gate==='hold')}</select></label>
+      <label>Choke group<select id="wsChoke">${[0,1,2,3,4].map(n=>opt(n,n||'None',p.choke===n)).join('')}</select></label></div>`;
+    this.el('wsPadLabel').oninput=e=>{p.label=e.target.value;this.pads();};
+    this.el('wsSteps').onchange=e=>{p.steps=clamp(Math.round(+e.target.value),-48,48);e.target.value=p.steps;this.pads();};
+    this.el('wsGate').onchange=e=>{p.gate=e.target.value;};
+    this.el('wsChoke').onchange=e=>{p.choke=+e.target.value;};
+    for(const key of ['hardness','velocity'])this.el(key==='hardness'?'wsHardness':'wsVelocity').oninput=e=>{
+      p[key]=+e.target.value;e.target.previousElementSibling.value=p[key];
+    };
+  }
+}

@@ -1,4 +1,4 @@
-import {INSTRUMENTS,clamp} from './definitions.js';
+import {instrumentInfo,clamp} from './definitions.js';
 
 // Each column latches independently. A note can override one or more
 // columns, including an explicit return to normal within a marked passage.
@@ -34,7 +34,7 @@ export const fields=Object.keys(controls);
 export const baseline=Object.fromEntries(fields.map(k=>[k,k==='interval'?'2':'normal']));
 export const chordStrokes=['strumDown','strumUp','sweepDown','sweepUp','arpeggio','double'];
 export const pitchedMotions=['bendUp','bendDown','bendReturn','hammer','pull','slideUp','slideDown','bottle','trill'];
-export const stringed=instrument=>INSTRUMENTS[instrument].family==='plucked';
+export const stringed=instrument=>instrumentInfo[instrument].family==='plucked';
 export function validateExpression(obj) {
   if(!obj||typeof obj!=='object'||Array.isArray(obj)||Object.entries(obj).some(([k,v])=>
     !fields.includes(k)||typeof v!=='string'||!Object.hasOwn(controls[k].items,v)))

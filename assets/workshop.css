@@ -1,0 +1,74 @@
+#makeInstrument{background:var(--bar);color:var(--ink);border:1px solid var(--line);width:100%;height:auto;padding:7px 14px 7px 0;margin-bottom:12px;gap:6px}
+#makeInstrument img{width:96px;height:50px}
+#makeInstrument span{flex:1;text-align:left;font-size:13px;font-weight:480;white-space:normal}
+#makeInstrument b{display:block;font-size:15px;font-weight:750}
+#workshopSettings{width:100%;margin-top:10px;color:var(--burnt);background:var(--warm);font-size:13px}
+#workshop{display:grid;gap:12px;min-width:0;grid-template-columns:minmax(0,1fr)}
+#workshop img{object-fit:contain}
+#workshop strong,#workshop b{font-weight:690}
+#workshop button{font-size:13px}
+#wsDrop{display:flex;flex-direction:column;padding:18px;height:auto;background:var(--panel);border:1.5px dashed var(--blue);gap:6px;white-space:normal}
+#wsDrop img{width:min(210px,80%)}
+#wsDrop strong{font:620 23px Fraunces}
+#wsDrop.over,#wsDrop:hover{background:var(--warm)}
+#wsLibrary{display:flex;gap:8px;flex-wrap:wrap;max-height:145px;overflow:auto}
+#wsLibrary>div{display:flex;max-width:100%}
+#wsLibrary .outlined{white-space:normal;overflow-wrap:anywhere;height:auto}
+.wsLead,.wsDesc,#wsLibrary,#workshop small{font-size:13px;font-weight:490;color:var(--sub)}
+.wsDesc{min-height:2.65em;line-height:1.42}
+.wsRow,.wsFooter,.wsRoot{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+.wsRow>strong{overflow-wrap:anywhere}
+.wsRow>.outlined:last-child,.wsRow>.wsTime,.wsRow>.wsLead,.wsFooter .accent{margin-left:auto}
+#wsCompare .outlined{margin:0}
+.wsTime{font:600 13px var(--mono);color:var(--burnt)}
+#wsWave,#wsDetail{display:block;width:100%;height:92px;border-radius:9px;background:var(--night)}
+#wsWave{touch-action:none;cursor:crosshair}
+#wsDetail{height:68px}
+#workshop input[type=range]{grid-column:1/-1;width:100%;--tint:var(--rust);--fill:0%;cursor:pointer}
+#workshop input[type=range]::-webkit-slider-runnable-track{background:var(--line)}
+#workshop #wsPosition{margin:-7px 0 0}
+#workshop input[type=number]{margin-top:6px;border-radius:7px}
+.wsWindow{grid-template-columns:repeat(auto-fit,minmax(125px,1fr));align-items:center;gap:12px}
+#workshop label.wsRange{display:grid;grid-template-columns:1fr auto;gap:5px}
+.wsRange output{font:600 13px var(--mono);color:var(--burnt)}
+#wsAnalysis,.wsBusy{padding:12px 14px;border-radius:9px;background:var(--bar);display:grid;gap:3px;font-size:13px}
+#wsAnalysis strong{color:var(--blue)}
+#wsError{color:var(--burnt);font-weight:620;overflow-wrap:anywhere}
+.wsSplit{grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);gap:20px;align-items:start}
+.wsSplit>section,#wsPadEditor{display:grid;gap:13px;min-width:0}
+.wsRoot{gap:10px;align-items:end}
+.wsRoot label:first-child{min-width:85px;flex:1}
+#workshop .wsRoot label:not(:first-child){display:flex;gap:4px;align-items:center;min-height:38px;white-space:nowrap;font-size:12px}
+#dialogBody #workshop input[type=checkbox]{height:16px;width:16px;margin:0;accent-color:var(--rust)}
+#wsKeys{display:flex;gap:4px}
+#wsKeys button{flex:1;height:50px;border:1px solid var(--line);border-bottom-width:4px;background:var(--panel)}
+#wsKeys button[aria-pressed=true],#wsPads button[aria-pressed=true],#playPads button:active{background:var(--rust);color:var(--paper)}
+#wsBoard{background:var(--panel);padding:16px;border-radius:12px;border:1px solid var(--line);gap:10px}
+#wsBoard>small{margin-top:-8px}
+#wsPads,#playPads{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#wsPads button,#playPads button{flex-direction:column;gap:3px;color:var(--ink);height:50px;min-width:0;background:var(--paper);border:1px solid var(--line);border-bottom-width:3px;padding:4px}
+#wsPads button span,#playPads button span{overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#wsPads button:hover,#wsKeys button:hover,#playPads button:hover{border-color:var(--rust)}
+#workshop #wsPads small,#playPads small{font:11px var(--mono);color:inherit}
+#wsPadEditor{gap:9px}
+.wsPadLine{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px}
+.wsFooter{border-top:1px solid var(--line);padding-top:12px;background:var(--paper)}
+.keyboard #padSwitch{height:100%;min-width:46px;color:var(--cream);font-size:12px}
+#playPads{flex:1;height:100%;grid-template-columns:repeat(8,minmax(0,1fr))}
+#playPads button{height:100%;font-size:13px}
+#instrumentLabel,.staffChoice span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:720px) {
+ .wsSplit{grid-template-columns:minmax(0,1fr)}
+ .wsWindow{grid-template-columns:1fr 1fr}
+ .wsDesc{min-height:0}
+ .wsFooter{position:sticky;bottom:0;padding:8px 0;gap:4px}
+ #workshop button{font-size:12px;padding-inline:7px}
+ #wsCompare{gap:4px}
+ #wsCompare svg{display:none}
+ #wsBoard{padding:9px}
+ #wsPads button,#playPads button{font-size:11px}
+ #playPads{grid-template-columns:repeat(4,minmax(0,1fr));gap:2px}
+ #playPads button{padding:0 3px;border-bottom-width:1px}
+ #playPads small{display:none}
+ #makeInstrument img{width:65px}
+}

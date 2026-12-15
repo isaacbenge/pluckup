@@ -29,6 +29,8 @@ function playNote(out,track,event,when,duration,index,count,chordId) {
   if(accent==='staccato')sustain=Math.min(.24,sustain);
   if(accent==='short')sustain=Math.min(.085,sustain);
   if(sweep&&rank<count-1)sustain=spread*.98;
+  const pad=track.board?.pads[event.pad];
+  if(pad?.gate==='hit')sustain=Math.max(.12,Math.min(3,track.profile.duration));
   const [maxGate,maxTail]=stops[touch]??[Infinity,Infinity];
   const tail=Math.min(track.patch.release/1000,maxTail,accent==='short'||accent==='staccato'||sweep?.055:Infinity);
   const delay=Math.max(...track.patch.layers.map(l=>l.delay))/1000;
@@ -71,14 +73,14 @@ function playNote(out,track,event,when,duration,index,count,chordId) {
         jitter=jitter*.16+strength*Math.min(gate*.22,lag/1000);
       }
     } else force*=.14;
-    const velocity=touchVelocity(event.velocity,playing,force);
+    const velocity=touchVelocity(event.velocity*(pad?pad.velocity/85:1),playing,force);
     detune+=random()*strength*(finger?.45:2);
     color+=random()*strength*(finger?.022:.12);
     contact+=random()*strength*(finger?.035:.13);
     const seed=strength?random():0;
     if(!velocity) continue;
     out.push({track,midi:event.midi+change,start,gate,end:start+gate+release+delay,velocity,
-      playing,pick,linked,release,jitter,detune,color,contact,seed,rake:i===0?rake:0});
+      pad:event.pad,choke:pad?.choke,playing,pick,linked,release,jitter,detune,color,contact,seed,rake:i===0?rake:0});
   }
 }
 
@@ -88,11 +90,11 @@ export function playChord(out,track,events,start,gateFor) {
     events.length>1?[...events].sort((a,b)=>a.midi-b.midi):events;
   sorted.forEach((e,i)=>playNote(out,track,e,start,gateFor(e),i,sorted.length,sorted[0].id));
 }
-export function audition(track,pitches,playing=baseline,gate=.85,take=0) {
+export function audition(track,pitches,playing=baseline,gate=.85,take=0,pad) {
   const notes=[];
   const count=playing.stroke==='alternate'&&gate>=.9?4:1;
   for(let beat=0;beat<count;beat++) {
-    const events=pitches.map((midi,i)=>({id:'preview'+take+'-'+beat+'-'+i,midi,playing,
+    const events=pitches.map((midi,i)=>({id:'preview'+take+'-'+beat+'-'+i,midi,playing,pad,
       velocity:.85,upstroke:Boolean(beat%2)}));
     playChord(notes,track,events,beat*gate/count,()=>gate/count);
   }
@@ -155,7 +157,7 @@ export function shapeVoice(tones,v) {
     t.gain*=scale;
     if(dynamic==='fp'||dynamic==='sfp')t.drop=dynamic==='fp'?.38:.29;
     if(t.click){t.gain*=excitation;continue;}
-    t.hz*=2**(v.detune/1200);
+    if(!t.fixed)t.hz*=2**(v.detune/1200);
     t.attack*=clamp(1-v.contact*.8,.6,1.4);
     const n=t.mode;
     t.gain*=Math.min(3.4,n**tiltAmount);

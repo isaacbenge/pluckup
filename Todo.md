@@ -13,41 +13,60 @@ Follow [From a three-second sound to a playable instrument](Custom-instruments.m
 - [x] ~~Measure the existing release, compare the profile and illustration costs and check the default itch HTML5 restrictions against the packaging script.~~
 - [x] ~~Check the supplied recording with a three-second window. Confirm the strong 216 Hz line could cause an octave error and identify the weaker harmonic series near 108 Hz.~~
 - [x] ~~Document the family-specific keyboard and pad proposal with a 1,000-instrument capacity estimate.~~
-- [ ] Prototype the same pluck with fixed body peaks, moving string modes and independent impact timing. Compare against plain resampling and two real pitches from the same instrument.
-- [ ] Build an isolated-hit set with two additional real tub sizes and two chime lengths. Measure onset, pitch, decay, loudness and spectral differences at held-out notes.
-- [ ] Add local mono and stereo PCM WAV import up to three seconds, with preflight size and duration validation, channel selection, waveform trim, cancellation, retry and no network transmission.
-- [ ] Add quiet-region selection, room-noise estimation, hum attenuation, smoothed noise reduction, attack protection, tail preservation and a level-matched original, cleaned and removed-sound preview.
-- [ ] Detect silence, clipping, overlapping events, uncertain roots and weak tails. Explain the issue and allow manual trim, family choice, root correction, unpitched pads or another take.
-- [ ] Combine pitch periodicity, harmonic spacing, octave checks, attack duration, noise fraction and decay rates to suggest a family. Show the evidence and let the player override every choice.
-- [ ] Move fitting into a cancellable worker. Separate impact, pitched partials, fixed resonances, noise and time envelopes. Reuse the FFT and extract pure calibration functions from the offline tools.
-- [ ] Register versioned custom instrument and board records through the existing factory. Validate coefficient ranges, sizes, IDs, references and revisions before a single undoable warehouse change.
-- [ ] Use a shared profile resolver for factory sounds and custom sounds, including supported techniques, keyboard range, staff type, TAB, preview, playback, tone field and all three exports.
-- [ ] Add Make an instrument to Add staff and Instrument Settings. Provide root and neighboring-key preview, a range display, original tuning option and an 88-key mapping with clearly marked extrapolated ranges.
-- [ ] Add eight editable pads with labels, shortcuts, assigned note, family controls, velocity, one-shot or sustained playback, retrigger and choke groups. Let several pads reference the same sound with different settings.
-- [ ] Record pad gestures as editable score events with stable pad IDs. Test moving, deleting, reordering and renaming pads without silently changing existing songs.
-- [ ] Add portable board and instrument files. Embed only used profiles once per project, support library caching in IndexedDB, and test recovery in an empty or storage-blocked iframe. Keep raw clips out of saves by default.
+- [x] ~~Prototype moving string harmonics, stationary body resonances and independent impact timing on the supplied pluck.~~
+- [ ] Compare with plain resampling and two held-out pitches of the same instrument. Measure listener preference, onset, pitch error, decay and spectral differences.
+- [x] ~~Check [real recordings and performance videos](Technique-comparisons.md#instrument-workshop) across all six families, including bucket hits and steel tongue drums.~~
+- [ ] Record controlled pairs of different tub sizes and chime lengths. Compare physical size changes against the single-hit estimates.
+- [x] ~~Open local mono and stereo PCM WAV recordings, including files longer than three minutes. Check the header, select a channel, trim to 15 ms–3 s, cancel or retry. Keep audio local.~~
+- [x] ~~Use browser decoders for supported compressed audio and video within size and duration limits.~~
+- [x] ~~Estimate a steady noise floor from quiet windows, attenuate it with a smoothed mask, and audition the original, cleaned and removed signals with a shared reference gain.~~
+- [ ] Add manual noise-region selection, a dedicated hum filter, adjustable attack protection, weak-tail recovery and perceptual loudness matching.
+- [x] ~~Detect silence, possible clipping, multiple attacks, uncertain roots and cut tails. Offer retrimming, family choice, root assignment, original tuning and fixed pitch.~~
+- [x] ~~Suggest a family from periodicity, harmonic relationships, spectral concentration, persistence and transient timing. Explain the suggestion and allow overrides.~~
+- [ ] Separate overlapping notes, distinguish environmental broadband noise from brushes and improve pitch confidence on chords and bell clusters.
+- [x] ~~Run cancellable fitting in a worker. Use a shared FFT, inverse transform, impact spectrum, modal phases, decay estimates and timing data.~~
+- [x] ~~Register versioned profiles and boards, validate settings, ranges, IDs and references, and commit an instrument as one undoable warehouse change.~~
+- [x] ~~Resolve custom and built-in instruments for the keyboard, compatible techniques, score, plucked TAB, preview, playback, tone field and all three exports.~~
+- [x] ~~Open Instrument Workshop from Add staff and Instrument Settings. Preview the root and nearby notes. Map A0–C8 and flag distant keys as estimates.~~
+- [x] ~~Share one profile across eight editable pads with names, pitch offsets, hardness, velocity, one-shot or note-length triggers, choke groups and shortcuts 1–8.~~
+- [x] ~~Write editable score notes with fixed pad slots and preserve the slot when copying, pasting, renaming or reloading.~~
+- [ ] Add movable and deletable pads with permanent IDs and migration from fixed slots. Preserve prior gestures when rearranging a board.
+- [x] ~~Save a portable instrument with its board, cache named copies in IndexedDB and embed each used profile once in project files. Exclude source recordings.~~
 
 ### Sound families and performance controls
 
-- [ ] Pluck and piano-like keys — preserve the soundboard response as pitch changes. Model string length, gauge, stiffness, damping, hammer or finger contact, strike position and velocity separately.
-- [ ] Hollow tub and block — distinguish shell modes, air cavity, striker and decay. Build a four-size, two-strike pad demo from one clean knock.
-- [ ] Stretched membrane — separate tuning by head tension from resizing the drum. Keep shell and cavity fixed for tension edits. Add surface density, hand pressure and strike position.
-- [ ] Chime rack — fit independent inharmonic modes, beating and decay. Scale tube length, vary striker hardness and map a chosen scale to a rack. Add seeded wind gestures and damping.
-- [ ] Scratch and brush — synthesize a rough surface with independent contact speed, force, path length and object resonance. Offer continuous strokes, loops, unpitched texture and a tuned-resonator mode.
-- [ ] Wind, shaker and rain — detect impact clusters and vary their rate, hardness, spatial spread and resonator without moving every frequency together.
+- [x] ~~Plucked strings — move the string series, preserve off-series body peaks, vary string weight, contact and damping, and retain plucked techniques.~~
+- [ ] Fit actual string length, gauge, stiffness, strike position and dissipation from multiple pitches. Add independent piano hammer and soundboard models.
+- [x] ~~Hollow tubs and blocks — vary cavity, shell, contact and loss separately. Make an eight-pad study with four sizes and two strike hardnesses from one tub sound.~~
+- [x] ~~Drumhead — change tension using approximate membrane modes, retain shell peaks, vary damping and hardness.~~
+- [ ] Distinguish a different drum radius from changing head tension. Add density, hand pressure, membrane coupling and strike position.
+- [x] ~~Windchimes — fit inharmonic modes, vary tube lengths, beating, independent decay, suspension damping and striker hardness.~~
+- [ ] Add scale presets for racks and seeded wind gestures with swinging contact and collision timing.
+- [x] ~~Scratches and brushes — vary contact speed, noise texture, stroke duration and fixed surface response.~~
+- [ ] Add continuous strokes, explicit path and force controls, loops and tuned resonators.
+- [x] ~~Drops and rain — detect impact clusters, synthesize rising droplet tones with a fixed surface and vary density and stereo position.~~
+- [ ] Fit shakers and wind separately. Preserve measured timing distributions and expose adjustable spread and impact hardness.
 - [ ] Offer optional additional clips for the same object or another size. Track fixed versus moving modes, preserve the first fit for comparison and allow per-band correction.
-- [ ] Voice — begin with a held vowel. Separate voiced pitch, vocal tract envelope, noise and breath, and preserve the vowel while changing pitch and duration independently.
-- [ ] Choir — add editable overlapping soprano, alto, tenor and bass zones with smooth transitions, optional same-vowel reference clips per section, singer count, individual phrasing and seeded breath and tuning differences.
-- [ ] Verify identical seeded gestures across playback, seek, undo, save, reload, WAV, MP3 and MP4. Test extremes through the loudness and true-peak controls.
+- [ ] Blown instruments — analyze held air columns separately from plucks and voices. Identify stable sustains, pressure onset, noisy breath bands and register changes.
+- [ ] Flutes, recorders and panpipes — separate air-jet noise from tube modes, estimate bore and end correction, and model overblowing, breath and tonguing.
+- [ ] Whistles, ocarinas and human whistling — distinguish duct, cavity and lip sources, with pressure, pitch drift, glides and air leakage.
+- [ ] Kazoo and other mirlitons — separate hummed excitation from buzzing membrane response. Control membrane tension, buzz threshold and tube color independently.
+- [ ] Single and double reeds, free reeds and brass — fit reed or lip excitation, pressure thresholds, bore resonances, register breaks and breath independently.
+- [ ] Voice — begin with a held vowel. Separate voiced pitch, vocal tract envelope, noise and breath. Preserve the vowel while changing pitch and duration independently.
+- [ ] Choir — add overlapping soprano, alto, tenor and bass zones with smooth transitions, reference clips per section, singer count and seeded phrasing, breath and tuning.
+- [x] ~~Verify seeded reloads and exercise live playback, WAV, MP3 and MP4 using two editable multi-staff studies. Check exported loudness and true peak.~~
+- [ ] Verify seeded gestures across arbitrary seeks, undo and all formats at extreme dynamics and high polyphony.
 
 ### Library scale and itch release checks
 
-- [ ] Measure the first analyzer and board UI against the proposed 1 MB extracted addition and simple profiles against an 8–64 KB target. Record measured values before expanding the feature.
+- [x] ~~Measure the Workshop against the 1 MB extracted allowance and 8–64 KB profile target. The first build added about 66 KB extracted. Sample study profiles used about 0.6–1.6 KB each.~~
 - [ ] Replace the eager profile module with a small searchable index, demand-loaded sound banks and shared SVG sheets. Keep only active banks and a bounded cache in memory.
 - [ ] Share techniques, velocity curves, body parameters and instrument variants. Avoid full copies per key, dynamic or technique. Add extra measured data where listening tests justify it.
 - [ ] Build a 1,000-instrument stress fixture. Track the proposed 300 MB extracted target, initial download, total file count, largest file, longest path and bytes per family. Keep the existing [itch HTML5 checks](https://itch.io/docs/creators/html5#zip-file-requirements).
 - [ ] Benchmark a low-powered phone and desktop for analysis time, first note latency, peak memory, dense polyphony, choir layers and export performance. Confirm library size does not determine active voice cost.
-- [ ] Verify a fresh extracted ZIP over nested HTTP and in an iframe. Test offline project reopening, interrupted bank loads, blocked storage, rejected oversized clips and the absence of user recordings from the package.
+- [x] ~~Test the extracted ZIP over nested HTTP and in an iframe. Check the package excludes user recordings.~~
+- [x] ~~Block IndexedDB in an iframe. Reopen an embedded project, edit a board and load a portable instrument file. Check browser decoding with a tub MP3 and rain-drum MP4.~~
+- [ ] Test fully offline project reopening, interrupted bank loads and oversized compressed files on mobile devices.
 
 ## Performance and expression
 

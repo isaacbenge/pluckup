@@ -122,6 +122,7 @@ export function layout() {
         </div>
       </section>
       <div class="keyboard">
+        <button id="padSwitch" class="outlined" hidden>Pads</button><div id="playPads" hidden></div>
         ${button('lower','Lower keyboard one octave','left')}
         <div id="keys"></div>
         ${button('higher','Raise keyboard one octave','right')}
@@ -135,6 +136,7 @@ export function layout() {
           <span id="instrumentLabel"></span>${icon('down',17)}
           <select id="instrument" aria-label="Instrument">${instrumentOptions}</select>
         </label>
+        <button id="workshopSettings" class="outlined">Instrument Workshop</button>
       </div>
       <section class="shaping">
         <div class="sectionLabel"><h2>Sound shaping</h2>${button('reset','Restore instrument defaults','reset')}</div>

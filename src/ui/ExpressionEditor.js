@@ -1,6 +1,7 @@
 import {controls,fields,baseline,stringed,atPosition,expressionPatch,levels,chordStrokes,pitchedMotions,describe} from '../music/expression.js';
 import {previewPitch,INSTRUMENTS,pitchName} from '../music/definitions.js';
 import {barIndex,barStart,atTick} from '../music/timeline.js';
+import {safeText,labelFor} from '../music/workshop.js';
 import {icon} from './icons.js';
 
 const hints={
@@ -38,7 +39,7 @@ export function expressionEditor(dialogs,s,selected,tick,hit) {
   const bar=barIndex(timeline,tick);
   const beat=1+(tick-barStart(timeline,bar))/atTick(timeline,tick).beatTicks;
   dialogs.show('Dynamics & technique',`<form id="expressionForm" class="settings">
-    <div class="exprOrigin">${INSTRUMENTS[track.instrument].label} · Bar ${bar+1} · Beat ${+beat.toFixed(3)}</div>
+    <div class="exprOrigin">${safeText(labelFor(track,INSTRUMENTS))} · Bar ${bar+1} · Beat ${+beat.toFixed(3)}</div>
     <label>Apply to<select name="scope">${[...scopes].map(([key,[label]])=>`<option value="${key}">${label}</option>`).join('')}</select></label>
     <p id="scopeHint"></p>
     <div id="quickDynamics" aria-label="Dynamic shortcuts">${Object.keys(levels).map(k=>`<button type="button" data-intensity="${k}">${k}</button>`).join('')}</div>
@@ -113,11 +114,11 @@ export function expressionEditor(dialogs,s,selected,tick,hit) {
   $('#resetExpression').onclick=()=>apply(baseline);
   $('#hearExpression').onclick=()=>{
     const v=values();
-    const pitch=hit?.midi??chord[0]?.midi??previewPitch(track.instrument);
+    const pitch=hit?.midi??chord[0]?.midi??previewPitch(track);
     const group=targets?targets.filter(e=>e.start===targets[0].start):chord;
     const pitches=group.length?group.map(e=>e.midi):[pitch];
     if(!group.length&&chordStrokes.includes(v.stroke)&&v.stroke!=='double')pitches.push(pitch+4,pitch+7);
-    api.preview(pitches,v);
+    api.preview(pitches,v,hit?.pad);
   };
   form.onsubmit=e=>{e.preventDefault();if(!$('#applyExpression').disabled)apply(patch);};
   load();
