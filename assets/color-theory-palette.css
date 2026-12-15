@@ -1,0 +1,10 @@
+/* Citrasūtra–Benge Mixing Relay | Citrasutra text-led worksheet — contemporary digital interpretation
+   Designed / estimated colors unless individually edited. */
+:root {
+  --color-1: #c86d3f; /* estimated; oklch(63.0% 0.130 46.1) */
+  --color-2: #3a3128; /* estimated; oklch(32.0% 0.020 67.0) */
+  --color-3: #f2e5d1; /* estimated; oklch(92.7% 0.030 78.8) */
+  --color-4: #666388; /* estimated; oklch(51.7% 0.058 287.9) */
+  --color-5: #487189; /* estimated; oklch(52.8% 0.059 235.2) */
+  --color-6: #898691; /* estimated; oklch(62.6% 0.017 298.4) */
+}

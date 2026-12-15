@@ -1,0 +1,77 @@
+Pluck Up instrument credits
+
+Piano
+Alexander Holm, Salamander Grand Piano, Yamaha C5.
+https://github.com/sfzinstruments/SalamanderGrandPiano
+MP3 distribution by Tone.js
+https://github.com/Tonejs/audio/tree/master/salamander
+
+Acoustic guitar
+University of Iowa Electronic Music Studios musical instrument samples.
+http://theremin.music.uiowa.edu/
+MP3 preparation and distribution by Nicholaus P. Brosowsky, tonejs-instruments.
+https://github.com/nbrosowsky/tonejs-instruments
+https://github.com/nbrosowsky/tonejs-instruments/blob/master/sample-source-info.txt
+
+Nylon guitar, electric guitar and electric bass
+Nylon-string classical guitar by quartertone on Freesound, pack 11573.
+Electric guitar and electric bass by Karoryfer Samples.
+MP3 preparation and distribution by Nicholaus P. Brosowsky, tonejs-instruments.
+https://github.com/nbrosowsky/tonejs-instruments/blob/master/sample-source-info.txt
+https://github.com/nbrosowsky/tonejs-instruments/tree/master/samples
+https://freesound.org/people/quartertone/packs/11573/
+https://shop.karoryfer.com/
+
+Acoustic bass
+Karoryfer Samples, Big Little Bass, Washburn AB95 hollowbody, CC0.
+https://shop.karoryfer.com/pages/free-big-little-bass
+https://github.com/sfzinstruments/karoryfer.big-little-bass
+
+Upright bass
+Philharmonia Orchestra, Sound Samples, double bass, soft pizzicato.
+https://philharmonia.co.uk/resources/sound-samples/
+https://github.com/skratchdot/philharmonia-samples/tree/master/audio/double%20bass
+
+Upright piano
+FreePats Kawai Upright Piano by Gonzalo and Roberto (2017), CC0.
+MP3 conversion hosted by zz85 in Midiviz.
+https://zz85.github.io/midiviz/sampler/
+https://github.com/zz85/midiviz/tree/HEAD/pianist/piano/v1
+
+Electric pianos
+Yamaha CP80 and Wurlitzer EP200 recordings by Greg Sullivan,
+SFZ instruments by kinwie. Creative Commons Attribution 3.0.
+https://github.com/sfzinstruments/GregSullivan.E-Pianos
+
+Mandolin
+Philharmonia Orchestra, Sound Samples, mandolin, single soft plucks.
+https://philharmonia.co.uk/resources/sound-samples/
+MP3 mirror https://github.com/skratchdot/philharmonia-samples/tree/master/audio/mandolin
+
+Tenor ukulele
+FreePats, Flight Fireball tenor ukulele recorded by Mateusz Dąbrowski, CC0.
+https://freepats.zenvoid.org/GuitarFamily/ukulele.html
+https://github.com/freepats/ukulele1
+
+The grand piano, tonejs-instruments and electric piano reference collections
+credit Creative Commons Attribution 3.0. The corresponding fitted parameters
+are distributed under the same license with this attribution.
+https://creativecommons.org/licenses/by/3.0/
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Pluck Up measured 309 isolated notes to estimate time-varying harmonic
+weights, frequencies and short impact modes. The resulting oscillator
+parameters are in src/audio/profiles.js. The player contains no recordings.
+The original creators do not endorse this application.
+
+Audio encoding
+MP3 encoding uses LAME https://lame.sourceforge.net/ via the unmodified
+@breezystack/lamejs 1.2.7 ES module, dynamically imported from assets/lamejs.js.
+https://github.com/shijinyu/lamejs
+https://registry.npmjs.org/@breezystack/lamejs/-/lamejs-1.2.7.tgz
+The library is distributed separately and can be replaced with a compatible
+module. See lamejs.txt, lgpl-3.0.txt and gpl-3.0.txt.
+MP4 multiplexing uses mp4-muxer. See mp4-muxer.txt.
+
+Typography
+Bravura, DM Sans and Fraunces. See their license files in this folder.

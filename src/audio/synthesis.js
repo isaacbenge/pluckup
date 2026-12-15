@@ -1,0 +1,227 @@
+import {INSTRUMENTS,frequency,clamp} from '../music/definitions.js';
+import {playChord,shapeVoice,pitchCurve,STRIDE} from './performance.js';
+import {profiles,times,units} from './profiles.js';
+import {secondsAt} from '../music/timeline.js';
+
+export const RATE = 48000;
+const TAU = 2*Math.PI;
+const knots = times.map(ms=>ms*RATE/1000);
+// Some banks use irregularly spaced pitches. Choose the closest measured
+// carrier, including for pitches outside the instrument's usual register.
+const anchors=Object.fromEntries(Object.entries(profiles).map(([id,bank])=>[
+  id,Object.keys(bank).map(Number)
+]));
+
+// Each measured band supplies a carrier frequency and sparse, time-varying
+// sine/cosine weights. No audio buffers, samples or recorded loops are loaded.
+export function spectrum(track, midi, velocity = .86) {
+  const profile = INSTRUMENTS[track.instrument];
+  const p = track.patch;
+  const root = frequency(midi);
+  const anchor = anchors[track.instrument].reduce((a,b)=>Math.abs(b-midi)<Math.abs(a-midi)?b:a);
+  const shape = profiles[track.instrument][anchor];
+  const shift = root/frequency(anchor);
+  const strength = velocity * (p.volume / 100) ** 1.35;
+  const pan = clamp((midi-60)/58,-.7,.7) * profile.spread;
+  const partials = [];
+  const common = {pan,attack:Math.max(.0001,p.attack/1000),release:p.release/1000};
+  for (const l of p.layers) {
+    if (l.mute) continue;
+    const band = p.resonance && shape.bands[l.band-1];
+    const source = band ? band[0]*shift/l.band : root;
+    const hz = source * l.ratio * 2**(l.cents/1200);
+    if (hz >= RATE*.48) continue;
+    const tone = Math.max(1,l.ratio)**((p.brightness/100-.5)*1.55);
+    const touch = p.resonance ? Math.max(1,l.band)**((velocity-.85)*.45) : 1;
+    const gain = strength * touch * 10**(l.db/20) * tone * (l.invert ? -1 : 1);
+    // Very weak upper modes outside the measured range have a smooth roll-off.
+    const scale = band ? 1 : p.resonance ? .05/l.band**1.42 : .4;
+    partials.push({...common,hz,band,mode:l.band,gain:gain*scale,decay:p.resonance?2+l.band*.4:0,
+      phase:l.phase*Math.PI/180,offset:l.delay/1000});
+  }
+  if (!p.click) return partials;
+  if (!p.resonance) {
+    partials.push({...common,hz:Math.min(9500,root*4+1370),gain:strength*p.click*.0032,
+      decay:310,phase:Math.PI/2,offset:0,attack:0,click:true});
+    return partials;
+  }
+  // The click excites a short bank of windowed body and impact modes.
+  // Preserve the body's frequencies when transposing the sustained strings.
+  const span = 1024/shape.rate;
+  const excitation = strength*p.click/profile.defaults.click;
+  for(const band of shape.ringing) {
+    partials.push({...common,band,hz:band[0],phase:0,offset:0,gain:excitation,click:true});
+  }
+  for (let k=0;k<shape.impulses.length;k++) {
+    const lines=shape.impulses[k];
+    for(let i=0;i<lines.length;i+=3) {
+      const a=lines[i+1], b=lines[i+2];
+      partials.push({...common,hz:lines[i]/span,gain:excitation*Math.hypot(a,b)/units,
+        phase:Math.atan2(b,a),offset:(k-1)*span/2,span,click:true});
+    }
+  }
+  return partials;
+}
+
+function segment(band,frame,hold) {
+  if(hold&&frame>=hold*RATE){
+    const s=segment(band,hold*RATE);
+    return s?{a:s.a,b:s.b,da:0,db:0,end:Infinity}:null;
+  }
+  let i=0;
+  while (i+1<knots.length && knots[i+1]<=frame) i++;
+  if (2*i+4>=band.length) return null;
+  const duration=knots[i+1]-knots[i],offset=frame-knots[i];
+  const a=band[2*i+1], b=band[2*i+2];
+  const da=(band[2*i+3]-a)/duration,db=(band[2*i+4]-b)/duration;
+  return {a:a+da*offset,b:b+db*offset,da,db,end:knots[i+1]};
+}
+
+export function component(tone,age,gate,signal=false) {
+  gate-=tone.gateTrim??0;
+  const t = age-tone.offset;
+  if (t < 0 || age<0 || t >= gate+tone.release || age>=gate+tone.release+Math.max(0,tone.offset)) return 0;
+  const local=tone.span?age:t;
+  const rise = tone.attack ? Math.min(1,local/Math.min(tone.attack,gate)) : 1;
+  const fade = local <= gate ? 1 : (1-(local-gate)/tone.release)**3;
+  const gain = tone.gain * rise * fade * (tone.damp?Math.exp(-tone.damp*t):1)*dropGain(tone,local*RATE);
+  const phase = tone.phase+TAU*tone.hz*t;
+  if (tone.band) {
+    const s=segment(tone.band,t*RATE,tone.hold);
+    if(!s) return 0;
+    return gain*(signal ? s.a*Math.sin(phase)+s.b*Math.cos(phase) : Math.hypot(s.a,s.b))/units;
+  }
+  const weight=tone.span ? (t>=tone.span?0:Math.sin(Math.PI*t/tone.span)) : Math.exp(-tone.decay*t);
+  return gain*weight*(signal?Math.sin(phase):1);
+}
+export const envelope = (tone,age,gate) => component(tone,age,gate);
+export function mixTracks(snapshot) {
+  return new Map(snapshot.tracks.filter(t=>t.audible&&t.patch.volume>0).map(t=>[t.id,t]));
+}
+
+export function sequence(snapshot) {
+  const {events,timeline,seconds}=snapshot;
+  const tracks=mixTracks(snapshot),notes=[],chords=new Map();
+  let length=seconds,level=0,tick=-1;
+  function flush(){
+    const when=secondsAt(timeline,tick);
+    for(const [id,chord] of chords)
+      playChord(notes,tracks.get(id),chord,when,e=>secondsAt(timeline,e.end)-when);
+    chords.clear();
+  }
+  for(const e of events){
+    if(e.type!=='note'||!tracks.has(e.trackId))continue;
+    if(e.start!==tick){if(chords.size)flush();tick=e.start;}
+    if(!chords.has(e.trackId))chords.set(e.trackId,[]);
+    chords.get(e.trackId).push(e);
+  }
+  if(chords.size)flush();
+  notes.sort((a,b)=>a.start-b.start);
+  for(const n of notes) {
+    length=Math.max(length,n.end);
+    level=Math.max(level,n.track.patch.volume);
+  }
+  return {notes,level,length,frames:Math.ceil(length*RATE)};
+}
+export function voiceSpectrum(v) {
+  return shapeVoice(spectrum(v.track,v.midi,v.velocity),v);
+}
+function dropGain(tone,frame) {
+  return tone.drop?1-(1-tone.drop)*clamp((frame/RATE-.042)/.092,0,1):1;
+}
+
+// One rotation per sample, sin/cos only at block boundaries. Reconstruct phase from
+// the absolute frame so random seeks and the offline and live paths agree.
+function mixTone(left,right,frame,voice,tone) {
+  const origin = Math.round(voice.start*RATE);
+  const start = origin + Math.round(tone.offset*RATE);
+  const first = Math.max(0,origin-frame,start-frame);
+  const gate = Math.round((voice.gate-(tone.gateTrim??0))*RATE);
+  const release = tone.release*RATE;
+  const base = tone.span ? origin : start;
+  const last = Math.min(left.length,Math.ceil(base+gate+release-frame),
+    tone.span ? Math.ceil(start+tone.span*RATE-frame) : Infinity);
+  if (first >= last) return;
+  const omega = TAU*tone.hz/RATE;
+  const curve=tone.click?null:voice.curve;
+  let cos = Math.cos(omega), sin = Math.sin(omega);
+  let j = first+frame-start;
+  let x = Math.cos(tone.phase+omega*j), y = Math.sin(tone.phase+omega*j);
+  const attack = Math.min(tone.attack*RATE,gate);
+  const l = Math.sqrt(1-tone.pan)*tone.gain, r = Math.sqrt(1+tone.pan)*tone.gain;
+  const decay=(tone.damp??0)+(tone.band||tone.span?0:tone.decay);
+  const damping=decay?Math.exp(-decay/RATE):1;
+  let amp=decay?Math.exp(-decay*j/RATE):1;
+  let knot=0,aliased=false;
+  let part;
+  for (let i=first;i<last;i++,j++) {
+    if(curve&&j>=knot){
+      const k=Math.floor(j/STRIDE),step=curve.steps[k];
+      knot=(k+1)*STRIDE;
+      const angle=tone.phase+omega*(curve.sums[k]+(j%STRIDE)*step);
+      x=Math.cos(angle);y=Math.sin(angle);
+      cos=Math.cos(omega*step);sin=Math.sin(omega*step);
+      aliased=tone.hz*step>RATE*.485;
+    }
+    const local=i+frame-base;
+    const f=local>gate ? 1-(local-gate)/release:1;
+    const gateLevel=(aliased?0:amp)*(local<attack?local/attack:f*f*f)*dropGain(tone,local);
+    amp*=damping;
+    if(amp<1e-8)break;
+    let sample;
+    if(tone.band) {
+      if(!part || j>=part.end) {
+        part=segment(tone.band,j,tone.hold);
+        if(!part) break;
+      }
+      sample=(y*part.a+x*part.b)*gateLevel/units;
+      part.a+=part.da; part.b+=part.db;
+    } else if(tone.span) {
+      sample=y*gateLevel*Math.sin(Math.PI*j/(tone.span*RATE));
+    } else {
+      sample=y*gateLevel;
+    }
+    left[i]+=sample*l;
+    right[i]+=sample*r;
+    const nextX=x*cos-y*sin;
+    y=y*cos+x*sin;
+    x=nextX;
+  }
+}
+
+export function limit(v) {
+  const magnitude = Math.abs(v);
+  return magnitude <= .78 ? v : Math.sign(v)*(.78+.21*Math.tanh((magnitude-.78)/.21));
+}
+
+// Sequential block renderer with a bounded set of sounding voices.
+export class Renderer {
+  constructor(plan) {
+    this.plan = plan;
+    this.next = 0;
+    this.active = [];
+    this.position = -1;
+  }
+  render(frame,count) {
+    if (frame !== this.position) {
+      this.next = 0;
+      this.active.length = 0;
+    }
+    const {notes,track} = this.plan;
+    const time = frame/RATE;
+    this.active = this.active.filter(n => n.end > time);
+    while (this.next < notes.length && notes[this.next].start < (frame+count)/RATE) {
+      const n = notes[this.next++];
+      if (n.end > time) {
+        const v={...n,track:n.track??track};
+        this.active.push({...v,partials:voiceSpectrum(v),curve:pitchCurve(v,RATE)});
+      }
+    }
+    const left = new Float32Array(count), right = new Float32Array(count);
+    for (const voice of this.active) {
+      for (const tone of voice.partials) mixTone(left,right,frame,voice,tone);
+    }
+    this.position = frame+count;
+    return [left,right];
+  }
+}

@@ -1,0 +1,145 @@
+import Observer from '../core/Observer.js';
+import {clamp} from '../music/definitions.js';
+import {RATE, sequence} from './synthesis.js';
+import {DEFAULT_MONITOR} from './Loudness.js';
+import {monitorBus} from './MonitorBus.js';
+import {secondsAt,tickAt} from '../music/timeline.js';
+
+const BLOCK = RATE / 4;
+export default class Player {
+  #observer = new Observer();
+  #sources = new Set();
+  #worker;
+  #context;
+  #output;
+  #previews=new Set();
+  #volume=DEFAULT_MONITOR;
+  #snapshot;
+  #generation = 0;
+  #tick = 0;
+  #playing = false;
+  #repeat = false;
+  #clock;
+  #cursor;
+  #end;
+  #raf;
+  constructor() {
+    this.#worker = new Worker(new URL('./playback.worker.js',import.meta.url),{type:'module'});
+    this.#worker.onmessage = e => this.#receive(e.data);
+    document.addEventListener('visibilitychange',this.#visibility);
+  }
+  subscribe(fn) { return this.#observer.subscribe(fn); }
+  #visibility = () => { if (document.hidden && this.#playing) this.#pause(); };
+  async #unlock() {
+    if (!this.#context) {
+      const ctx=this.#context=new AudioContext({sampleRate:RATE});
+      this.#output=monitorBus(ctx,this.#volume);
+    }
+    if (this.#context.state !== 'running') await this.#context.resume();
+  }
+  setVolume(percent) {
+    this.#volume=clamp(percent,0,100);
+    this.#output?.setVolume(this.#volume);
+    this.#notify();
+  }
+  #audition=0;
+  async preview(midi,track,playing) {
+    await this.#unlock();
+    this.#worker.postMessage({op:'preview',midi,track,playing,take:this.#audition++,id:this.#generation});
+  }
+  #receive({op,id,frame,channels}) {
+    if (id !== this.#generation) return;
+    const ctx = this.#context;
+    const source = ctx.createBufferSource();
+    const buffer = ctx.createBuffer(2,channels[0].length,RATE);
+    channels.forEach((ch,i) => buffer.copyToChannel(ch,i));
+    source.buffer = buffer;
+    source.connect(op==='preview'?this.#output.previews:this.#output.input);
+    source.onended = () => {
+      this.#sources.delete(source);
+      if(this.#previews.delete(source)) this.#output.setPreviewCount(this.#previews.size);
+      source.disconnect();
+    };
+    this.#sources.add(source);
+    if (op === 'preview') {
+      this.#previews.add(source);
+      this.#output.setPreviewCount(this.#previews.size);
+      source.start();
+      return;
+    }
+    if (this.#clock == null) this.#clock = ctx.currentTime + .04 - frame/RATE;
+    const when = this.#clock + frame/RATE;
+    source.start(Math.max(ctx.currentTime,when), Math.min(buffer.duration,Math.max(0,ctx.currentTime-when)));
+  }
+  #schedule = () => {
+    if (!this.#playing) return;
+    const {timeline,totalTicks} = this.#snapshot;
+    const now = this.#clock == null ? secondsAt(timeline,this.#tick) : this.#context.currentTime - this.#clock;
+    if (now*RATE >= this.#end) {
+      if (this.#repeat) this.seek(0,this.#snapshot);
+      else this.stop();
+      return;
+    }
+    this.#tick = clamp(tickAt(timeline,now),0,totalTicks);
+    while (this.#cursor < this.#end && this.#cursor < (now+.85)*RATE) {
+      const count = Math.min(BLOCK,this.#end-this.#cursor);
+      this.#worker.postMessage({op:'block',frame:this.#cursor,count,id:this.#generation});
+      this.#cursor += count;
+    }
+    this.#notify();
+    this.#raf = requestAnimationFrame(this.#schedule);
+  };
+  #notify() { this.#observer.notify({tick:this.#tick,playing:this.#playing,repeat:this.#repeat,volume:this.#volume}); }
+  #clear() {
+    cancelAnimationFrame(this.#raf);
+    this.#generation++;
+    for (const source of this.#sources) source.stop();
+    this.#sources.clear();
+    this.#previews.clear();
+    this.#output?.setPreviewCount(0);
+  }
+  #start() {
+    this.#clear();
+    const s = this.#snapshot;
+    if (this.#tick >= s.totalTicks) this.#tick = 0;
+    this.#end = this.#repeat ? Math.ceil(s.seconds*RATE) : sequence(s).frames;
+    this.#clock = null;
+    this.#cursor = Math.floor(secondsAt(s.timeline,this.#tick)*RATE);
+    this.#playing = true;
+    this.#worker.postMessage({op:'load',snapshot:s});
+    this.#schedule();
+  }
+  #pause() {
+    this.#clear();
+    this.#playing = false;
+    this.#notify();
+  }
+  async toggle(snapshot) {
+    if (this.#playing) return this.#pause();
+    this.#snapshot = snapshot;
+    await this.#unlock();
+    this.#start();
+  }
+  update(snapshot) {
+    this.#snapshot = snapshot;
+    this.#tick = Math.min(this.#tick,snapshot.totalTicks);
+    if (this.#playing) this.#start();
+    else this.#notify();
+  }
+  stop() { this.#tick = 0; this.#pause(); }
+  seek(tick,snapshot) {
+    this.#snapshot = snapshot;
+    this.#tick = clamp(tick,0,snapshot.totalTicks);
+    if (this.#playing) this.#start(); else this.#notify();
+  }
+  loop() {
+    this.#repeat = !this.#repeat;
+    if (this.#playing) this.#start(); else this.#notify();
+  }
+  dispose() {
+    this.#clear();
+    this.#worker.terminate();
+    this.#context?.close();
+    document.removeEventListener('visibilitychange',this.#visibility);
+  }
+}

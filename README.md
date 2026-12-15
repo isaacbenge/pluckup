@@ -1,0 +1,86 @@
+# Pluck Up
+
+An audio-first, multi-track editor for the browser. Play a score, shape individual oscillators and export the result. The editor is an independent application. It does not load MuseScore Studio or its project files.
+
+## Run locally and package
+
+Use Node 18 or later. Run `npm start` and open the HTTP address printed by the server. Browser modules and workers need HTTP. The runtime files are already in the project. The app and packaging scripts have no external runtime dependencies.
+
+- `npm test` checks ownership, validation, save hydration, note entry, shared timing, independent track routing, mixdown, TAB fingering, phase cancellation, FFT, loudness and peak control.
+- `npm run build` produces `dist/itch` from an explicit allowlist.
+- `npm run itch:zip` rebuilds and verifies `pluck-up-itch.zip` on Windows. Upload as an HTML project when ready. A 1280 × 720 or larger landscape embed with fullscreen enabled is a good starting size. Use HTTPS for MP4 and permit downloads in the embedding frame.
+
+## Write and listen
+
+The first session contains an original eight-bar example, *Autumn Light*. Open the project title menu to start a blank project, rename, load the example or save an editable JSON file. Local storage is best effort and depends on the browser's iframe settings. Save project files to keep independent versions.
+
+- **Add staff** opens the instrument picker. Each row has its own notes, rests, instrument and synthesis patch. Scroll vertically for additional staves. All rows share the key, meter, tempo, playback position, bar navigation and zoom. Change instruments directly in a row using its name. This loads the new preset and keeps the pitches. Undo restores the previous patch.
+- Select a staff number to target keyboard input or paste. **Instrument Settings** opens that row’s side panel. Select **Tone field** at the bottom to expand the combined spectrum, FFT or waveform. Both panels start closed.
+- **M** mutes a staff. **S** solos one or more staves. These switches affect the complete mix, including exports. Auditioning an instrument remains possible when its staff is muted. Remove a staff with its trash icon. A nonempty staff prompts before removal. Undo restores its notes, tone and position.
+- **New project** asks for a title, key signature, time signature and tempo before creating a blank four-bar score. Cancel keeps the current score. There are 30 major and minor keys, 13 meters and a 30–300 quarter-note BPM range.
+- Click **⋯** to the left of a bar number to edit it. **From this bar** changes each updated setting independently until its next change. **This bar only** overrides the underlying values for one measure. **Inherit previous bar** removes all explicit settings at that bar. The top controls apply from the playhead bar. Changes in tempo are instantaneous at bar boundaries. Sustained notes follow the tempo across those boundaries.
+- Keys set the default sharps and flats for staff entry. Toggle ♮ for a natural or click it again to follow the key. Changing key keeps recorded pitches. The ruler labels changes, and both staves show inline signatures where space permits. Zoom in to read crowded changes. Meters change bar lines while keeping notes at their musical ticks.
+- Draw on the score, or use the piano for step entry. Hold Shift to add chord tones. In Select mode the keyboard auditions pitches. TAB uses standard four-string tuning for basses (E1–A1–D2–G2) and six-string guitar tuning for other voices, fret 0–24. Pitches without an available string have an ×.
+- D draws, E erases, V selects, R toggles rests, 1–8 choose durations from breve through 64th. Different pitches can sound simultaneously. A rest replaces intersecting notes on its staff. In Select mode, change duration with the toolbar, move notes with the arrows or drag, and delete with Backspace or Delete.
+- Press V and drag a box from empty space, Shift-click to add or remove notes, or use Ctrl/⌘+A for all events on the active staff. Use **Copy** or Ctrl/⌘+C, then **Paste** or Ctrl/⌘+V. Copy moves the cursor to the end of the selection. Click the ruler for a different paste point. Repeat paste to extend a phrase. Each group edit is one undo step. The internal clipboard preserves chords, spacing, velocities, compatible fingerings and explicit rests across projects within the same tab. Pasting replaces conflicting events, with the same rules as drawing.
+- Click the ruler or tone display to seek. Space starts or pauses, Home rewinds. Zoom in for short durations. Bar controls add, trim empty trailing bars, jump, or copy a bar to the end. Notes beyond the end extend the project. Meter changes move bar lines and preserve the absolute musical timing.
+- Ctrl+Z undoes, Ctrl+Shift+Z redoes, Ctrl+S downloads the project. Playback pauses on hiding the tab. No audio starts on page load.
+
+## Dynamics, technique and takes
+
+Right-click a note in Score or TAB. On a touch screen choose Select, tap the note and choose **ƒ Expression**. Press **X** for the same editor. A selection lets you change one setting while keeping each note’s other markings. **Preview** auditions the first attack or chord with the chosen controls. Alternate picking previews a short sequence. **Apply** commits one undo step.
+
+- Right-click empty space or a rest to set a position. In Select mode you can also click empty space, then press X. The snap grid follows the entry duration, up to one beat. Each setting continues on this staff until its next explicit change. A sustained note keeps the settings at its attack.
+- Blue labels above the music are staff changes. Click a label to edit it. **End here** sets all staff controls back to normal. **Remove mark** restores what came before. Choose the first **Follow** option on one control to remove just its override.
+- Rust labels below the music show note exceptions. **Clear** returns a note to the staff settings. Explicit note markings travel with notes when copied. Staff markings stay at the timeline position unless you duplicate the whole bar. String-only controls sleep while the staff plays a keyboard instrument.
+- Choose a dynamic from pppp through ffff or select niente, sfz, fp or sfp. Choose articulation separately. The same menu on plucked instruments adds string sound, pick or chord stroke, pitch motion and interval. Try combining a light mute with alternate picking, or a sustained chord with a slow arpeggio.
+- Write simultaneous pitches for strumming, sweeping or arpeggios. Choosing one of these on a chord targets the whole chord by default. A downstroke runs from low to high pitch. Double stop adds a fifth to an isolated note. Write a pair for another interval. Hammer-ons, pull-offs, bends and slides play within a note’s duration. They use the interval control and leave other written notes untouched.
+- Under **Instrument Settings**, **Humanize** defaults to 28% on modeled plucked instruments and 0% on keyboards. Set 0% for mechanical repeats or choose **New take** to vary a performance. Undo restores the previous take. The project saves the take number. The single-sine mode disables variation. Playback and exports resolve the same musical gestures. Quick auditions can vary each time.
+- See [performance measurements and limits](Technique-comparisons.md) and the [development checklist](Todo.md). The 16-second project in `output/previews/Humanize comparison.pluck.json` alternates fixed and 85% variation every four seconds, first on a single note and then on two. `Pick and Bloom.pluck.json` in the same folder demonstrates three interacting staves.
+
+## Sound and output
+
+Master volume starts at 50% each session and affects playback and previews. Instrument level also affects exports. Desktop Chrome was used for development. A browser's output volume cannot establish actual headphone sound pressure.
+
+The worker renders 48 kHz stereo blocks. The mix uses K weighting, 400 ms blocks with 100 ms hops, absolute and relative gates and 4× intersample peak estimation from [ITU-R BS.1770-5](https://www.itu.int/rec/R-REC-BS.1770/en). Exports measure the whole song first, then apply a single downward trim targeting −23 LUFS, with a −4 dBTP ceiling and a −17 LUFS momentary limit. This preserves relative dynamics. Quiet material stays quiet. Lossy codecs may change the final readings slightly. Live playback uses short look-ahead blocks with slow gain recovery, a shared output ceiling and a separate monitor fader. The live trim can differ from the full-song trim.
+
+- WAV uses 24-bit stereo PCM. Classic RIFF has a 4 GiB size limit.
+- MP3 uses 320 kbps stereo LAME.
+- MP4 is an animated tone field with a waveform and stereo audio, 1280 × 720 at 24 fps. The worker prefers H.264 and AAC with VP9 and Opus fallbacks when supported by WebCodecs. Availability depends on browser and device. Use localhost or HTTPS.
+- There is no fixed bar count. File exports must fit available browser memory. The score view prioritizes timing over print engraving. Print layout, continuous hairpins and fingering-aware legato between separate notes remain on the checklist.
+
+## How the instruments work
+
+The runtime uses mathematical oscillators. The only instrument data file is `src/audio/profiles.js`. It contains spectral coefficients derived from 309 reference notes across 12 instruments. The MP3 sources cover 30 grand piano, 37 acoustic guitar, 30 upright piano, 39 mandolin, 29 nylon guitar, 17 electric guitar, 17 electric bass and 12 upright bass notes. The hollowbody acoustic bass uses 44 original mono PCM24 WAV files. The original lossless FLAC sources cover 22 CP80, 19 Wurlitzer EP200 and 13 tenor ukulele notes. There is no PCM, MP3 or sampled instrument playback in the ZIP. See [instrument sources and attribution](licenses/instruments.txt).
+
+With Resonance enabled, the nearest measured pitch provides each harmonic's carrier and its time-varying sine and cosine weights. Offset, gain, polarity, tuning, phase and additional envelopes apply to each layer. The Click control excites a bank of short windowed sinusoidal modes derived from the attack residual. The highest piano keys include separate soundboard modes. Unmeasured pitches transpose the closest available profile. It is an approximation, particularly in extreme registers. The mandolin references span G3–A6 and the ukulele references span C4–C6. Changing instrument changes timbre. The acoustic bass models a Washburn AB95 hollowbody with a short speaking string length. The upright bass uses soft pizzicato. The bass WAV bank is mapped by sounding pitch, one octave below its file labels. The nylon guitar input marked D5 is centered near 622 Hz and mapped as D♯5.
+
+Use **Tone editor → Single sine** for an isolated oscillator. Duplicate and invert a copy to demonstrate cancellation. Change phase, pitch or offset to hear interference. Up to 128 layers per note can be edited. Source spectrum dots sample the synthesis envelopes. FFT analyzes the summed mono mix before loudness processing. Waveform shows the two channels. The displayed source count includes short attack components.
+
+### Repeating the analysis
+
+Only this optional process needs `npm ci` and network access for reference downloads. Run `npm run references`, `npm run calibrate` and `npm run compare`. The MP3s, FLACs, WAVs and analysis reports stay in `output/references` outside the runtime allowlist. Calibration fits up to 64 sustained carriers to each key and fits additional windowed sine components to the residual attack. The comparison uses square-root spectral magnitude cosine similarity at 60, 140, 350 and 850 ms. These are checks against the fitting inputs. They do not measure perceptual realism or performance on new recordings.
+
+### Repeating the performance analysis
+
+The optional developer measurements run locally. No build step needs a microphone or downloads a reference file. The root `untitled.wav` is a private input. Keep it outside version control. The 48 kHz mono analysis uses the twenty reviewed event windows specific to that file. Running `node tools/measure-touch.mjs` regenerates `src/audio/touch-data.js` with bounded relative deviations. Keep the checked-in table when that take is unavailable.
+
+To reproduce the comparison table, use the public archives named in [the report](Technique-comparisons.md), observing their terms. The local scripts expect the same archive versions and small end-directory ranges. The range limits keep the multi-gigabyte archives out of this workspace. Run these commands from the project root in PowerShell with Node 18.17 or newer.
+
+```powershell
+New-Item -ItemType Directory -Path output -Force
+curl.exe -fsSL --range 23741203027-23745403026 --max-filesize 4200000 -o output/eg-index.bin https://zenodo.org/records/15205644/files/EG-IPT.zip
+curl.exe -fsSL --range 6745421615-6749621614 --max-filesize 4200000 -o output/ag-index.bin https://zenodo.org/records/10159492/files/aGPTset_z.zip
+node tools/playing-references.mjs HB-couple/DI
+node tools/acoustic-references.mjs
+node tools/inspect-playing.mjs
+node tools/compare-playing.mjs
+```
+
+## Extension points
+
+Keep technique names, defaults, validation and inherited markings together in `src/music/expression.js`. The warehouse owns registered staff marks and note overrides. The editor sends minimal patches through `StudioInterface`. `src/audio/performance.js` turns resolved markings into scheduled voices and time-varying partials. Reuse that path for future previews, exports and displays.
+
+`StudioInterface` composes the registered model factory, `ScoreWarehouse`, observers, audio transport and file renderer once. The warehouse owns the composition, track map and event map. Events hold track IDs and integer start times, with 960 ticks per quarter note. Snapshots derive duration, fingering and bar information. Stable IDs and schema versions survive saves. Imports hydrate registered subclasses before replacing the document. Edits replace touched models, and undo history shares unchanged models. UI-only state includes selection, viewport and open menus. The controller owns an independent clipboard. The composition stores base settings and sparse per-field changes by zero-based bar. One-bar overrides sit in the change record’s `local` object. `src/music/timeline.js` derives sections with bar, tick and absolute time offsets shared by notation, playback, the spectrum, FFT and file renderers. Older files default to C major with no changes.
+
+Add data-only variants to `src/music/definitions.js`. Add new behavioral model types in `src/music/models.js` and register them in `StudioInterface`. Snapshots include a per-track event index for the staves, an active track and the complete sorted event list for playback. The track order follows the warehouse map. Focusing a staff changes the edit target without restarting audio or creating an undo step. The renderer sums voices from all audible tracks before applying loudness control. The active track never sets the overall mix gain. Earlier single-track saves remain readable. Synthesis and file encoders consume snapshots independently of the notation UI. Avoid duplicating document state in workers or views.

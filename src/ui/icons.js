@@ -1,0 +1,42 @@
+const paths = {
+  play:'<path fill="currentColor" stroke="none" d="M6 4.8Q6 3 7.8 4L20 11q1.5 1 0 2L7.8 20Q6 21 6 19.2Z"/>',
+  pause:'<path stroke-width="4" d="M8 5v14m8-14v14"/>',
+  stop:'<rect x="5" y="5" width="14" height="14" fill="currentColor" rx="1"/>',
+  start:'<path stroke-width="2.5" d="M4 5v14"/><path fill="currentColor" d="M19 5 9 12l10 7z"/>',
+  loop:'M17 2l4 4-4 4M3 11V9q0-3 3-3h15M7 22l-4-4 4-4m14-1v2q0 3-3 3H3',
+  down:'m6 9 6 6 6-6', left:'m15 5-7 7 7 7',right:'m9 5 7 7-7 7',
+  undo:'M3 10l6-6M3 10l6 6M4 10h10q7 0 7 7v2',
+  redo:'M21 10l-6-6m6 6-6 6m5-6H10q-7 0-7 7v2',
+  export:'M12 15V3m-5 5 5-5 5 5M4 14v5q0 2 2 2h12q2 0 2-2v-5',
+  download:'M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4',
+  select:'M4 3l16 10-7 1-3 7z',
+  draw:'M3 21l1-5L17 3q1-1 2 0l2 2q1 1 0 2L8 20zm11-15 4 4M4 16l4 4',
+  erase:'M3 13l10-10q1-1 2 0l6 6q1 1 0 2L11 21H9l-6-6q-1-1 0-2zm4-4 8 8m-5 4h11',
+  plus:'M5 12h14M12 5v14',minus:'M5 12h14',
+  score:'M3 5h17M3 10h9M3 15h6M3 20h5m8-3V8l5 2M16 17a3.5 2.5 0 1 1-7 1 3.5 2.5 0 0 1 7-1',
+  tab:'M3 4h18M3 9h5m6 0h7M3 14h12m5 0h1M3 19h18M11 7v4m7 1v4',
+  metronome:'M3 20 9 4h6l1.5 4M19 13l2 7H3m6-5h6m-3 0 9-12',
+  volume:'M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14',
+  keyboard:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M7 5v14m5-14v14m5-14v14M6 6v7m5-7v7m5-7v7" />',
+  guitar:'M11 11Q9 7 6 11q0 2-2 2-5 2-1 7t8-1q0-2 2-2 4-3 0-5l7-7-1-2zm6-6 3 3m-9 6-2 2',
+  layers:'M2 7l10-5 10 5-10 5zm0 5 10 5 10-5M2 17l10 5 10-5',
+  sliders:'M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10M7 4v4m10 2v4M7 16v4',
+  reset:'M4 10a8 8 0 1 1 1 7M4 4v6h6',
+  wave:'M2 12h3l3-8 4 16 4-13 3 5h3',
+  field:'M2 10v4m4-9v14m4-16v18m4-14v10m4-12v14m4-10v6',
+  expand:'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5',
+  close:'M5 5l14 14M19 5 5 19',
+  trash:'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7',
+  save:'M4 3h13l4 4v14H3V3zm3 0v7h10V3M7 21v-7h10v7',
+  check:'M4 12l5 5L20 6',
+  help:'<circle cx="12" cy="12" r="9"/><path d="M9 9q0-3 3-3c4 0 4 4 2 5s-2 1-2 3m0 3v.1"/>',
+  paste:'<rect x="8" y="2" width="8" height="5" rx="1.5"/><path d="M8 4H4v18h16V4h-4M8 12h8M8 16h5"/>',
+  copy:'<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16H3V3h13v1"/>',
+  folder:'M2 19V5h7l2 2h10v4M2 19l3-8h18l-3 9H2z',
+  dots:'<path stroke-width="3.5" d="M5 12v.1m7-.1v.1m7-.1v.1"/>',
+};
+export function icon(name, size=19) {
+  const path = paths[name];
+  return '<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round">'+
+    (path.startsWith('<') ? path : '<path d="'+path+'"/>')+'</svg>';
+}

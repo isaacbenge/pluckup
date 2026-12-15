@@ -1,0 +1,7 @@
+node_modules/
+dist/
+*-itch.zip
+*.tmp.zip
+output/
+.playwright-cli/
+/untitled.wav
