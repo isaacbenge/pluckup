@@ -46,7 +46,7 @@ function playNote(out,track,event,when,duration,index,count,chordId) {
   const together=finger&&count>1&&!spread;
   const shared=together?randomFor(track.take+'-hand-'+chordId):null;
   const direction=strokes[stroke]??(stroke==='alternate'?(event.upstroke?-1:1):0);
-  const rake=['rake','reverseRake'].includes(stroke)?Math.min(.083,sustain*.34):0;
+  const rake=['rake','reverseRake'].includes(stroke)?Math.min(.083,sustain*.34,maxGate*.45):0;
   const legato=motion==='hammer'||motion==='pull';
   const trill=motion==='trill';
   const repeat=stroke==='tremolo'||trill;
@@ -89,7 +89,7 @@ function playNote(out,track,event,when,duration,index,count,chordId) {
     contact+=random()*strength*(finger?.035:.13);
     const seed=strength?random():0;
     if(!velocity) continue;
-    const voice={track,midi:event.midi+change,start,gate,velocity,rank,
+    const voice={track,midi:event.midi+change,start,gate,velocity,rank,string:event.string,
       air:instrumentInfo[track.instrument].engine==='air',sympathy:event.sympathy,pedalLeft:event.pedalLeft,
       pad:event.pad,choke:pad?.choke,playing,pick,linked,release,jitter,detune,color,contact,seed,rake:i===0?rake:0};
     if(curve){
@@ -166,8 +166,8 @@ export function pitchCurve(voice,rate) {
   return {sums,steps};
 }
 
-const tilt={light:-.42,chug:-.24,neck:-.36,bridge:.15,snap:.12,swelled:-.12,ebow:-.22};
-const damping={light:6,chug:11,chunk:36,dead:31,snap:4.2,behind:5,grazed:26};
+const tilt={neck:-.36,bridge:.15,snap:.12,swelled:-.12,ebow:-.22};
+const damping={snap:4.2,behind:5,grazed:26};
 const noise={snap:.023,behind:.011};
 export function shapeVoice(tones,v) {
   if(!v.playing)return tones;
@@ -194,7 +194,7 @@ export function shapeVoice(tones,v) {
     if(touch==='neck')t.gain*=.76+.38*Math.abs(Math.sin(n*Math.PI*.28));
     if(harmonics)t.gain*=n%harmonics===0?(n===harmonics?2.7:1.6):touch==='pinch'?.105:.017;
     if(touch==='grazed')t.gain=n===1?t.gain*11:t.gain*.38;
-    if(touch==='chunk'||touch==='dead'||touch==='scrape')t.gain*=touch==='dead'?.12:.035;
+    if(touch==='scrape')t.gain*=.035;
     if(v.linked)t.attack=Math.max(t.attack,.009);
     if(swell){
       // Continuing excitation keeps the modes vibrating. Freeze the complex

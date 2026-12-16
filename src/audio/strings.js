@@ -1,36 +1,72 @@
 import {randomFor} from '../music/expression.js';
 import {textureBand} from './workshopSpectrum.js';
-import {clamp} from '../music/definitions.js';
+import {clamp,frequency,tuningFor} from '../music/definitions.js';
+import {pressureFor,pressureGain,dampMode} from './stringResponse.js';
 
-// Use the actual instrument's attack bands and cavity modes for contacts.
-// Muted strings keep a short, pitched resonance behind the fret noise.
+// A rake is a series of independent muted string attacks. The notes stay
+// virtual, so playback, exports and the tone field share the same gesture.
+export function rakeContacts(v,excite){
+  const reverse=v.playing.stroke==='reverseRake';
+  const tuning=tuningFor(v.track.instrument);
+  const index=v.string??tuning.findIndex(n=>n<=v.midi);
+  const gap=v.rake;
+  const result=[];
+  for(let i=0;i<3;i++){
+    const distance=(reverse?-1:1)*(3-i);
+    const neighbor=tuning[index+distance],anchor=tuning[index];
+    const shift=neighbor!=null&&anchor!=null?neighbor-anchor:-distance*5;
+    const midi=clamp(v.midi+shift,21,108);
+    const at=v.jitter+gap*[0,.37,.7][i];
+    const playing={...v.playing,touch:'dead',stroke:reverse?'up':'down',motion:'normal'};
+    const cross={...v,midi,playing,rake:0,crossing:true,jitter:0,pick:reverse?-1:1,linked:false};
+    for(const t of excite(cross)){
+      // Negative-offset analysis windows mustn't pre-echo the previous string.
+      if(t.offset<0)continue;
+      t.offset+=at;
+      t.gain*=[.78,.96,1.15][i];
+      t.fixed=true;
+      if(!t.span)t.gateTrim=at;
+      result.push(t);
+    }
+  }
+  return result;
+}
+
 export function stringContact(tones,v){
   if(!tones.length)return tones;
   const {touch,stroke}=v.playing;
-  const dead=touch==='dead',chunk=touch==='chunk',choke=touch==='choke';
+  const dead=touch==='dead'||touch==='chunk',palm=touch==='light'||touch==='chug';
   const sweep=stroke.startsWith('sweep'),strum=stroke.startsWith('strum');
-  const ra=v.rake&&v.rank===0;
-  const playing=v.pick||dead||chunk||choke||ra||touch==='scrape';
-  if(!playing)return tones;
   const track=v.track,profile=track.profile;
-  const rng=randomFor('contact'+v.seed+v.midi);
-  const gain=v.velocity*(track.patch.volume/100)**1.35*(profile ? .105 : .16);
-  const shape=profile?.modes??tones.filter(t=>!t.click&&!t.detail).slice(0,9).map((t,i)=>[t.hz,1/(1+i*.45)]);
-  const colors=profile?.noise??[.02,.11,.37,.58,.52,.53,.4,.23,.13];
-  const pan=tones[0].pan;
+  const seed='contact'+v.seed+'-'+v.midi;
+  const pressure=dead||palm?pressureFor(v,tones.find(t=>t.detail)?.hz??frequency(v.midi)):null;
   for(const t of tones){
-    if(dead||chunk){
-      if(t.click)t.gain*=.42;
-      else if(t.detail){t.gain*=1.95;t.damp=dead?52:34;}
-      else {t.hz*=1+rng()*.014;t.damp=dead?69:47;t.gain*=dead?2:3;}
-    }
     if(v.pick){
       if(t.detail)t.pickFilter=v.pick;
       if(t.click)t.gain*=v.pick<0?1.47:.81;
       if(strum)t.gain*=v.rank===0?1.12:Math.max(.56,1-.1*v.rank);
       if(sweep)t.gain*=.86;
     }
+    if(!pressure)continue;
+    if(t.detail){
+      t.detail.pressure=pressure;
+      t.gain*=dead?.83:.91;
+    }else if(t.click){
+      const ms=1000*(t.offset-v.jitter-v.rake+(t.span??0)*.5);
+      const edge=v.crossing?3.1:dead?1.8:touch==='chug'?1.35:.82;
+      t.gain*=pressureGain(pressure,t.hz,ms)*edge;
+    }else if(track.patch.resonance){
+      dampMode(t,pressure,seed);
+      if(palm)t.gain*=t.mode===1?1.36:1/Math.max(1,t.mode)**(touch==='light'?.48:.16);
+      if(v.crossing)t.gain*=clamp((t.hz/300)**.3,.72,2);
+    }else t.damp=dead?88:touch==='light'?7:15;
   }
+  if(touch!=='scrape'&&touch!=='choke')return tones;
+  const rng=randomFor(seed);
+  const gain=v.velocity*(track.patch.volume/100)**1.35*(profile ? .105 : .16);
+  const shape=profile?.modes??tones.filter(t=>!t.click&&!t.detail).slice(0,9).map((t,i)=>[t.hz,1/(1+i*.45)]);
+  const colors=profile?.noise??[.02,.11,.37,.58,.52,.53,.4,.23,.13];
+  const pan=tones[0].pan;
   function strike(at,strength,center,duration,ratio=1){
     const level=gain*strength;
     for(const [hz,w] of shape.slice(0,8)){
@@ -44,20 +80,7 @@ export function stringContact(tones,v){
         grain:textureBand(i),from:Math.floor((1+rng())*4095),gain:level*contact,click:true});
     }
   }
-  if(v.pick)strike(v.jitter,v.pick<0?.62:.53,v.pick<0?6:4,v.pick<0?.012:.02);
-  if(dead||chunk) {
-    // A dead string loses its periodic pluck almost immediately. The lower
-    // body modes outlive the fret contact, particularly on electric bass.
-    if(dead)for(const [hz,w] of shape.slice(0,4)){
-      const f=hz/2**Math.max(0,Math.ceil(Math.log2(hz/510)));
-      tones.push({hz:f,offset:v.jitter,gain:gain*.69*w,decay:21+f*.014,phase:rng()*Math.PI,
-        attack:.002,pan,release:.039,mode:1,fixed:true});
-    }
-    strike(v.jitter,dead?.74:1.08,dead?4:3,dead?.024:.046);
-    strike(v.jitter+.009,dead?.24:.53,3,.023,.71);
-  }
-  if(choke)strike(v.jitter+Math.max(.004,v.gate-.006),.52,3,.025,.76);
-  if(ra)for(let j=0;j<3;j++)strike(v.jitter+v.rake*[0,.3,.65][j],.55+j*.22,stroke==='reverseRake'?6-j:3+j,.024,(stroke==='reverseRake'?[1.89,1.55,1.22]:[.52,.68,.79])[j]);
+  if(touch==='choke')strike(v.jitter+Math.max(.004,v.gate-.006),.52,3,.025,.76);
   if(touch==='scrape'){
     for(let t=.001;t<v.gate;t+=.013+.006*(1+rng())){
       const x=clamp(t/v.gate,0,1);

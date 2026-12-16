@@ -1,3 +1,4 @@
+import {pressureGain} from './stringResponse.js';
 import {Fourier} from './Fourier.js';
 import {levelStep,frameCount,frameSize as N,frameStep as H,frameLines,frameRate as rate} from '../music/spectralFrames.js';
 import {clamp} from '../music/definitions.js';
@@ -120,23 +121,26 @@ export function sourceDots(detail,scale,draw) {
   for(const {peaks,frame} of spectra(detail.frames,stride)){
     if(detail.shift!==1)shiftFrame(peaks,detail.shift,new Map(),detail.centers.length>0);
     for(const p of peaks){
-      const strength=p.amp*4/N;
+      const strength=p.amp*4/N*(detail.pressure?pressureGain(detail.pressure,p.target*binHz,frame*H*1000/rate):1);
       if(strength>.002&&p.target>0&&p.target<=920)
         draw(frame*H/rate,p.target*binHz,strength);
     }
   }
 }
 
-export function reconstruct(frames,ratio=1,drum=false){
+export function reconstruct(frames,ratio=1,drum=false,pressure){
   const {samples}=frames;
   const fft=new Fourier(N),result=new Float32Array(samples);
   let previous=new Map();
   for(const {peaks,frame} of spectra(frames)){
+    const ms=frame*H*1000/rate;
+    if(pressure&&ms*pressure.speed>490)break;
     if(ratio!==1)previous=shiftFrame(peaks,ratio,previous,drum);
     fft.re.fill(0);fft.im.fill(0);
     for(const {target:k,amp,phase} of peaks){
       if(k<=0||k>920)continue;
-      const a=amp*Math.cos(phase),b=amp*Math.sin(phase);
+      const weight=pressure?amp*pressureGain(pressure,k*binHz,ms):amp;
+      const a=weight*Math.cos(phase),b=weight*Math.sin(phase);
       fft.re[k]+=a;fft.im[k]+=b;
       fft.re[N-k]+=a;fft.im[N-k]-=b;
     }
@@ -149,7 +153,10 @@ export function reconstruct(frames,ratio=1,drum=false){
   const levels=atob(frames.levels),gains=[];
   for(let i=0;i<levels.length;i++){
     const value=levels.charCodeAt(i),goal=value?10**((value-255)/48):0;
-    gains.push(Math.min(2.4,goal/(energyAt(result,i*levelStep)+1e-7)));
+    // Preserve the source's syllables without restoring the open-string
+    // level after damping the Fourier bins.
+    const contour=pressure?pressureGain(pressure,pressure.root,i*levelStep*1000/rate):1;
+    gains.push(Math.min(2.4,goal*contour/(energyAt(result,i*levelStep)+1e-7)));
   }
   for(let i=0;i<result.length;i++){
     const pos=i/levelStep-.5,j=Math.floor(pos),fraction=pos-j;
@@ -193,16 +200,16 @@ function drive(source,settings){
 // generated signals, never source PCM or per-note audio in the project.
 const cache=new WeakMap();
 export function detailSignal(detail) {
-  const {frames,shift,centers,body,damping,hardness}=detail;
+  const {frames,shift,centers,body,damping,hardness,pressure}=detail;
   let bank=cache.get(frames);
   if(!bank){bank=new Map();cache.set(frames,bank);}
-  const key=JSON.stringify([shift,centers,body,damping,hardness]);
+  const key=JSON.stringify([shift,centers,body,damping,hardness,pressure]);
   if(bank.has(key))return bank.get(key);
   let source;
-  if(shift===1){
+  if(shift===1&&!pressure){
     if(!bank.has('excitation'))bank.set('excitation',reconstruct(frames));
     source=bank.get('excitation');
-  }else source=reconstruct(frames,shift,centers.length>0);
+  }else source=reconstruct(frames,shift,centers.length>0,pressure);
   const result=centers.length?drive(source,detail):source.slice();
   let peak=.001,power=0,maxPower=0;
   for(let i=0;i<result.length;i++){

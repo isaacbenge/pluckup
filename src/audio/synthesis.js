@@ -1,3 +1,4 @@
+import {rakeContacts} from './strings.js';
 import {airSpectrum,airGain} from './air.js';
 import {drumWave} from './drumResonance.js';
 import {drumSpectrum} from './drums.js';
@@ -186,6 +187,8 @@ export function voiceSpectrum(v) {
   const partials=v.track.profile&&v.track.patch.resonance?
     workshopSpectrum(v.track,v.midi,v.velocity,v.pad,v.seed):spectrum(v.track,v.midi,v.velocity,v);
   const tones=shapeVoice(partials,v);
+  if(v.rake&&v.rank===0&&instrumentInfo[v.track.instrument].family==='plucked')
+    tones.push(...rakeContacts(v,voiceSpectrum));
   return instrumentInfo[v.track.instrument].family==='struck'&&v.track.patch.resonance?pianoVoice(tones,v):tones;
 }
 export function rampGain({ramp},age) {

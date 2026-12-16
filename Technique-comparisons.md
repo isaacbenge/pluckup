@@ -41,7 +41,7 @@ The local reference is a 51.321 s, mono, 24-bit PCM recording at 48 kHz. I marke
 
 The [EG-IPT electric guitar dataset](https://zenodo.org/records/15205644) supplies isolated direct-input performances. The [AG-PT-set acoustic guitar dataset](https://zenodo.org/records/10159492) supplies recordings for string 3 and string 4 at the bridge, over the soundhole and palm muted. The table uses the first 850 ms after an onset threshold for those acoustic files, which can include part of another attack. The last open-string register in each acoustic filename sets the comparison pitch. The remaining rows use an estimate from an early prominent partial. See [reproduction instructions](README.md#repeating-the-performance-analysis) for the precise file selection.
 
-- Two electric muted notes cleared the −20 dB threshold for 140 and 210 ms. The chug now measures 160 and 170 ms. The warm mute retains more of the fundamental. The acoustic D-string example still lasts much longer than this model.
+- Two electric muted notes cleared the −20 dB threshold for 140 and 210 ms. The chugs measure 150 and 170 ms. The dead-note rows use those same pitched takes as a contrast. The short dead-note references are the separate G and C sharp contacts below. The acoustic D-string window includes a later attack and its reported 860 ms span is not an isolated decay.
 - Two snap pizzicatos lasted 250 and 240 ms. Reducing the decay rate moved both synthesized examples from about 190 ms to 240 ms. The early spectral balance still runs bright.
 - The two staccato examples lasted 270 and 240 ms. The simulated notes last 270 and 260 ms at a written 550 ms. The shorter staccatissimo is a deliberate further reduction. Tenuto and let ring extend the same held-note comparison against the two ordinary plucks.
 - Both tremolo examples have repeated energy peaks around 0.1 s apart. The engine repeats at about ten picks per second. Measured tremolo and trill tails still last a little longer than the two-second examples.
@@ -71,7 +71,8 @@ These pairs compare playing mechanics. The spacing figures are synthesis setting
 The original ensemble study collected 172 MP3 files. One high tom file was silent. The other 171 yielded measurements. The later drum pass below replaces the original percussion models. Recordings are development inputs only. The original manifest generator is [ensembleRefs.mjs](tools/ensembleRefs.mjs).
 
 - **Muted contacts** — The [downstroke](https://freesound.org/people/SpeedY/sounds/8594/) and [upstroke](https://freesound.org/people/SpeedY/sounds/8595/) lasted 100 and 110 ms above the relative threshold. A second pair, [G](https://freesound.org/people/guitarmaster/sounds/56128/) and [C sharp](https://freesound.org/people/guitarmaster/sounds/56114/), lasted 20 and 25 ms. The fitted dead note loses most string energy immediately, then lets lower body modes decay. It is still shorter than the two electric examples in the table. The first group uses 5 ms RMS frames, with the duration measured between the first and last frames reaching 10% of the maximum.
-- **Grouped attacks** — Compare [three recorded sweep exercises](https://www.fundamental-changes.com/sweep-picking-guitar-technique-part-1/), [rhythm strumming](https://commons.wikimedia.org/wiki/File:Chitarra_esercizio_preparatorio_strumming_8.webm) and [hybrid picking](https://commons.wikimedia.org/wiki/File:Hybrid_picking_chitarra_-_guitar_hybrid_picking.webm). The lesson includes count-ins and several tempos. The 94 ms spacing is a performance choice. The sweep gate uses 84% of each gap followed by a short release. Only the final string continues. Chord previews reverse pitch order for upstrokes. A rake leads into one target with three contacts from the instrument’s own resonances and noise profile.
+- **String calibration** — A short-time Fourier transform measures three frequency bands across the attack and decay. Each of the four reference pairs contributes one set of average curves. G and C sharp inform the short stop, the downstroke and upstroke inform the muted brush, and the two acoustic and two electric palm-muted notes inform the pitched stops. These are calibration examples. Bass, mandolin, ukulele and Workshop instruments share the pressure model while keeping their own attacks and modes. Rake timing and the stronger last crossing are playing choices. No isolated rake recordings were fitted.
+- **Grouped attacks** — Compare [three recorded sweep exercises](https://www.fundamental-changes.com/sweep-picking-guitar-technique-part-1/), [rhythm strumming](https://commons.wikimedia.org/wiki/File:Chitarra_esercizio_preparatorio_strumming_8.webm) and [hybrid picking](https://commons.wikimedia.org/wiki/File:Hybrid_picking_chitarra_-_guitar_hybrid_picking.webm). The lesson includes count-ins and several tempos. The 94 ms spacing is a performance choice. The sweep gate uses 84% of each gap followed by a short release. Only the final string continues. Chord previews reverse pitch order for upstrokes. A rake leads into one target with three independently muted neighboring pitches from the selected patch.
 - **Other listening references** — [Pick slide](https://freesound.org/people/sleep/sounds/1405/) and [slide up](https://freesound.org/people/sleep/sounds/1406/) informed the scrape. [Prepared piano](https://freesound.org/people/Escarielle/sounds/394059/), [a second preparation](https://freesound.org/people/clemza/sounds/412327/), [muted piano](https://freesound.org/people/tur.kis/sounds/680318/) and [muted key](https://freesound.org/people/CAT-FOX_ALEX/sounds/868357/) include different actions and rooms. They do not isolate each material.
 - **Ensemble** — The [Philharmonia samples](https://philharmonia.co.uk/resources/sound-samples/) supply measured attacks, release estimates, noise and five spectra of up to 36 harmonics per normal note. The synthesizer interpolates across pitches and available dynamics. Room reflections, fingering colors, mutes and preparations are approximations.
 - **Dynamics** — Four repeated quarter notes on MIDI 60 at 120 BPM, Humanize off, pre-monitor live playback measured over two seconds. The f to fff change previously measured about 0.02 LU on acoustic guitar. It now measures about 3.83 LU on guitar and 4.52 LU on grand piano. Calibration attenuates each bank before the existing meter. Very dense or heavily boosted passages may still hit the safety limits.
@@ -94,10 +95,10 @@ Each cell gives **recording / model**. The duration runs from the first 10 ms RM
 |---|---|---|---:|---:|---:|---:|---:|
 | Normal | ordinario_12-32_1s | same family | 79 | 2 | 1440 / 1250 | -3 / -4 | 824 / 958 |
 | Normal | ordinario_08-36_5s | same family | 63 | 2 | 3480 / 2050 | -2 / -2 | 333 / 784 |
-| Tight palm mute · chug | muted_48-28_1s | same family | 77 | 1 | 140 / 160 | -24 / -20 | 783 / 777 |
-| Tight palm mute · chug | muted_47-16_2s | same family | 66 | 1 | 210 / 170 | -14 / -19 | 557 / 692 |
-| Dead note | muted_48-28_1s | same family | 77 | 1 | 140 / 70 | -24 / -91 | 783 / 455 |
-| Dead note | muted_47-16_2s | same family | 66 | 1 | 210 / 80 | -14 / -93 | 557 / 402 |
+| Tight palm mute · chug | muted_48-28_1s | same family | 77 | 1 | 140 / 150 | -24 / -22 | 783 / 722 |
+| Tight palm mute · chug | muted_47-16_2s | same family | 66 | 1 | 210 / 170 | -14 / -16 | 557 / 475 |
+| Dead note | muted_48-28_1s | same family | 77 | 1 | 140 / 20 | -24 / -96 | 783 / 1131 |
+| Dead note | muted_47-16_2s | same family | 66 | 1 | 210 / 30 | -14 / -91 | 557 / 1131 |
 | Staccato | staccato_29-30_2s | same family | 73 | 0.55 | 270 / 270 | -4 / -3 | 657 / 1109 |
 | Staccato | staccato_30-42_1s | same family | 82 | 0.55 | 240 / 260 | -3 / -7 | 1059 / 1420 |
 | Snap pizzicato | snap-pizz_83-51_2s | same family | 81 | 1 | 250 / 240 | -8 / -13 | 901 / 1475 |
@@ -110,19 +111,19 @@ Each cell gives **recording / model**. The duration runs from the first 10 ms RM
 | Artificial harmonic · fifth above octave | art-harmonic_43-02_6s | same family | 40 | 2 | 1410 / 2100 | -9 / -2 | 262 / 285 |
 | Pinch harmonic | art-harmonic_48-04_1s | partial selection proxy | 54 | 2 | 770 / 460 | -6 / -11 | 738 / 930 |
 | Pinch harmonic | art-harmonic_43-02_6s | partial selection proxy | 40 | 2 | 1410 / 1270 | -9 / -3 | 262 / 346 |
-| Chunk · percussive chop | palmstrike-strings_174-04 | impact proxy | 52 | 0.4 | 900 / 40 | -14 / -100 | 352 / 642 |
-| Chunk · percussive chop | palmstrike-strings_174-06 | impact proxy | 64 | 0.4 | 40 / 40 | -26 / -100 | 225 / 716 |
-| Chord mute · quick stop | palmstrike-body_177-08 | stop proxy | 40 | 0.6 | 220 / 110 | -14 / -78 | 141 / 352 |
-| Chord mute · quick stop | palmstrike-strings_174-06 | stop proxy | 64 | 0.6 | 40 / 110 | -26 / -73 | 225 / 826 |
-| Pick slide / scrape | scratch-card_171-64 | friction proxy | 67 | 0.5 | 690 / 510 | 0 / -7 | 470 / 2843 |
-| Pick slide / scrape | scratch-card_171-28 | friction proxy | 54 | 0.5 | 140 / 510 | -21 / -4 | 1199 / 1543 |
+| Chunk · percussive chop | palmstrike-strings_174-04 | impact proxy | 52 | 0.4 | 900 / 70 | -14 / -100 | 352 / 442 |
+| Chunk · percussive chop | palmstrike-strings_174-06 | impact proxy | 64 | 0.4 | 40 / 70 | -26 / -100 | 225 / 707 |
+| Chord mute · quick stop | palmstrike-body_177-08 | stop proxy | 40 | 0.6 | 220 / 110 | -14 / -75 | 141 / 352 |
+| Chord mute · quick stop | palmstrike-strings_174-06 | stop proxy | 64 | 0.6 | 40 / 110 | -26 / -74 | 225 / 826 |
+| Pick slide / scrape | scratch-card_171-64 | friction proxy | 67 | 0.5 | 690 / 500 | 0 / -9 | 470 / 2686 |
+| Pick slide / scrape | scratch-card_171-28 | friction proxy | 54 | 0.5 | 140 / 510 | -21 / -6 | 1199 / 1072 |
 | Behind the nut | behind-nut_165-10 | same family | 61 | 0.8 | 220 / 230 | -17 / -18 | 628 / 2091 |
 | Behind the nut | behind-nut_165-16 | same family | 64 | 0.8 | 520 / 320 | -10 / -11 | 1081 / 2950 |
 | Bowed attack | arco_189-04_6s | same family | 52 | 5 | 8590 / 5110 | -16 / -13 | 352 / 348 |
 | Bowed attack | arco_189-34_6s | same family | 56 | 5 | 7500 / 5100 | -15 / -14 | 290 / 442 |
 | Sustained magnetic swell | ebow_207-12_5s | same family | 49 | 5 | 7710 / 5140 | -13 / -14 | 147 / 281 |
 | Sustained magnetic swell | ebow_208-20_4s | same family | 60 | 5 | 4910 / 5100 | -18 / -13 | 250 / 400 |
-| Tremolo picking | tremolo_12-06_1s | same family | 78 | 2 | 2020 / 2110 | -10 / -8 | 784 / 842 |
+| Tremolo picking | tremolo_12-06_1s | same family | 78 | 2 | 2020 / 2120 | -10 / -8 | 784 / 842 |
 | Tremolo picking | tremolo_10-18_3s | same family | 75 | 2 | 2060 / 2160 | -6 / -2 | 605 / 729 |
 | Trill · Semitone | trill-minor_103-06_4s | same family | 64 | 2 | 1940 / 2150 | -1 / -3 | 353 / 826 |
 | Trill · Semitone | trill-minor_101-18_6s | same family | 49 | 2 | 1970 / 2130 | -3 / -6 | 189 / 335 |
@@ -148,10 +149,10 @@ Each cell gives **recording / model**. The duration runs from the first 10 ms RM
 | Slide up · Fifth | glissando_27-32_4s | same family | 66 | 0.4 | 400 / 520 | -3 / -3 | 434 / 913 |
 | Bottleneck glide · Octave | bottleneck-slow_180-02 | same family | 54 | 3 | 3350 / 2260 | -6 / -6 | 302 / 282 |
 | Bottleneck glide · Octave | bottleneck-slow_180-04 | same family | 52 | 3 | 2730 / 1620 | -1 / -9 | 185 / 214 |
-| Light palm mute · warm | class5_palmmute_string3_G3 | same family | 55 | 0.9 | 190 / 250 | -17 / -13 | 295 / 204 |
-| Light palm mute · warm | class5_palmmute_string4_D3 | same family | 50 | 0.9 | 860 / 330 | -13 / -8 | 192 / 247 |
-| Tight palm mute · chug | class5_palmmute_string3_G3 | duration contrast | 55 | 0.9 | 190 / 160 | -17 / -20 | 295 / 208 |
-| Tight palm mute · chug | class5_palmmute_string4_D3 | duration contrast | 50 | 0.9 | 860 / 170 | -13 / -14 | 192 / 279 |
+| Light palm mute · warm | class5_palmmute_string3_G3 | same family | 55 | 0.9 | 190 / 310 | -17 / -10 | 295 / 199 |
+| Light palm mute · warm | class5_palmmute_string4_D3 | same family | 50 | 0.9 | 860 / 340 | -13 / -8 | 192 / 196 |
+| Tight palm mute · chug | class5_palmmute_string3_G3 | duration contrast | 55 | 0.9 | 190 / 170 | -17 / -15 | 295 / 199 |
+| Tight palm mute · chug | class5_palmmute_string4_D3 | duration contrast | 50 | 0.9 | 860 / 170 | -13 / -15 | 192 / 196 |
 | Pick near bridge | class6_bridgepick_string3_G3 | same family | 55 | 1 | 860 / 1050 | -2 / -5 | 829 / 455 |
 | Pick near bridge | class6_bridgepick_string4_D3 | same family | 50 | 1 | 860 / 1080 | -2 / -3 | 585 / 727 |
 | Pick over neck | class7_soundholepick_string3_G3 | contact position proxy | 55 | 1 | 860 / 1030 | -2 / -6 | 362 / 206 |

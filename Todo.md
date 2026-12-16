@@ -132,6 +132,8 @@ Follow [From a three-second sound to a playable instrument](Custom-instruments.m
 - [x] ~~Bridge and neck picking colors, individual up and down strokes and alternating directions across consecutive attacks.~~
 - [x] ~~Tremolo picking, muted string rake, double stops, down and up strums, down and up sweeps and spread arpeggios.~~
 - [x] ~~Rework dead notes and chord stops. Use the instrument’s own modes and noise for downstrokes, upstrokes and both rake directions, including Workshop plucks. Preview a chord for strums and separated sweeps.~~
+- [x] ~~Fit separate frequency-dependent decay curves for dead notes, muted strums and palm mutes. Apply them to the patch and Workshop frames and use independent string attacks for both rake directions.~~
+- [ ] Compare additional isolated bass, mandolin and ukulele mutes with their current guitar-derived damping. Measure string crossings in isolated rakes in both directions, including playing at the edge of a fretboard.
 - [x] ~~Up and down bends, bend and return, gentle and wide vibrato, hammer-on, pull-off, slide either way, bottleneck and trill. Choose pitch distance from a quarter tone to an octave.~~
 - [ ] Follow the next written note on a chosen string for hammer-ons, pull-offs and shifts. Support linked chains across bars, slides out of a note, muted slides, slides into a chord and glissando endpoints.
 - [ ] Represent fretted string, finger, actual harmonic node and sounding overtone separately. Model touch pressure, mistimed release, partial misses, tapped, harp, artificial and pinch harmonics on different strings.

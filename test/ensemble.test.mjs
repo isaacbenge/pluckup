@@ -184,6 +184,61 @@ test('drum edits change the spectrum and damping. Muting and polarity cancellati
   a.setTone('layers',[{...layer,mute:true}]);assert.equal(power(hit()),0);
 });
 
+test('muted string responses decay independently and never add generic noise',()=>{
+  for(const [id,midi] of Object.entries({guitar:45,nylon:52,electric:50,ukulele:60,mandolin:62,
+    electricBass:33,acousticBass:38,doubleBass:40})){
+    const track=blank(id).getSnapshot().track;
+    const tail={};
+    for(const touch of ['dead','chug','light','chunk']){
+      const plan=listen(track,{touch,stroke:'down'},[midi]);
+      assert.ok(voiceSpectrum(plan.notes[0]).every(t=>!t.grain),id+' '+touch);
+      const x=render(plan,19000);
+      assert.ok(x.every(Number.isFinite)&&power(x)>1e-6,id+' '+touch);
+      tail[touch]=power(x.subarray(9600))/power(x);
+    }
+    assert.ok(tail.light>tail.chug&&tail.light>tail.dead,id);
+  }
+});
+
+test('rakes use three moving string attacks with a single landing, even across render blocks',()=>{
+  const track=blank('guitar').getSnapshot().track;
+  for(const stroke of ['rake','reverseRake']){
+    const plan=listen(track,{stroke},[57]);
+    assert.equal(plan.notes.length,1);
+    const v=plan.notes[0];
+    const contacts=voiceSpectrum(v).filter(t=>t.band&&t.fixed&&t.mode===1);
+    assert.equal(contacts.length,3);
+    assert.ok(contacts[0].offset===0&&contacts[1].offset>0&&contacts[2].offset<v.rake);
+    const direction=stroke==='rake'?1:-1;
+    for(let i=1;i<3;i++)assert.ok(direction*(contacts[i].hz-contacts[i-1].hz)>0);
+    const x=render(plan,13000);
+    for(const t of contacts){
+      const i=Math.round(t.offset*RATE);
+      assert.ok(power(x.subarray(i,i+720))>1e-6);
+    }
+    const slice=render(plan,3600,1251);
+    assert.ok(slice.every((sample,i)=>Math.abs(x[i+1251]-sample)<1e-5));
+    const chord=listen(track,{stroke},[45,52,57]).notes;
+    assert.equal(chord.flatMap(voiceSpectrum).filter(t=>t.fixed&&t.band&&t.mode===1).length,3);
+  }
+});
+
+test('Workshop retunes the recorded detail for every rake attack and damps only touched notes',()=>{
+  const a=blank('guitar');
+  const {profile}=fitSound(Float32Array.from({length:24000},(_,i)=>Math.sin(220*2*Math.PI*i/RATE)*Math.exp(-i/9000)));
+  a.applyBoard({format:'pluck-board-1',profile,board:defaultBoard('Pluck','pluck',57)});
+  const track=a.getSnapshot().track;
+  const play=p=>listen(track,p,[57]);
+  const open=render(play({}));
+  const details=voiceSpectrum(play({stroke:'rake'}).notes[0]).filter(t=>t.detail);
+  assert.equal(details.length,4);
+  assert.equal(new Set(details.map(t=>t.detail.shift)).size,4);
+  assert.equal(details.filter(t=>t.detail.pressure?.dead).length,3);
+  const dead=render(play({touch:'dead'}));
+  assert.ok(power(dead.subarray(3456,5300))<power(open.subarray(3456,5300))*.1);
+  assert.deepEqual(render(play({})),open);
+});
+
 test('custom plucked contacts retain the recording, and sweeps release where strums overlap',()=>{
   const results=[];
   for(const freq of [215,342]){
