@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import StudioInterface from '../src/core/StudioInterface.js';
 import {KEYS,atBar,barStart,barIndex,secondsAt,tickAt,spell,adjustment} from '../src/music/timeline.js';
+import {noteTicks,rhythmAt,snapTime,defaultSpace} from '../src/music/rhythm.js';
+import {writtenTick,runTime} from '../src/music/navigation.js';
 import {DURATIONS,PPQ,makePatch,tabPositions,INSTRUMENTS,METERS,stepMidi} from '../src/music/definitions.js';
 import {Note,Rest,Track} from '../src/music/models.js';
 import {Renderer,RATE,sequence,spectrum,channelTrim} from '../src/audio/synthesis.js';
@@ -15,6 +17,99 @@ const rest={type:'rest',start:0,duration:'quarter'};
 const peak = data=>data.reduce((p,v)=>Math.max(p,Math.abs(v)),0);
 const render = (api,frame=0,n=10000) =>
   new Renderer(sequence(api.getSnapshot())).render(frame,n)[0];
+
+test('tuplets close exactly for all values and dots, including seventh and ninth boundaries',()=>{
+  for(const {id:duration,ticks} of DURATIONS)for(const dots of [0,1,2]){
+    for(let count=2;count<=9;count++){
+      const tuplet={count,space:defaultSpace[count]},value={duration,dots,tuplet};
+      let tick=0;
+      for(let i=0;i<count;i++){
+        const e=rhythmAt(value,tick);
+        assert.equal(e.slot,i);
+        assert.equal(snapTime(tick,0,value),tick);
+        tick+=noteTicks(e);
+      }
+      assert.equal(tick,ticks*[1,1.5,1.75][dots]*tuplet.space);
+    }
+  }
+  const a=empty();
+  const ids=new Set([0,1,2].map((n)=>a.place({...note,start:n*PPQ})));
+  a.editSelection(ids,{tuplet:{count:3,space:2}});
+  assert.deepEqual(a.getSnapshot().events.map(e=>e.end),[640,1280,1920]);
+  a.copy(ids);a.paste(1920);
+  a.express(640,null,{dynamic:'p'});
+  assert.equal(a.getSnapshot().events[1].playing.dynamic,'p');
+  assert.equal(a.getSnapshot().events.at(-1).end,3840);
+  a.place({...rest,dots:2,start:3840});
+  assert.equal(a.getSnapshot().events.at(-1).end,5520);
+  const b=empty();b.open(a.save());assert.deepEqual(b.save(),a.save());
+  for(const bad of [{dots:3},{slot:5},{tuplet:{count:0,space:8}},{start:3.1},{link:'jump'},{grace:35}]){
+    const corrupt=a.save();Object.assign(corrupt.events[0],bad);
+    assert.throws(()=>b.open(corrupt));
+    assert.deepEqual(b.save(),a.save());
+  }
+});
+
+test('ties cross bar lines without retrigger, slurs soften the next attack and grace leaves the next beat fixed',()=>{
+  const a=empty();a.configure({bpm:120});
+  const one=a.place({...note,start:3*PPQ});
+  a.connect(new Set([one]),'tie');
+  const plan=()=>sequence(a.getSnapshot()).notes;
+  assert.equal(plan().length,1);assert.equal(plan()[0].gate,1);
+  a.undo();assert.equal(a.getSnapshot().events.length,1);
+  a.redo();
+  const two=a.getSnapshot().events.at(-1).id;
+  const three=a.place({...note,midi:64,start:5*PPQ});
+  a.connect(new Set([two,three]),'slur');
+  assert.ok(plan()[1].linked&&plan()[1].connected);
+  assert.ok(plan()[0].gate>1);
+  a.editSelection(new Set([one]),{grace:-2});
+  assert.deepEqual(plan().map(v=>v.midi),[58,60,64]);
+  assert.ok(plan()[1].start>1.5&&plan()[1].start<1.6);
+  assert.equal(plan()[2].start,2.5);
+  const b=empty();b.open(a.save());
+  assert.deepEqual(sequence(b.getSnapshot()).notes.map(n=>n.midi),[58,60,64]);
+  a.remove(two);
+  assert.equal(plan().at(-1).connected,false);
+});
+
+test('repeats and endings share tempo-aware transport, playback and export, without modifying written notes',()=>{
+  const a=empty();a.configure({bpm:120});
+  for(let i=0;i<4;i++)a.place({...note,start:i*4*PPQ,midi:60+i});
+  a.setBar(0,{},false,{left:true});
+  a.setBar(1,{bpm:60},true,{ending:1,right:true});
+  a.setBar(2,{},false,{ending:2});
+  const s=a.getSnapshot(),plan=sequence(s);
+  assert.deepEqual(plan.notes.map(n=>n.midi),[60,61,60,62,63]);
+  assert.deepEqual(plan.notes.map(n=>n.start),[0,2,6,8,10]);
+  assert.equal(plan.length,12);
+  assert.equal(writtenTick(s,6),0);
+  assert.equal(runTime(s,8*PPQ),8);
+  assert.equal(writtenTick(s,8),8*PPQ);
+  assert.equal(sequence(s,true).notes.length,4);
+  assert.equal(a.save().events.length,4);
+  const b=empty();b.open(a.save());assert.deepEqual(sequence(b.getSnapshot()).notes.map(n=>n.start),[0,2,6,8,10]);
+  for(const m of [{bar:-1,left:true},{bar:1,right:4},{bar:0,jump:'goto'},{bar:1,ending:3}]){
+    const corrupt=a.save();corrupt.song.navigation=[m];assert.throws(()=>b.open(corrupt));
+    assert.deepEqual(b.save(),a.save());
+  }
+});
+test('nested repeat pairs, D.C. al Fine, D.S. al Coda and implicit voltas terminate',()=>{
+  const a=empty();a.configure({bars:6,bpm:120});
+  for(let b=0;b<6;b++)a.place({...note,start:b*4*PPQ,midi:60+b});
+  const check=(navigation,order)=>{
+    a.configure({navigation});
+    assert.deepEqual(sequence(a.getSnapshot()).notes.map(n=>n.midi-60),order);
+  };
+  check([{bar:0,left:true},{bar:1,left:true},{bar:2,right:true},{bar:3,right:true}],
+    [0,1,2,1,2,3,0,1,2,1,2,3,4,5]);
+  check([{bar:1,jump:'fine'},{bar:3,jump:'dcFine'}],[0,1,2,3,0,1]);
+  check([{bar:1,sign:'segno'},{bar:2,jump:'toCoda'},{bar:3,jump:'dsCoda'},{bar:5,sign:'coda'}],[0,1,2,3,1,2,5]);
+  check([{bar:1,ending:1},{bar:3,ending:2}],[0,1,2,0,3,4,5]);
+  check([{bar:0,right:true}],[0,0,1,2,3,4,5]);
+  check([{bar:1,left:true},{bar:2,right:true},{bar:3,right:true}],[0,1,2,1,2,3,3,4,5]);
+  check([{bar:1,jump:'dsFine'}],[0,1,2,3,4,5]);
+});
 
 test('independent subscriptions, detached snapshots, cleanup and derived values',()=>{
   const api=empty();
@@ -373,6 +468,15 @@ test('stereo 24-bit PCM header, sample length and release tail',async()=>{
   assert.equal(b.toString('ascii',0,4),'RIFF');
   assert.equal(b.readUInt16LE(22),2);assert.equal(b.readUInt32LE(24),48000);
   assert.equal(b.readUInt16LE(34),24);assert.equal(b.length,44+plan.frames*6);
+});
+
+test('export trim rechecks gating when a long release falls below the absolute gate',()=>{
+  const m=new Loudness();
+  m.blocks=[-13.39,-15.34,-16.47,-17.33,-17.88,-18.64,-19.31,-20.75,-22.82,-25.46,
+    -30.28,-37,-40.72,-44.04,-47.69,-52.18,-56.99,-62.87,-69.3].map(db=>10**((db+.691)/10));
+  const {factor}=m.result(),after=new Loudness();
+  after.blocks=m.blocks.map(p=>p*factor**2);
+  assert.ok(Math.abs(after.result().integrated-TARGET)<.001);
 });
 
 test('K-weighted meter, gating and no gain on quiet material',()=>{

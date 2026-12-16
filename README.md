@@ -39,11 +39,30 @@ The first session contains an original eight-bar example, *Autumn Light*. Open t
 - **M** mutes a staff. **S** solos one or more staves. These switches affect the complete mix, including exports. Auditioning an instrument remains possible when its staff is muted. Remove a staff with its trash icon. A nonempty staff prompts before removal. Undo restores its notes, tone and position.
 - **New project** asks for a title, key signature, time signature and tempo before creating a blank four-bar score. Cancel keeps the current score. There are 30 major and minor keys, 13 meters and a 30–300 quarter-note BPM range.
 - Click **⋯** to the left of a bar number to edit it. **From this bar** changes each updated setting independently until its next change. **This bar only** overrides the underlying values for one measure. **Inherit previous bar** removes all explicit settings at that bar. The top controls apply from the playhead bar. Changes in tempo are instantaneous at bar boundaries. Sustained notes follow the tempo across those boundaries.
-- Keys set the default sharps and flats for staff entry. Toggle ♮ for a natural or click it again to follow the key. Changing key keeps recorded pitches. The ruler labels changes, and both staves show inline signatures where space permits. Zoom in to read crowded changes. Meters change bar lines while keeping notes at their musical ticks.
+- Keys set the default sharps and flats for staff entry. Toggle ♮ for a natural or click it again to follow the key. Changing key keeps recorded pitches. The ruler labels changes. The signature at the left edge follows the first visible bar. Zoom in to read crowded changes. Meters change bar lines while keeping notes at their musical ticks.
 - Draw on the score, or use the piano for step entry. Hold Shift to add chord tones. In Select mode the keyboard auditions pitches. TAB uses standard four-string tuning for basses (E1–A1–D2–G2) and six-string guitar tuning for other voices, fret 0–24. Pitches without an available string have an ×.
 - D draws, E erases, V selects, R toggles rests, 1–8 choose durations from breve through 64th. Different pitches can sound simultaneously. A rest replaces intersecting notes on its staff. In Select mode, change duration with the toolbar, move notes with the arrows or drag, and delete with Backspace or Delete.
 - Press V and drag a box from empty space, Shift-click to add or remove notes, or use Ctrl/⌘+A for all events on the active staff. Use **Copy** or Ctrl/⌘+C, then **Paste** or Ctrl/⌘+V. Copy moves the cursor to the end of the selection. Click the ruler for a different paste point. Repeat paste to extend a phrase. Each group edit is one undo step. The internal clipboard preserves chords, spacing, velocities, compatible fingerings and explicit rests across projects within the same tab. Pasting replaces conflicting events, with the same rules as drawing.
 - Click the ruler or tone display to seek. Space starts or pauses, Home rewinds. Zoom in for short durations. Bar controls add, trim empty trailing bars, jump, or copy a bar to the end. Notes beyond the end extend the project. Meter changes move bar lines and preserve the absolute musical timing.
+
+### Continuous score
+
+Each quarter note occupies 62 pixels at 100% zoom. A 4/4 bar therefore stays 248 pixels wide, and 3/4 takes 186 pixels. The last bar never stretches to fill the viewport. Middle-drag to pan in both directions. Wheel over the score to zoom under the pointer, or Shift + wheel to pan horizontally. Trackpad horizontal scroll and the bottom scrollbar work too. Scroll over staff headers to move vertically.
+
+### Rhythm and phrasing
+
+- In Draw, choose a duration, then toggle the dotted note with **.** or Shift-click the same button for a double dot. Both work on rests. In Select, these controls edit the selection.
+- Click the **3** menu to choose a duplet through nonuplet. Custom ratios support 2–16 notes in the time of 1–16. For three eighths in one quarter beat choose eighth and 3:2, then enter three pitches. The setting stays active until **Straight notes**. Ctrl or Alt with 2–9 selects a preset where the browser allows. Applying a tuplet to a selection packs the selected attacks together in time order. Chord members occupy a single slot. Boundaries round to whole ticks at 960 ticks per quarter.
+- Select consecutive notes and press **T** to tie matching pitches or **S** to slur the line. A tie plays as one sustained note using the initial attack. A slur keeps distinct pitches and connects them with overlap and a gentler attack. Press again to clear. A single selected note connects to the next adjacent note. If a matching pitch is missing, T creates a continuation of the same value when there is space. Connections follow adjacent notes on the staff.
+- Use **G** or the small grace-note button and set a signed semitone interval. One short note sounds at the start of the written value and borrows up to 76 ms from it.
+
+### Repeats and jumps
+
+Right-click the ruler, open a bar’s **⋯ → Repeats & jumps**, or use the bottom bar menu at the playhead. Changes affect every staff. Check the order preview before applying. The editor retains one written copy of each note. Playback, loop, WAV, MP3 and MP4 use the expanded order. Clicking the ruler seeks to the first visit to a bar.
+
+- Start repeat acts before the bar. End repeat acts after it and returns once. Without a start marker the repeat begins at the beginning or after the preceding repeat. Nested repeat pairs are supported.
+- For **1, 2, 1, 3, 4**, put a start repeat on bar 1, first ending and end repeat on bar 2, and second ending on bar 3. For a multi-bar first ending mark its first bar, then the end repeat on its last bar. Two consecutive ending markers also imply a repeat immediately before the second ending.
+- **D.C.** returns to the start. **D.S.** returns to Segno. **Al Fine** stops after the Fine bar on the return. **Al Coda** follows To Coda on the return and resumes at Coda. The player performs one return jump per run, skips repeats on the return and supports one Segno and one Coda destination. The panel flags missing destinations.
 - Ctrl+Z undoes, Ctrl+Shift+Z redoes, Ctrl+S downloads the project. Playback pauses on hiding the tab. No audio starts on page load.
 
 ## Dynamics, technique and takes

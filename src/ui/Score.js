@@ -1,7 +1,8 @@
+import {connections,gracePitch,noteTicks,rhythmAt,snapTime,writtenTicks} from '../music/rhythm.js';
 import {describe,atPosition,baseline,levels,controls} from '../music/expression.js';
 import {pieceFor,drumOnLine,playableControl} from '../music/ensemble.js';
 import {instrumentInfo,PPQ,MIDI,tuningFor,clamp,duration,pitchName,staffStep,stepMidi,defaultStaff} from '../music/definitions.js';
-import {atTick,barIndex,barStart,visibleBars,signatureSteps,keyInfo,adjustment,spell,GRID} from '../music/timeline.js';
+import {atTick,barIndex,barStart,visibleBars,signatureSteps,keyInfo,adjustment,spell} from '../music/timeline.js';
 
 export function surface(canvas) {
   const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -15,6 +16,7 @@ export function surface(canvas) {
   c.clearRect(0,0,w,h);
   return {c,w,h};
 }
+export const beatPixels=62;
 const lowStep = [staffStep(64),staffStep(43)];
 export const zooms = [.5,.75,1,1.25,1.5,2,3,4,6,8,12,16];
 export class Score {
@@ -41,43 +43,45 @@ export class Score {
     }
     return found;
   }
-  time(x,step=PPQ/16) {
-    let shift=0;
-    for(const change of this.signatures) {
-      const right=this.x(change.start);
-      if(x<right-change.width) break;
-      if(x<right) return change.start;
-      shift+=change.width;
-    }
-    const raw=clamp(this.first+(x-this.left-shift)/this.beatWidth*PPQ,this.first,this.last-1);
+  raw(x){
+    return this.first+(x-this.left)*PPQ/this.beatWidth;
+  }
+  time(x,pattern=PPQ/16){
+    const raw=clamp(this.raw(x),0,this.total-1);
     const origin=barStart(this.map,barIndex(this.map,raw));
-    const snap=Math.min(step,atTick(this.map,raw).beatTicks);
-    const tick=origin+Math.round((raw-origin)/snap)*snap;
-    return clamp(tick>=this.last?tick-snap:tick,this.first,this.last-GRID);
+    const snap=t=>snapTime(t,origin,pattern,atTick(this.map,raw).beatTicks);
+    let tick=snap(raw);
+    if(tick>=this.total){
+      const step=typeof pattern==='number'?Math.min(pattern,atTick(this.map,raw).beatTicks):
+        pattern.tuplet?noteTicks(pattern):Math.min(duration(pattern.duration).ticks,atTick(this.map,raw).beatTicks,PPQ)/2**(pattern.dots||0);
+      tick=snap(tick-step);
+    }
+    return clamp(tick,origin,this.total-1);
   }
   target(x,y,mode) {
-    const {length,tab,rest,acc,fret} = mode;
-    const start = this.time(x,Math.min(duration(length).ticks,PPQ));
+    const {length,tab,rest,acc,fret,dots,tuplet,grace}=mode;
+    const pattern={duration:length,dots,tuplet};
+    const start=this.time(x,pattern);
+    const data={start,...rhythmAt(pattern,start,barStart(this.map,barIndex(this.map,start)))};
+    if(!rest&&grace)data.grace=grace;
     if(this.instrument==='drums'){
       const line=Math.round((this.base[0]-y)/this.drumGap);
       const drum=drumOnLine(line);
-      return {start,duration:length,staff:0,...(rest?{type:'rest'}:{type:'note',midi:drum.midi})};
+      return {...data,staff:0,...(rest?{type:'rest'}:{type:'note',midi:drum.midi})};
     }
     let staff = Number(y >= this.mid);
-    if (rest) return {type:'rest',start,duration:length,staff:tab?Number(y<this.mid):staff};
+    if (rest) return {type:'rest',...data,staff:tab?Number(y<this.mid):staff};
     if (tab&&this.tuning.length) {
       const string = clamp(Math.round((y-this.tabTop)/this.stringGap),0,this.tuning.length-1);
       const midi = this.tuning[string]+fret;
-      return {type:'note',start,duration:length,midi,string,staff:defaultStaff(midi)};
+      return {type:'note',...data,midi,string,staff:defaultStaff(midi)};
     }
     const step = clamp(lowStep[staff]+Math.round((this.base[staff]-y)*2/this.g),staffStep(MIDI[0]),staffStep(MIDI[1]));
     const alter=acc??adjustment(atTick(this.map,start).key,step);
-    return {type:'note',start,duration:length,staff,midi:clamp(stepMidi(step)+alter,...MIDI),string:null,flat:alter<0};
+    return {type:'note',...data,staff,midi:clamp(stepMidi(step)+alter,...MIDI),string:null,flat:alter<0};
   }
   x(tick) {
-    let x=this.left+(tick-this.first)/PPQ*this.beatWidth;
-    for(const change of this.signatures) if(tick>=change.start) x+=change.width;
-    return x;
+    return this.left+(tick-this.first)/PPQ*this.beatWidth;
   }
   y(e,step) {
     const shift=e.staff===0 ? Math.max(0,Math.ceil((step-50)/7)) : Math.min(0,Math.floor((step-19)/7));
@@ -90,41 +94,26 @@ export class Score {
     const tab = mode.tab&&tuningFor(this.instrument).length>0;
     this.tuning=tuningFor(this.instrument);
     this.map=s.timeline;
-    this.first=clamp(this.first,0,s.totalTicks-GRID);
-    const initial=atTick(this.map,this.first);
     const kit=this.instrument==='drums';
-    const marks=signatureSteps(initial.key);
-    const mid = this.mid = (h+31)/2;
-    const g = this.g = Math.min(w/32,clamp(((this.layoutHeight||h)-37)/21,5.3,13.5));
-    const left = this.left = tab ? 80 : Math.round(36+(7.1+marks.length*.92+(initial.beats>=10?.75:0))*g);
-    const right = w-Math.min(23,w*.04);
-    const available = right-left;
-    const target=this.targetTicks=Math.max(1,Math.floor((available+32)/51/this.zoom))*PPQ;
-    let end=barStart(this.map,barIndex(this.map,this.first)+1);
-    let next=barIndex(this.map,this.first)+2;
-    while(barStart(this.map,next)<=this.first+target) end=barStart(this.map,next++);
-    if(this.zoom>1) end=this.first+target;
-    this.capacity=end-this.first;
-    this.span=Math.min(s.totalTicks-this.first,this.capacity);
-    this.last = this.first+this.span;
-    this.bars=visibleBars(this.map,this.first,this.last);
-    // Reserve space on both staves for changed signatures. The inverse hit
-    // test excludes these gaps, so they never consume musical time.
-    this.signatures=[];
-    let extra=0;
-    if(!tab) for(const [i,bar] of this.bars.entries()) {
-      if(!i) continue;
-      const prev=this.bars[i-1].settings,now=bar.settings;
-      const before=keyInfo(prev.key).fifths,after=keyInfo(now.key).fifths;
-      const count=before===after?0:Math.abs(after||before);
-      const meter=prev.meter!==now.meter;
-      if(!count&&!meter) continue;
-      const width=g*(1+count*.87+(meter?(now.beats>9?2.45:1.6):0));
-      this.signatures.push({...bar,count,meter,width,fifths:after||before,natural:after===0});
-      extra+=width;
+    const mid=this.mid=(h+31)/2;
+    const g=this.g=Math.min(w/32,clamp(((this.layoutHeight||h)-37)/21,5.3,13.5));
+    // Keep the clef gutter and tick scale identical on every row. Key and
+    // meter changes are flagged on the ruler and pinned as they scroll past.
+    if(this.gutterMap!==this.map){
+      this.keySpace=this.map.reduce((n,part)=>Math.max(n,Math.abs(keyInfo(part.key).fifths)),0);
+      this.gutterMap=this.map;
     }
-    if(extra>available*.34) {this.signatures=[];extra=0;}
-    const beat = this.beatWidth = (available-extra)*PPQ/this.span;
+    const left=this.left=Math.round(32+(7.3+this.keySpace*.89)*g);
+    const beat=this.beatWidth=beatPixels*this.zoom;
+    this.total=s.totalTicks;
+    this.capacity=Math.max(1,Math.floor((w-left-24)*PPQ/beat));
+    this.first=clamp(this.first,0,Math.max(0,s.totalTicks-this.capacity));
+    this.span=Math.min(s.totalTicks,this.capacity);
+    this.last=this.first+this.span;
+    this.bars=visibleBars(this.map,this.first,this.last);
+    const initial=atTick(this.map,this.first);
+    const marks=signatureSteps(initial.key);
+    const right=this.right=this.x(this.last);
     const inset = Math.min(g*1.65,beat*.32);
     this.base = [mid-2.35*g,mid+6.35*g];
     this.drumGap=Math.max(2,Math.min(g*.91,(h-80)/14));
@@ -151,7 +140,7 @@ export class Score {
     const division = beat>320?16:beat>160?8:beat>55?4:2;
     for(const {start,end,settings} of this.bars) {
       if(start>this.first) {
-        const boundary=this.x(start)-inset-(this.signatures.find(sig=>sig.start===start)?.width??0);
+        const boundary=this.x(start)-inset;
         lineTo(boundary,y1,boundary,y2,sub,1.2);
       }
       for(let tick=start;tick<Math.min(end,this.last);tick+=Math.min(settings.beatTicks,PPQ/division)) {
@@ -187,23 +176,23 @@ export class Score {
         const number=n=>String(n).split('').map(v=>String.fromCodePoint(0xe080+Number(v))).join('');
         glyph(number(initial.beats),left-g*2.6,base-3*spacing);
         glyph(number(initial.unit),left-g*2.6,base-spacing);
-        for(const sig of this.signatures) {
-          const x=this.x(sig.start)-sig.width-inset+g;
-          keyMarks(x,sig.count,sig.fifths>0,sig.natural);
-          if(sig.meter) {
-            const center=x+g*(sig.count*.87+(sig.settings.beats>9?.93:.58));
-            glyph(number(sig.settings.beats),center,base-3*spacing,ink,g*3.7);
-            glyph(number(sig.settings.unit),center,base-spacing,ink,g*3.7);
-          }
-        }
       }
       if(!kit)glyph(0xe000,staffLeft-3,y2,ink,y2-y1,'right');
       lineTo(staffLeft,y1,staffLeft,y2,ink,1.2);
     }
-    lineTo(right,y1,right,y2,ink,this.last === s.totalTicks?3:1);
-    if (this.last === s.totalTicks) lineTo(right-5,y1,right-5,y2,ink);
-    const shown = s.rows.get(this.trackId).filter(e => e.start<this.last && e.end>this.first);
-    if (ghost) shown.push(ghost);
+    if(this.last===s.totalTicks){
+      lineTo(right,y1,right,y2,ink,3);
+      lineTo(right-5,y1,right-5,y2,ink);
+    }
+    const row=s.rows.get(this.trackId);
+    if(this.linkRow!==row){
+      this.linkRow=row;
+      this.links=row.some(e=>e.link)?connections(row):new Map();
+    }
+    const links=this.links;
+    const shown = row.filter(e => e.start<this.last && e.end>this.first);
+    if(ghost){ghost.end=ghost.start+noteTicks(ghost);shown.push(ghost);}
+    const graceNotes=[],tuplets=new Map();
     const beams = [[],[]];
     const occupied = new Set();
     const rhythms = new Set();
@@ -217,7 +206,8 @@ export class Score {
     };
     for (const e of shown) {
       const preview = ghost===e;
-      const d = duration(e.duration);
+      const d={...duration(e.duration),ticks:noteTicks(e)};
+      const baseTicks=duration(e.duration).ticks;
       const selected=mode.selected.has(e.id);
       const color = preview?blue:selected?rust:ink;
       const spelling=e.midi?spell(e.midi,atTick(this.map,e.start).key,e.flat):null;
@@ -229,7 +219,7 @@ export class Score {
       else if (tab) y = y1+(e.tab?.string ?? e.string ?? 0)*this.stringGap;
       else y = this.y(e,spelling.step);
       if (e.start < this.first) {
-        // Continuation from the previous page.
+        // Sustain crossing the left edge of the viewport.
         lineTo(left-9,y,this.x(Math.min(e.end,this.last))-5,y,blue,2);
         continue;
       }
@@ -249,10 +239,10 @@ export class Score {
           const yy=this.base[0]-l*this.drumGap;
           lineTo(x-g,yy,x+g,yy,sub,1);
         }
-        glyph(drum.cross?0xe0a9:d.ticks>=2*PPQ?0xe0a3:0xe0a4,x,y,color);
+        glyph(drum.cross?0xe0a9:baseTicks>=2*PPQ?0xe0a3:0xe0a4,x,y,color);
         // Independent beams for the upper cymbals and lower drum voices.
         const down=drum.line<6;
-        if(d.ticks<4*PPQ)addStem(+down,{x,y,down,d,color,start:e.start},preview);
+        if(baseTicks<4*PPQ)addStem(+down,{x,y,down,d,color,start:e.start},preview);
       } else if (tab) {
         const fret = e.tab?.fret ?? (preview?mode.fret:null);
         c.fillStyle=paper;c.fillRect(x-10,y-g*.76,20,g*1.52);
@@ -269,16 +259,33 @@ export class Score {
         const {accidental}=spelling;
         if (accidental!==null) glyph(0xe261+accidental,x-g*1.3,y,color,3.6*g);
         glyph(d.id==='breve'?0xe0a0:d.id==='whole'?0xe0a2:d.id==='half'?0xe0a3:0xe0a4,x,y,color);
-        if (d.ticks<4*PPQ) {
+        if (baseTicks<4*PPQ) {
           const down = y<=base-2*g;
           addStem(e.staff,{x,y,down,d,color,start:e.start},preview);
         }
-        if (barIndex(this.map,e.start)!==barIndex(this.map,e.end-1)) {
+        if (!links.has(e)&&barIndex(this.map,e.start)!==barIndex(this.map,e.end-1)) {
           c.beginPath();c.strokeStyle=color;c.lineWidth=1.5;c.moveTo(x+g,y+g);
           const endX = this.x(Math.min(e.end,this.last))-g;
           c.quadraticCurveTo((x+endX)/2,y+2.6*g,endX,y+g);c.stroke();
         }
       }
+      for(let i=0;i<(e.dots??0);i++){
+        c.fillStyle=color;c.beginPath();
+        c.arc(x+g*(1.02+i*.52),y-.31*g,Math.max(1.45,g*.17),0,Math.PI*2);c.fill();
+      }
+      if(e.tuplet){
+        const count=e.tuplet.count;
+        const size=writtenTicks(e)*e.tuplet.space;
+        const begin=e.start-Math.round((e.slot??0)*size/count);
+        const lane=kit||tab?0:e.staff;
+        const id=[begin,size,count,lane].join('/');
+        const base=tab||kit?y1:this.base[lane]-4*g;
+        const t=tuplets.get(id)??{x,right:x,y:base-1.6*g,count};
+        t.x=Math.min(t.x,x);t.right=Math.max(t.right,x);
+        if(!tab&&e.midi)t.y=Math.min(t.y,y-(y>base+2*g?4.35:1.65)*g);
+        tuplets.set(id,t);
+      }
+      if(e.grace)graceNotes.push({e,x,y,color});
       c.globalAlpha=1;
     }
     for (const entries of beams) {
@@ -300,6 +307,64 @@ export class Score {
             lineTo(stemX(first),yy,stemX(group.at(-1)),yy,first.color,g*.46);
           }
         }
+      }
+    }
+    for(const {x,right,y,count} of tuplets.values()){
+      const center=(x+right)/2,top=Math.max(50,y);
+      if(right-x>17){
+        for(const dir of [-1,1]){
+          const edge=dir<0?x-4:right+4;
+          lineTo(edge,top+4,edge,top,blue);
+          lineTo(edge,top,center+dir*8,top,blue);
+        }
+      }
+      label(count,center,top,12,blue,760);
+    }
+    for(const {e,x,y,color} of graceNotes){
+      const midi=gracePitch(e);
+      const atLine=e.start===barStart(this.map,barIndex(this.map,e.start));
+      const xx=atLine&&x>left+3*g?x-inset-g*1.65:x-g*1.22;
+      const spelling=spell(midi,atTick(this.map,e.start).key);
+      const yy=kit||tab?y-g*1.55:this.y(e,spelling.step);
+      glyph(0xe0a4,xx,yy,color,g*2.6);
+      lineTo(xx+g*.34,yy,xx+g*.34,yy-g*2.2,color,1.1);
+      lineTo(xx-g*.23,yy-g*.83,xx+g*.86,yy-g*1.74,color,1.2);
+      if(tab||kit)label(pitchName(midi),xx,yy-g*2.85,9,blue);
+      else if(spelling.accidental!==null)glyph(0xe261+spelling.accidental,xx-g*.89,yy,color,g*2.4);
+    }
+    const coords=links.size?new Map(this.hits.map(hit=>[hit.e,hit])):null;
+    const drawnLinks=new Set();
+    for(const [a,b] of links){
+      if(drawnLinks.has(a))continue;
+      const tie=a.link==='tie',offset=(tie?.83:1.05)*g;
+      let tail=b,lowest=-Infinity;
+      // A connected phrase gets one arc. Ties remain visible individually.
+      while(!tie&&tail.link==='slur'&&links.has(tail)){
+        lowest=Math.max(lowest,coords.get(tail)?.y??-Infinity);
+        drawnLinks.add(tail);
+        tail=links.get(tail);
+      }
+      const start=coords.get(a),end=coords.get(tail);
+      if(!start&&!end)continue;
+      const x1=start?start.x+g*.38:left-7,x2=end?end.x-g*.38:right+5;
+      const yStart=(start??end).y+offset,yEnd=(end??start).y+offset;
+      c.beginPath();c.moveTo(x1,yStart);
+      const bottom=Math.max(yStart,yEnd,lowest);
+      c.quadraticCurveTo((x1+x2)/2,bottom+(tie?1.2:1.8)*g,x2,yEnd);
+      c.strokeStyle=mode.selected.has(a.id)?rust:tie?ink:blue;c.lineWidth=1.7;c.stroke();
+    }
+    for(const m of s.song.navigation??[]){
+      const a=barStart(this.map,m.bar),b=barStart(this.map,m.bar+1);
+      if(a>=this.last||b<=this.first)continue;
+      for(const sign of [1,-1]){
+        const tick=sign>0?a:b;
+        if(!(sign>0?m.left:m.right)||tick<this.first||tick>this.last)continue;
+        const x=this.x(tick)-(tick===s.totalTicks?0:inset);
+        lineTo(x,y1,x,y2,ink,2.6);lineTo(x+sign*3.8,y1,x+sign*3.8,y2,ink);
+        for(const y of (tab?[(y1+y2)/2]:this.base.map(v=>v-(kit?4*this.drumGap:2*g))))
+          for(const d of [-.5,.5]){
+            c.beginPath();c.fillStyle=ink;c.arc(x+sign*7.8,y+g*d,1.65,0,Math.PI*2);c.fill();
+          }
       }
     }
     this.labelsAt=[];
@@ -363,9 +428,9 @@ export class Score {
     drawLabels(local,h-11,rust,false);
     if (!tab && !ghost) {
       for (const {bar,start:t,end} of this.bars) for(let staff=0;staff<this.base.length;staff++) {
-        if (t>=this.first && !occupied.has(bar+'-'+staff) &&
+        if ((t+end)/2>=this.first&&(t+end)/2<this.last && !occupied.has(bar+'-'+staff) &&
           !shown.some(e=>e.staff===staff && e.start<t && e.end>t))
-          glyph(0xe4e3,this.x((t+Math.min(this.last,end))/2)-inset,this.base[staff]-(kit?6*this.drumGap:3*g),sub);
+          glyph(0xe4e3,this.x((t+end)/2)-inset,this.base[staff]-(kit?6*this.drumGap:3*g),sub);
       }
     }
   }

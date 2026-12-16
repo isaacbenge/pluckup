@@ -44,7 +44,7 @@ export function drawField(ctx, s, theme, first, last, left, right, top, bottom) 
   let count = 0;
   ctx.globalCompositeOperation = 'lighter';
   const window=events.filter(e=>e.start<last&&from-secondsAt(timeline,e.end)<12);
-  for(const e of sequence({...s,events:window}).notes) {
+  for(const e of sequence({...s,events:window},true).notes) {
     const tones=voiceSpectrum(e),gate=e.gate;
     for (const tone of tones) {
       if(tone.detail||tone.drum){

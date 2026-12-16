@@ -1,3 +1,4 @@
+import {navigationEditor,navigationFields} from './NavigationEditor.js';
 import {initialSettings,fields} from '../music/timeline.js';
 import {LAYER,MACROS,TEMPO,builtins as INSTRUMENTS,previewPitch,pitchName} from '../music/definitions.js';
 import {spectrum,component,limit} from '../audio/synthesis.js';
@@ -56,7 +57,17 @@ export class Dialogs {
       action(field.value.trim());this.dialog.close();
     });
   }
-  settings(bar,current=initialSettings,apply,reset,local) {
+  tuplet(initial,apply){
+    this.show('Custom tuplet',`<form class="settings" id="ratioForm">
+      <div class="settingsGrid"><label>Play this many<input type="number" name="count" required min="2" max="16" value="${initial?.count??3}"></label>
+      <label>In the time of<input type="number" name="space" required min="1" max="16" value="${initial?.space??2}"></label></div>
+      <p>Use the chosen note value. For example, 5 in the time of 4 fits five eighth notes into two beats in 4/4.</p>
+      <button type="button" data-apply class="accent">Use tuplet</button>
+    </form>`);
+    const form=$('#ratioForm');
+    this.bindForm(form,()=>{apply({count:+form.elements.count.value,space:+form.elements.space.value});this.dialog.close();});
+  }
+  settings(bar,current=initialSettings,apply,reset,local,score,expand=false) {
     const fresh=bar===null;
     this.show(fresh?'New project':'Bar '+(bar+1)+' settings',`<form class="settings">
       ${fresh?'<label>Project name<input name="projectName" maxlength="80" placeholder="Untitled"></label>':''}
@@ -76,6 +87,7 @@ export class Dialogs {
         <label><input name="scope" type="radio" value="only">This bar only</label>
       </fieldset>
       <p>Each setting lasts until its next change. A new key keeps existing pitches. A new time signature moves bar lines around the notes.</p>`}
+      ${fresh?'':navigationFields}
       <div class="formActions">
         ${reset?`<button type="button" id="inherit">${bar?'Inherit previous bar':'Reset this bar'}</button>`:''}
         <button type="button" id="cancelSettings">Cancel</button>
@@ -85,6 +97,7 @@ export class Dialogs {
     const form=$('.settings'),inputs=form.elements;
     for(const field of fields) inputs[field].value=current[field];
     if(local) inputs.scope.value='only';
+    const navigation=fresh?null:navigationEditor(form,score,bar,expand);
     for(const step of form.querySelectorAll('[data-step]'))
       step.onclick=()=>inputs.bpm.stepUp(+step.dataset.step);
     $('#cancelSettings').onclick=()=>this.dialog.close();
@@ -97,7 +110,7 @@ export class Dialogs {
         const extend=inputs.scope.value==='after'&&local?.[field]!=null;
         if(!extend&&data[field]===current[field]) delete data[field];
       }
-      if(Object.keys(data).length) apply(data,inputs.scope?.value==='only');
+      if(Object.keys(data).length||navigation)apply(data,inputs.scope?.value==='only',navigation?.());
       this.dialog.close();
     });
   }
@@ -130,6 +143,10 @@ export class Dialogs {
     <p><b>Instrument Workshop.</b> Under Add staff or Instrument Settings, select a sound, trim up to 3 seconds and compare the cleanup. Shape the suggested family, listen to the keys or pads, then apply. Pads enter notes in Draw mode. Select mode lets you audition them. Save a portable instrument for other projects.</p>
       <p>Open <b>Amp &amp; effects</b> in Instrument Settings on electric guitar, electric bass, electric keys or a Workshop plucked string. Compare Dry and With effects, then Apply to staff. Switch the amp off and apply to bypass it without losing your settings.</p>
     <p><b>Write.</b> Pick a duration (1–8) and click a line or space. D draws, V selects, E erases and R toggles rests. Add different pitches at the same time for a chord. Rests clear overlapping notes on that staff.</p>
+      <p><b>Navigate.</b> Middle-drag the score to pan. Wheel over the score to zoom at the pointer. Shift + wheel or swipe horizontally on a trackpad to move through time. Scroll over the instrument names to move vertically.</p>
+      <p><b>Rhythm.</b> Use the dotted note (.) or Shift + click for two dots. Open the 3 menu for duplets through nonuplets or a custom ratio. Choose Straight notes to finish. In Select mode this repacks the selected notes and rests in time order.</p>
+      <p><b>Connections.</b> Select adjacent notes. T ties matching pitches into one sound. T on one note extends it if necessary. S slurs different pitches. Press the same button again to remove a connection. G adds a grace note. Choose its interval in semitones beside the button.</p>
+      <p><b>Repeats &amp; jumps.</b> Right-click the ruler or open ⋯ on a bar. Mark the beginning and end of a repeat, choose endings or set a jump. Check the playback order above Apply. The order controls playback and all exports.</p>
     <p><b>Edit.</b> Drag a note or select it and use ↑ ↓ for semitones, ← → for timing, or Delete. In Select mode a duration changes the selected event. Zoom in for short notes.</p>
     <p><b>Select.</b> Press V and drag a box from an empty area. Shift-click adds or removes notes. Ctrl or ⌘ + A selects the active staff. Copy to another staff by clicking its number before pasting. Copy with Ctrl or ⌘ + C, click the ruler to set the destination and paste with Ctrl or ⌘ + V. Each paste advances the cursor.</p>
     <p><b>Bars.</b> Click ⋯ beside a bar number to set key, time signature and tempo. The top controls change these from the playhead bar. Key signatures apply to staff entry. Choose ♮ to override them.</p>

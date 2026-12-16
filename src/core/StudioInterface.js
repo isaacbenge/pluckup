@@ -33,7 +33,8 @@ export default class StudioInterface {
   removeTrack(id) { this.#warehouse.removeTrack(id); }
   mixTrack(id,key) { this.#warehouse.mixTrack(id,key); }
   express(start,ids,patch,hairpin) { this.#warehouse.express(start,ids,patch,hairpin); }
-  setBar(bar,settings,only=false) { this.#warehouse.setBar(bar,settings,only); }
+  setBar(bar,settings,only=false,navigation) { this.#warehouse.setBar(bar,settings,only,navigation); }
+  connect(ids,kind) { return this.#warehouse.connect(ids,kind); }
   copy(ids) { this.#clipboard=this.#warehouse.copy(ids);return this.#clipboard.length; }
   get canPaste() { return this.#clipboard.length>0; }
   paste(start) { return this.#warehouse.paste(this.#clipboard,start); }

@@ -41,6 +41,14 @@ class Channel {
     this.peak=peak;
   }
 }
+function integratedLevel(blocks,floor){
+  let sum=0,n=0;
+  for(const energy of blocks)if(energy>floor){sum+=energy;n++;}
+  const threshold=Math.max(floor,sum/Math.max(1,n)*.1);
+  sum=0;n=0;
+  for(const energy of blocks)if(energy>threshold){sum+=energy;n++;}
+  return db(sum/Math.max(1,n));
+}
 export class Loudness {
   left=new Channel();
   right=new Channel();
@@ -68,19 +76,24 @@ export class Loudness {
     const peak=Math.max(this.left.peak,this.right.peak);
     // Use available energy for live buffers shorter than one 400 ms window.
     const blocks=this.blocks.length?this.blocks:[(this.total+this.sum)/Math.max(1,this.frames)];
-    let sum=0,n=0,highest=0;
-    for(const energy of blocks) {
-      if(energy>gate) {sum+=energy;n++;}
-      highest=Math.max(highest,energy);
-    }
-    const threshold=Math.max(gate,sum/Math.max(1,n)*.1);
-    n=0;sum=0;
-    for(const energy of blocks) if(energy>threshold) {sum+=energy;n++;}
-    const integrated=db(sum/Math.max(1,n));
+    let highest=0;
+    for(const energy of blocks)highest=Math.max(highest,energy);
+    const integrated=integratedLevel(blocks,gate);
     const momentary=db(highest);
     const truePeak=20*Math.log10(peak);
     const trim=Math.min(0,TARGET-integrated,MOMENTARY_MAX-momentary,PEAK_DB-truePeak);
-    const factor=volume===0?0:Math.min(1,gain(trim)*(volume/100)**1.35);
+    let factor=volume===0?0:Math.min(1,gain(trim)*(volume/100)**1.35);
+    // A fading block may cross the absolute gate after attenuation. That
+    // can raise the relative gate and remove a second block. Recheck the
+    // stored energies at the proposed gain without rendering audio again.
+    if(factor>0&&factor<1&&blocks.length>1){
+      for(let i=0;i<8;i++){
+        const adjusted=integratedLevel(blocks,gate/(factor*factor));
+        const safe=gain(TARGET-adjusted);
+        if(safe>=factor)break;
+        factor=i===7?gain(TARGET-momentary):safe;
+      }
+    }
     return {integrated,momentary,truePeak,factor};
   }
 }

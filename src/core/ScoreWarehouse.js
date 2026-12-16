@@ -1,11 +1,13 @@
+import {editNavigation,routeFor} from '../music/navigation.js';
+import {noteTicks,connections} from '../music/rhythm.js';
 import {pieceFor,drumOnLine} from '../music/ensemble.js';
 import {workshopType} from '../music/workshop.js';
 import {makePatch} from '../music/definitions.js';
 import {resolveRow,expressionPatch} from '../music/expression.js';
 import {Composition, Track, ScoreEvent,ExpressionMark,InstrumentProfile,SoundBoard} from '../music/models.js';
-import {duration, tabPositions, defaultStaff, stepMidi, tuningFor, canFret} from '../music/definitions.js';
+import {tabPositions, defaultStaff, stepMidi, tuningFor, canFret} from '../music/definitions.js';
 import {autumnLight} from '../music/demo.js';
-import {barIndex,barStart,secondsAt,editSettings,atBar,fields,spell,atTick} from '../music/timeline.js';
+import {GRID,barIndex,barStart,secondsAt,editSettings,atBar,fields,spell,atTick} from '../music/timeline.js';
 
 const records = map => Array.from(map.values(), item => item.getJson());
 const HISTORY = 80;
@@ -162,7 +164,7 @@ export default class ScoreWarehouse {
     const events=records(this.#state.sequence);
     events.sort((a,b)=>a.start-b.start||a.staff-b.staff);
     for(const e of events) {
-      e.end=e.start+duration(e.duration).ticks;
+      e.end=e.start+noteTicks(e);
       rows.get(e.trackId).push(e);
     }
     for(const track of tracks) {
@@ -173,7 +175,8 @@ export default class ScoreWarehouse {
       for(const e of list) e.tab=tab.get(e.id);
     }
     const timeline=song.timeline,totalTicks=barStart(timeline,song.json.bars);
-    return {song:song.getJson(),tracks,activeId,track:tracks.find(t=>t.id===activeId),rows,events,markings,
+    const route=song.json.navigation?.length?routeFor(song.json,timeline):null;
+    return {route,song:song.getJson(),tracks,activeId,track:tracks.find(t=>t.id===activeId),rows,events,markings,
       timeline,totalTicks,seconds:secondsAt(timeline,totalTicks),
       canUndo:!!this.#past.length,canRedo:!!this.#future.length};
   }
@@ -241,20 +244,24 @@ export default class ScoreWarehouse {
         if(!old) return;
         next.delete(old.json.id);
       } else {
-        const item=this.factory.create('expression',{...old?.getJson(),trackId:activeId,start,values:result});
+        const item=this.factory.create('expression',{...old?.getJson(),trackId:activeId,start,...(start%GRID?{grid:1}:{}),values:result});
         next.set(item.json.id,item);
       }
       this.#commit({marks:next});
     }
   }
-  setBar(bar,patch,only) {
+  setBar(bar,patch,only,navigation) {
     const settings=editSettings(this.#state.song.getJson(),bar,patch,only);
+    if(navigation!==undefined)settings.navigation=editNavigation(settings,bar,navigation);
     this.configure(settings);
   }
   configure(patch) {
     const {song,sequence} = this.#state;
     const data={...song.getJson(),...patch};
-    if (data.bars<song.json.bars) data.changes=data.changes.filter(c=>c.bar<data.bars);
+    if(data.bars<song.json.bars){
+      data.changes=data.changes.filter(c=>c.bar<data.bars);
+      if(data.navigation)data.navigation=data.navigation.filter(c=>c.bar<data.bars);
+    }
     const next = this.factory.create('composition',data);
     let end = 0;
     for (const item of sequence.values()) end = Math.max(end,item.end);
@@ -303,14 +310,18 @@ export default class ScoreWarehouse {
   }
   // A single selection edit is one history entry. Build every model before
   // publishing a new sequence, so a failed edit cannot partially apply.
-  #insert(items,replace=[]) {
+  #insert(items,replace=[],protect=false) {
     if(!items.length) return;
     const {song,sequence}=this.#state;
     const next=new Map(sequence);
     for(const id of replace) next.delete(id);
     let end=song.end;
+    const replaceConflict=id=>{
+      if(protect)throw Error('That rhythm would replace another note or rest. Make room first.');
+      next.delete(id);
+    };
     if(items.length===1) {
-      for(const [key,other] of next) if(items[0].clashes(other)) next.delete(key);
+      for(const [key,other] of next) if(items[0].clashes(other))replaceConflict(key);
     } else {
       // Scan only overlapping time spans when a large phrase is pasted.
       const incoming=new Set(items);
@@ -322,7 +333,7 @@ export default class ScoreWarehouse {
           if(!incoming.has(item)&&!incoming.has(other)) continue;
           if(!item.clashes(other)) continue;
           if(incoming.has(item)&&incoming.has(other)) throw new Error('This edit would overlap notes or rests in the selection.');
-          next.delete((incoming.has(item)?other:item).json.id);
+          replaceConflict((incoming.has(item)?other:item).json.id);
         }
         active.push(item);
       }
@@ -353,13 +364,59 @@ export default class ScoreWarehouse {
     this.#insert(items);
     return items.map(item=>item.json.id);
   }
-  editSelection(ids,{ticks=0,semitones=0,length,accidental}={}) {
+  connect(ids,kind){
+    if(!['tie','slur'].includes(kind))throw Error('Unknown connection');
+    const {activeId}=this.#state;
+    const row=this.getSnapshot().rows.get(activeId);
+    const chosen=row.filter(e=>ids.has(e.id)&&e.type==='note');
+    if(!chosen.length)throw Error('Select a note or phrase first.');
+    const single=chosen.length===1;
+    const clear=chosen[0].link===kind;
+    const candidates=row.map(e=>ids.has(e.id)&&e.midi?{...e,link:kind}:e);
+    const links=connections(candidates),items=[],replace=[];
+    let extension;
+    for(const e of candidates){
+      if(!ids.has(e.id)||!e.midi)continue;
+      const target=links.get(e);
+      const raw=this.#state.sequence.get(e.id).getJson();
+      if(clear){
+        if(raw.link!==kind)continue;
+        delete raw.link;
+      }else{
+        if(!target&&single&&kind==='tie'){
+          const {id,link,grace,...next}=raw;
+          const slot=next.tuplet?((next.slot??0)+1)%next.tuplet.count:0;
+          extension=this.factory.create('note',{...next,start:e.end,slot});
+          items.push(extension);
+        }else if(!target||!single&&!ids.has(target.id))continue;
+        raw.link=kind;
+      }
+      items.push(this.factory.create('note',raw));replace.push(e.id);
+    }
+    if(!items.length)throw Error(kind==='tie'?'Select adjacent notes of the same pitch, or one note to extend it.':'Select adjacent notes to slur.');
+    this.#insert(items,replace,true);
+    return extension?.end;
+  }
+  editSelection(ids,{ticks=0,semitones=0,length,accidental,dots,tuplet,grace}={}) {
     const map=this.#state.song.timeline;
-    const items=[...ids].map(id=>{
-      const event=this.#state.sequence.get(id)?.getJson();
+    const ordered=[...ids].map(id=>this.#state.sequence.get(id)?.getJson());
+    if(ordered.some(e=>!e))throw Error('Missing selection');
+    ordered.sort((a,b)=>a.start-b.start);
+    let previous=-1,slot=-1,cursor=ordered[0]?.start,next=cursor;
+    const items=ordered.map(event=>{
       if(event?.trackId!==this.#state.activeId) throw new Error('Select notes on the active staff');
       event.start+=ticks;
       if(length) event.duration=length;
+      if(dots!==undefined)event.dots=dots;
+      if(grace!==undefined&&event.type==='note')event.grace=grace;
+      if(tuplet!==undefined){
+        // Group simultaneous notes into one slot, preserving chords.
+        if(event.start!==previous){previous=event.start;cursor=next;slot++;}
+        event.start=cursor;
+        event.tuplet=tuplet;
+        event.slot=tuplet?slot%tuplet.count:0;
+        next=Math.max(next,cursor+noteTicks(event));
+      }
       if(event.type==='note'&&(semitones||accidental!=null)) {
         if(this.#state.tracks.get(event.trackId).json.kit) {
           event.midi=drumOnLine(pieceFor(event.midi).line+semitones).midi;
@@ -377,7 +434,7 @@ export default class ScoreWarehouse {
       }
       return this.factory.create(event.type,event);
     });
-    this.#insert(items,ids);
+    this.#insert(items,ids,tuplet!==undefined||dots!==undefined);
   }
   remove(ids) {
     const sequence = new Map(this.#state.sequence);

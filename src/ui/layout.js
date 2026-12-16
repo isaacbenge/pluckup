@@ -1,3 +1,4 @@
+import {tuplets,defaultSpace,graceSteps} from '../music/rhythm.js';
 import {KEYS,meterName} from '../music/timeline.js';
 import {icon} from './icons.js';
 import {DURATIONS,MACROS,builtins as INSTRUMENTS,METERS,TEMPO,MAX_FRET} from '../music/definitions.js';
@@ -60,7 +61,20 @@ export function layout() {
       ${split}
       <div class="durations">${DURATIONS.map((d,i) => `<button data-duration="${d.id}" title="${d.id} (${i+1})" aria-label="${d.id}"><span class="glyph">${d.note}</span></button>`).join('')}</div>
       ${split}
+      <div class="rhythmTools">
+        ${button('dot','Dotted value (.) · Shift for double dot','dotted')}
+        <button id="tuplets" title="Tuplets (Ctrl + 2–9)" aria-label="Tuplets" aria-expanded="false" aria-controls="tupletMenu"><b>3</b>${icon('down',13)}</button>
+      </div>
       <button id="rest" title="Enter rests (R)" aria-label="Rest"><span class="glyph">${DURATIONS[3].rest}</span><span>Rest</span></button>
+      ${split}
+      <div class="rhythmTools">
+        ${button('tie','Tie same pitches or extend one note (T)','tie')}
+        ${button('slur','Slur adjacent notes (S)','slur')}
+        ${button('grace','Grace note (G)','grace')}
+        <label class="select" id="graceChoice" title="Grace pitch relative to main note"><span></span>${icon('down',12)}
+          <select id="graceStep" aria-label="Grace note interval">${graceSteps.map(n=>option(n,(n>0?'+':'')+n+' semitone'+(Math.abs(n)===1?'':'s'))).join('')}</select>
+        </label>
+      </div>
       ${split}
       <div id="accidentals">${['Flat','Natural','Sharp'].map((v,i) => `<button title="${v}" aria-label="${v}" data-acc="${i-1}"><span class="glyph">${String.fromCharCode(0xe260+i)}</span></button>`).join('')}</div>
       <label id="frets" hidden>Fret <select aria-label="Fret" id="fret">${Array.from({length:MAX_FRET+1},(_,i)=>option(i)).join('')}</select></label>
@@ -75,6 +89,11 @@ export function layout() {
       ${button('addStaff','Add staff','plus','<span>Add staff</span>','outlined')}
     </div>
   </nav>
+  <div class="popover" id="tupletMenu" aria-label="Tuplet options" hidden>
+    <button data-tuplet="0">Straight notes<small>Off</small></button>
+    ${tuplets.slice(2).map((label,i)=>`<button data-tuplet="${i+2}"><b>${i+2}:${defaultSpace[i+2]}</b>${label}<small>Ctrl+${i+2}</small></button>`).join('')}
+    <button data-tuplet="custom">Custom ratio…</button>
+  </div>
   <div class="workspace">
     <div class="editor">
       <div class="scoreControls">
@@ -98,9 +117,10 @@ export function layout() {
         ${button('previous','Previous bars','left')}
         <span id="pages"></span>
         ${button('next','Next bars','right')}
-        <input type="range" aria-label="Scroll through bars" id="scroll" min="0" step="0.0625">
+        <input type="range" aria-label="Scroll through bars" id="scroll" min="0" step="any" title="Middle-drag to pan · Wheel to zoom · Shift + wheel to scroll">
         ${button('more','Bar options','dots')}
         <div class="popover" id="barMenu" hidden>
+          ${button('repeats','Repeats and jumps at playhead','loop','Repeats & jumps…')}
           ${button('jump','Go to bar','right','Go to bar…')}
           ${button('duplicate','Copy current bar to end','copy','Copy bar to end')}
           ${button('trim','Remove last empty bar','minus','Remove last empty bar')}

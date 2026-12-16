@@ -1,4 +1,8 @@
 const paths = {
+  tie:'<g fill="currentColor" stroke="none"><ellipse cx="4.6" cy="12" rx="3.6" ry="2.6" transform="rotate(-22 4.6 12)"/><ellipse cx="19.1" cy="12" rx="3.6" ry="2.6" transform="rotate(-22 19.1 12)"/></g><path d="M7.5 11V3M22 11V3M5 16Q12 23 19 16"/>',
+  slur:'<path d="M2 12Q12 -4 22 12M6 16v-4M12 13V9M18 16v-4"/><g stroke="none" fill="currentColor"><circle cx="4.6" cy="17" r="2.3"/><circle cx="10.6" cy="14" r="2.3"/><circle cx="16.6" cy="17" r="2.3"/></g>',
+  grace:'<path d="M7 16V6q6 3 4 7M2 14l9-5M22 18V3"/><g fill="currentColor" stroke="none"><ellipse cx="4.7" cy="17" rx="3.1" ry="2.3" transform="rotate(-20 4.7 17)"/><ellipse cx="18.7" cy="18.5" rx="4" ry="2.8" transform="rotate(-20 18.7 18.5)"/></g>',
+  dotted:'<path d="M12 16V3"/><g fill="currentColor" stroke="none"><ellipse cx="8" cy="16.5" rx="5" ry="3.6" transform="rotate(-24 8 16.5)"/><circle cx="18.7" cy="15.5" r="2"/></g>',
   play:'<path fill="currentColor" stroke="none" d="M6 4.8Q6 3 7.8 4L20 11q1.5 1 0 2L7.8 20Q6 21 6 19.2Z"/>',
   pause:'<path stroke-width="4" d="M8 5v14m8-14v14"/>',
   stop:'<rect x="5" y="5" width="14" height="14" fill="currentColor" rx="1"/>',

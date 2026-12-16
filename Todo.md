@@ -119,8 +119,10 @@ Follow [From a three-second sound to a playable instrument](Custom-instruments.m
 - [ ] Add accelerando, ritardando, rallentando, stringendo, allargando, rubato, rubato recovery, a tempo, tempo primo, metric modulation and beat-level tempo points.
 - [ ] Add dotted and double-dotted metronome units, tempo ranges and text terms from larghissimo through prestissimo. Include swing ratios, shuffle, straight cancellation and uneven beat groupings.
 - [ ] Add trill starts and endings, trills with accidentals, upper and lower mordents, prall, turns and inverted turns, delayed turns, schlepper, shakes and baroque combinations.
-- [ ] Add acciaccaturas, appoggiaturas, single and grouped grace notes before and after the beat, crushed notes, slides into ornaments and configurable stolen time.
-- [ ] Add slur phrasing, ties across systems and repeat endings, laissez vibrer, ties into silence, partial chord ties and per-note pedaling.
+- [x] ~~Add a single grace note with a selectable upper or lower semitone interval and a bounded share of the note duration.~~
+- [ ] Add acciaccaturas, appoggiaturas, grouped grace notes before and after the beat, crushed notes, slides into ornaments and configurable stolen time.
+- [x] ~~Connect adjacent pitches with legato slurs. Tie matching pitches across bar lines and extend a single note with one command.~~
+- [ ] Add ties across repeat endings, laissez vibrer, ties into silence, partial chord ties and per-note pedaling.
 
 ## Instrument techniques
 
@@ -291,7 +293,8 @@ This audit follows the [MuseScore Studio handbook](https://handbook.musescore.or
 ### Editing and navigation
 
 - [ ] Add project templates, instrument search by family and range, custom ensembles, transposing instruments, staff reordering, linked and independent staves, visible groups, brackets and staff names.
-- [ ] Add timeline navigator, jump to rehearsal marks and events, overview of section density, continuous scroll, full score and focused part, markers, zoom to selection and follow-playhead options.
+- [x] ~~Keep a fixed horizontal beat scale across all staves, pan by middle-drag and horizontal scroll, and zoom about the pointer.~~
+- [ ] Add timeline navigator, jump to rehearsal marks and events, overview of section density, full score and focused part, markers, zoom to selection and follow-playhead options.
 - [ ] Add four independent voices per staff, voice exchange, stem-independent overlapping notes, unison voices, cross-staff notes, staff type changes, mid-score instrument changes and cues.
 - [ ] Add letter and octave shortcuts, pitch-first and duration-first input, insert, replace, repitch, rhythm-only, live metronome entry, step MIDI, real-time MIDI and virtual keyboard split.
 - [ ] Add lasso across rows, ranges and discontiguous selections, selection filters, select similar, find pitches, cut, paste special, paste into voice, fill, repeat, transpose on paste and copied staff markings.
@@ -300,14 +303,16 @@ This audit follows the [MuseScore Studio handbook](https://handbook.musescore.or
 
 ### Rhythm, notation and form
 
-- [ ] Add longa, maxima, 128th through 1024th, single through quadruple dots, duration arithmetic, nested and irregular tuplets, triplets, duplets, proportional notation and real tick precision.
+- [x] ~~Support single and double dots, duplets through nonuplets, custom tuplets and drift-free groups at whole-tick precision for notes and rests.~~
+- [ ] Add longa, maxima, 128th through 1024th, triple and quadruple dots, nested tuplets, proportional notation and sub-tick precision.
 - [ ] Add composite, additive, alternating, irrational, polymetric and local signatures. Support separate beat grouping, displayed meter, actual length, common time, cut time and courtesy changes.
 - [ ] Add selectable beams, cross-staff beams, feathering, flags, custom stem length and direction, tremolo bars, no stems, slash rhythm, repeat noteheads, regrouping and automatic rest placement.
 - [ ] Add barlines, partial and spanning barlines, custom numbering, pickups, hidden counts, multimeasure rests, measure repeats, double bars, section gaps and final bars.
 - [ ] Add C, F and G clefs, octave-transposing clefs, percussion and custom TAB clefs, clef changes, ottava and quindicesima, concert pitch, transposition, ambitus and respelling by key.
 - [ ] Add double sharps and flats, cautionary accidentals, parentheses, accidental state within measure, custom key signatures, open key, quarter tones, just intonation, historical temperaments and Scala tunings.
 - [ ] Add notehead groups, shape notes, slash, cross and diamond, ghost parentheses, colored notes, cue sizes, drum noteheads, mensural notation, Mensurstrich and custom staff lines.
-- [ ] Add repeat starts and ends, nested repeats, repeat counts, endings and voltas, D.C., D.S., fine, coda, segno, jumps, play-on-pass flags, courtesy restoration and cycle detection.
+- [x] ~~Support repeat starts and ends, nested pairs, first and second endings, D.C., D.S., Fine, Coda and Segno. Preview the order, bound repeats and follow jumps in playback and exports.~~
+- [ ] Add custom repeat counts, additional endings, multiple named destinations, play-on-pass flags, courtesy restoration and configurable repeat handling after jumps.
 - [ ] Add ties, slurs and other spanners across breaks. Specify how pedal, tempo, dynamics and playing technique resume after jumps, repeat endings and playback seeks.
 - [ ] Add notation symbols, rhythmic slashes, improvisation regions, slash fill, editable arpeggio direction and speed, glissando scales and two-note measured and unmeasured tremolo.
 

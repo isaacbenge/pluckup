@@ -2,6 +2,7 @@ import {Muxer, ArrayBufferTarget} from '../../assets/mp4-muxer.mjs';
 import {RATE} from '../audio/synthesis.js';
 import {builtins as INSTRUMENTS} from '../music/definitions.js';
 import {drawField} from '../audio/field.js';
+import {writtenTick} from '../music/navigation.js';
 import {tickAt,atTick,barIndex,barStart,meterName,secondsAt} from '../music/timeline.js';
 
 const width = 1280, height = 720, frameRate = 24;
@@ -40,10 +41,10 @@ export async function videoFile(s,theme,plan,renderer,progress) {
   for (let frame=0;frame<plan.frames;frame+=step) {
     if (failure) throw failure;
     const time = frame/RATE;
-    const tick=tickAt(map,time);
+    const tick=writtenTick(s,time);
     const page=Math.floor(barIndex(map,Math.min(tick,s.totalTicks-1))/4)*4;
     const start=barStart(map,page);
-    const last=page+4>=s.song.bars?tickAt(map,plan.length):barStart(map,page+4);
+    const last=page+4>=s.song.bars?(s.route?s.totalTicks:tickAt(map,plan.length)):barStart(map,page+4);
     if (start !== first) {
       first = start;
       bg.fillStyle = theme.dark;
@@ -72,7 +73,7 @@ export async function videoFile(s,theme,plan,renderer,progress) {
     ctx.fillText([mix,settings.key,meterName(settings.meter),settings.bpm+' BPM'].join('   /   '),72,146,985);
     ctx.fillStyle = theme.orange;
     const from=secondsAt(map,first);
-    ctx.fillRect(90+1120*Math.min(1,(time-from)/(secondsAt(map,last)-from)),184,2,344);
+    ctx.fillRect(90+1120*Math.min(1,(secondsAt(map,tick)-from)/(secondsAt(map,last)-from)),184,2,344);
     ctx.strokeStyle = theme.bands[1];
     ctx.lineWidth = 2;
     ctx.beginPath();

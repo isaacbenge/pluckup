@@ -1,3 +1,5 @@
+import {checkNavigation,routeFor} from './navigation.js';
+import {checkRhythm,noteTicks} from './rhythm.js';
 import {validateExpression} from './expression.js';
 import {validateAmp} from './amplifiers.js';
 import BaseModel from '../core/BaseModel.js';
@@ -26,7 +28,9 @@ export class Composition extends Record {
     const {title,bars} = this.json;
     check(typeof title === 'string' && title.trim() && title.length <= 80, 'Enter a title of 1–80 characters');
     check(integer(bars,1,Number.MAX_SAFE_INTEGER / (PPQ*7)), 'Invalid song length');
-    timeline(this.json);
+    const map=timeline(this.json);
+    checkNavigation(this.json);
+    if(this.json.navigation?.length)routeFor(this.json,map);
   }
   get timeline() { return timeline(this.json); }
   get end() { return barStart(this.timeline,this.json.bars); }
@@ -137,7 +141,11 @@ export class ExpressionMark extends Record {
   constructor(json) {
     super(json,{});
     const {start,trackId,values}=this.json;
-    check(typeof trackId==='string'&&trackId&&integer(start,0,Number.MAX_SAFE_INTEGER)&&start%GRID===0,'Invalid expression position');
+    // Older position marks use the 64th-note grid. A mark placed on a
+    // subdivision records its finer grid so it survives deleting the note.
+    const grid=this.json.grid??GRID;
+    check(typeof trackId==='string'&&trackId&&integer(start,0,Number.MAX_SAFE_INTEGER)&&
+      (grid===GRID||grid===1)&&start%grid===0,'Invalid expression position');
     validateExpression(values);
     check(!values.curve,'Hairpins require a note range');
     check(Object.keys(values).length,'Empty marking');
@@ -149,9 +157,11 @@ export class ScoreEvent extends Record {
     super(json, {staff: 0, ...defaults});
     const {start, duration: length, trackId, staff} = this.json;
     check(typeof trackId === 'string' && trackId && integer(staff,0,1), 'Invalid staff or track');
-    check(integer(start,0,Number.MAX_SAFE_INTEGER) && start % GRID === 0 && duration(length), 'Invalid event timing');
+    check(integer(start,0,Number.MAX_SAFE_INTEGER) && duration(length), 'Invalid event timing');
+    checkRhythm(this.json);
+    check(Number.isSafeInteger(this.end),'Invalid event end');
   }
-  get end() { return this.json.start + duration(this.json.duration).ticks; }
+  get end() { return this.json.start + noteTicks(this.json); }
   overlaps(other) {
     return this.json.trackId === other.json.trackId && this.json.staff === other.json.staff &&
       this.json.start < other.end && this.end > other.json.start;

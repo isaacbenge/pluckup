@@ -1,3 +1,5 @@
+import {performed} from '../music/navigation.js';
+import {phraseEvents} from '../music/rhythm.js';
 import {Amp} from './Amp.js';
 import {ampTail,ampActive} from '../music/amplifiers.js';
 import {rakeContacts} from './strings.js';
@@ -125,8 +127,8 @@ export function mixTracks(snapshot) {
   return new Map(snapshot.tracks.filter(t=>t.audible&&t.patch.volume>0).map(t=>[t.id,t]));
 }
 
-export function sequence(snapshot) {
-  const {events,timeline,seconds}=snapshot;
+export function sequence(snapshot,written=false) {
+  const {events,timeline,seconds,markings}=written?snapshot:performed(snapshot);
   const tracks=mixTracks(snapshot),notes=[],chords=new Map();
   const previous=new Map();
   function prepare(e) {
@@ -136,7 +138,7 @@ export function sequence(snapshot) {
     while(list.length&&list[0].end<=e.start)list.shift();
     const sympathy=list.filter(n=>n.end>e.start&&n.playing?.keyAction==='silent').slice(-8).map(n=>n.midi);
     list.push(e);previous.set(e.trackId,list);
-    const marks=snapshot.markings?.get(e.trackId)??[];
+    const marks=markings?.get(e.trackId)??[];
     const next=marks.find(m=>m.start>e.start&&m.values.pedal);
     if(!e.expression?.pedal&&next?.start<e.end&&['sustain','sostenuto','half','flutter','resonant'].includes(next.values.pedal))
       e={...e,playing:{...e.playing,pedal:next.values.pedal}};
@@ -151,7 +153,7 @@ export function sequence(snapshot) {
       playChord(notes,tracks.get(id),chord,when,e=>secondsAt(timeline,e.end)-when);
     chords.clear();
   }
-  for(const e of events){
+  for(const e of phraseEvents(events)){
     if(e.type!=='note'||!tracks.has(e.trackId))continue;
     if(e.start!==tick){if(chords.size)flush();tick=e.start;}
     if(!chords.has(e.trackId))chords.set(e.trackId,[]);

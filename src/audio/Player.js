@@ -3,7 +3,7 @@ import {clamp} from '../music/definitions.js';
 import {RATE, sequence} from './synthesis.js';
 import {DEFAULT_MONITOR} from './Loudness.js';
 import {monitorBus} from './MonitorBus.js';
-import {secondsAt,tickAt} from '../music/timeline.js';
+import {runTime,writtenTick} from '../music/navigation.js';
 
 const BLOCK = RATE / 4;
 export default class Player {
@@ -18,6 +18,7 @@ export default class Player {
   #snapshot;
   #generation = 0;
   #tick = 0;
+  #elapsed;
   #playing = false;
   #repeat = false;
   #clock;
@@ -109,14 +110,15 @@ export default class Player {
   }
   #schedule = () => {
     if (!this.#playing) return;
-    const {timeline,totalTicks} = this.#snapshot;
-    const now = this.#clock == null ? secondsAt(timeline,this.#tick) : this.#context.currentTime - this.#clock;
+    const {totalTicks} = this.#snapshot;
+    const now = this.#clock == null ? this.#elapsed : Math.max(0,this.#context.currentTime - this.#clock);
     if (now*RATE >= this.#end) {
       if (this.#repeat) this.seek(0,this.#snapshot);
       else this.stop();
       return;
     }
-    this.#tick = clamp(tickAt(timeline,now),0,totalTicks);
+    this.#elapsed=now;
+    this.#tick = clamp(writtenTick(this.#snapshot,now),0,totalTicks);
     while (this.#cursor < this.#end && this.#cursor < (now+.85)*RATE) {
       const count = Math.min(BLOCK,this.#end-this.#cursor);
       this.#worker.postMessage({op:'block',frame:this.#cursor,count,id:this.#generation});
@@ -125,7 +127,7 @@ export default class Player {
     this.#notify();
     this.#raf = requestAnimationFrame(this.#schedule);
   };
-  #notify() { this.#observer.notify({tick:this.#tick,playing:this.#playing,repeat:this.#repeat,volume:this.#volume}); }
+  #notify() { this.#observer.notify({tick:this.#tick,playing:this.#playing,repeat:this.#repeat,volume:this.#volume,elapsed:this.#elapsed}); }
   #clear() {
     cancelAnimationFrame(this.#raf);
     this.#generation++;
@@ -138,10 +140,12 @@ export default class Player {
   #start() {
     this.#clear();
     const s = this.#snapshot;
-    if (this.#tick >= s.totalTicks) this.#tick = 0;
-    this.#end = this.#repeat ? Math.ceil(s.seconds*RATE) : sequence(s).frames;
+    const length=s.route?.at(-1).stop??s.seconds;
+    this.#elapsed??=runTime(s,this.#tick);
+    if(this.#elapsed>=length){this.#tick=0;this.#elapsed=0;}
+    this.#end = this.#repeat ? Math.ceil(length*RATE) : sequence(s).frames;
     this.#clock = null;
-    this.#cursor = Math.floor(secondsAt(s.timeline,this.#tick)*RATE);
+    this.#cursor = Math.floor(this.#elapsed*RATE);
     this.#playing = true;
     this.#worker.postMessage({op:'load',snapshot:s});
     this.#schedule();
@@ -160,13 +164,15 @@ export default class Player {
   update(snapshot) {
     this.#snapshot = snapshot;
     this.#tick = Math.min(this.#tick,snapshot.totalTicks);
+    this.#elapsed=undefined;
     if (this.#playing) this.#start();
     else this.#notify();
   }
-  stop() { this.#tick = 0; this.#pause(); }
+  stop() { this.#elapsed=0;this.#tick = 0; this.#pause(); }
   seek(tick,snapshot) {
     this.#snapshot = snapshot;
     this.#tick = clamp(tick,0,snapshot.totalTicks);
+    this.#elapsed=runTime(snapshot,this.#tick);
     if (this.#playing) this.#start(); else this.#notify();
   }
   loop() {

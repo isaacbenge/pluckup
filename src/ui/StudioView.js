@@ -10,7 +10,9 @@ import {kitEditor} from './KitEditor.js';
 import WorkshopView from './WorkshopView.js';
 import {padPitch,safeText,labelFor} from '../music/workshop.js';
 import StaffList from './StaffList.js';
-import {zooms} from './Score.js';
+import {symbol} from '../music/navigation.js';
+import {noteTicks,rhythmAt,defaultSpace,ratioLabel} from '../music/rhythm.js';
+import {zooms,beatPixels} from './Score.js';
 import {colors,keyboard,Monitor} from './Monitor.js';
 import {Dialogs,download} from './Dialogs.js';
 import {DEFAULT_MONITOR} from '../audio/Loudness.js';
@@ -23,7 +25,7 @@ const narrow=matchMedia('(max-width:940px),(max-height:590px)');
 const two=n=>String(n).padStart(2,'0');
 
 export default class StudioView {
-  mode={tool:'draw',length:'quarter',tab:false,acc:null,rest:false,fret:0,selected:new Set()};
+  mode={dots:0,tuplet:null,grace:0,graceStep:2,tool:'draw',length:'quarter',tab:false,acc:null,rest:false,fret:0,selected:new Set()};
   transport={tick:0,playing:false,repeat:false,volume:DEFAULT_MONITOR};
   octave=2;
   abort=new AbortController();
@@ -69,6 +71,7 @@ export default class StudioView {
     const audible=new Set(tracks.filter(t=>t.audible&&t.patch.volume>0).map(t=>t.id));
     this.notes=snapshot.events.filter(e=>e.midi&&audible.has(e.trackId));
     this.mode.selected=new Set(rows.get(track.id).filter(e=>this.mode.selected.has(e.id)).map(e=>e.id));
+    if(this.mode.tool==='select')this.readSelection();
     $('panelTitle').textContent='Staff '+(tracks.findIndex(t=>t.id===track.id)+1)+' · Instrument';
     if(changed&&!snapshot.focusOnly) this.score.row.scrollIntoView({block:'nearest'});
     $('title').textContent=song.title;
@@ -156,16 +159,16 @@ export default class StudioView {
     $('tempo').parentElement.title='Quarter notes per minute'+suffix;
     for(const b of all('[data-bar]')) b.parentElement.classList.toggle('current',+b.dataset.bar===bar);
   }
-  barSettings(bar) {
+  barSettings(bar,expand=false) {
     const current=atBar(this.s.timeline,bar);
     const override=this.s.song.changes.find(c=>c.bar===bar);
-    const apply=(data,only)=>{
-      this.api.setBar(bar,data,only);
+    const apply=(data,only,navigation)=>{
+      this.api.setBar(bar,data,only,navigation);
       this.api.seek(barStart(this.s.timeline,bar));
       if(this.transport.tick<this.score.first||this.transport.tick>=this.score.last) this.page(this.transport.tick);
     };
     const reset=override?()=>apply(Object.fromEntries(fields.map(k=>[k,null]))):null;
-    this.dialogs.settings(bar,current,apply,reset,override?.local);
+    this.dialogs.settings(bar,current,apply,reset,override?.local,this.s,expand);
   }
   barControls() {
     const sc=this.score;
@@ -176,11 +179,14 @@ export default class StudioView {
       const changed=settings.bar===bar;
       const show=width>=137||(i===sc.bars.length-1&&width>=104);
       const compact=width>=83?key+' · '+meterName(meter):width>=64?key:'';
+      const mark=this.s.song.navigation?.find(item=>item.bar===bar);
+      const route=mark?symbol(mark):'';
       const text=show?detail:compact;
+      if(i===0&&width<46&&sc.bars.length>1)return '';
       const hint=keyInfo(key).label+', '+meterName(meter)+', '+bpm+' BPM';
       return `<div class="barLabel ${changed?'change':''} ${bar===this.currentBar()?'current':''}" style="left:${x-34}px">
-        <button data-bar="${bar}" aria-label="Bar ${bar+1} settings" title="Bar ${bar+1} · ${hint}">${icon('dots',17)}</button>
-        <b>${bar+1}</b>${text&&(changed||i===0)?`<span>${text}</span>`:''}</div>`;
+        <button data-bar="${bar}" aria-label="Bar ${bar+1} settings" title="Bar ${bar+1} · ${hint} ${route}">${icon('dots',17)}</button>
+        <b>${bar+1}</b>${route?`<em style="max-width:${Math.max(28,width-48)}px">${route}</em>`:''}${text&&(changed||i===0)&&(!route||width>215)?`<span>${text}</span>`:''}</div>`;
     }).join('');
     for(const row of this.staffs.scores.values()) {
       if(row.labels!==html) { row.barControls.innerHTML=html;row.labels=html; }
@@ -189,6 +195,7 @@ export default class StudioView {
   selected() { return this.s.rows.get(this.s.activeId).find(e=>this.mode.selected.has(e.id)); }
   select(ids) {
     this.mode.selected=new Set(ids);
+    if(this.mode.tool==='select')this.readSelection();
     this.updateTools();
     this.score.draw(this.s,this.mode);
   }
@@ -213,15 +220,56 @@ export default class StudioView {
   }
   paste() {
     if(!this.api.canPaste) return this.toast('Copy notes or rests first.');
-    const start=Math.round(this.transport.tick/GRID)*GRID;
+    const start=Math.round(this.transport.tick);
     this.mode.tool='select';
     this.select(this.api.paste(start));
     if(start<this.score.first||start>=this.score.last) this.page(start);
     this.advanceSelection();
   }
   editSelection(changes) {
-    try { this.api.editSelection(this.mode.selected,changes); }
+    try { this.api.editSelection(this.mode.selected,changes);return true; }
     catch(error) { this.toast(error.message); }
+  }
+  readSelection(){
+    const e=this.selected();
+    if(!e)return;
+    const m=this.mode;
+    m.length=e.duration;m.dots=e.dots??0;m.tuplet=e.tuplet??null;
+    m.grace=e.grace??0;
+    if(m.grace)m.graceStep=m.grace;
+  }
+  rhythm(patch){
+    const m=this.mode;
+    if(m.tool==='select'&&this.selected()){
+      if(!this.editSelection(patch))return;
+    }else m.tool='draw';
+    Object.assign(m,patch);
+    if(m.grace)m.rest=false;
+    this.updateTools();
+    this.redraw();
+  }
+  connect(kind){
+    try{
+      const prior=this.selected()?.end;
+      const next=this.api.connect(this.mode.selected,kind);
+      if(next&&prior===this.transport.tick)this.api.seek(next);
+    }
+    catch(e){this.toast(e.message);}
+  }
+  showTuplets(show){
+    const menu=$('tupletMenu'),b=$('tuplets');
+    menu.hidden=!show;b.setAttribute('aria-expanded',show);
+    if(show){
+      const rect=b.getBoundingClientRect();
+      menu.style.left=clamp(rect.left-6,6,innerWidth-menu.offsetWidth-6)+'px';
+      menu.style.top=rect.bottom+5+'px';
+      menu.style.maxHeight=Math.max(100,innerHeight-rect.bottom-15)+'px';
+    }
+  }
+  setTuplet(count){
+    const apply=tuplet=>this.rhythm({tuplet});
+    if(count==='custom')this.dialogs.tuplet(this.mode.tuplet,apply);
+    else apply(+count?{count:+count,space:defaultSpace[+count]}:null);
   }
   updateTools() {
     const m=this.mode;
@@ -242,6 +290,17 @@ export default class StudioView {
     for(const sc of this.staffs.scores.values())
       press(sc.row.querySelector('[data-action=settings]'),sc===this.score&&!this.el.classList.contains('closed'));
     press($('rest'),m.rest);
+    press($('dot'),!!m.dots);
+    $('dot').classList.toggle('doubleDot',m.dots===2);
+    press($('grace'),!!m.grace);
+    $('graceStep').value=m.graceStep;
+    $('graceChoice').querySelector('span').textContent=(m.graceStep>0?'+':'')+m.graceStep;
+    for(const id of ['tie','slur'])press($(id),this.selected()?.link===id);
+    press($('tuplets'),!!m.tuplet);
+    $('tuplets').querySelector('b').textContent=m.tuplet?ratioLabel(m.tuplet):'3';
+    const count=m.tuplet?.count??0;
+    const custom=count&&m.tuplet.space!==defaultSpace[count];
+    for(const item of all('[data-tuplet]'))press(item,item.dataset.tuplet===(custom?'custom':String(count)));
     press($('score'),!m.tab||!fretted);press($('tab'),m.tab&&fretted);
     for (const id of ['spectrum','wave','fft']) press($(id),this.monitor.mode===id);
     $('staffList').style.setProperty('--cursor',m.tool==='draw'?'crosshair':m.tool==='erase'?'cell':'default');
@@ -264,9 +323,10 @@ export default class StudioView {
     $('pages').textContent=(from===to?'Bar '+from:'Bars '+from+'–'+to)+' of '+s.song.bars;
     $('previous').disabled=score.first===0;
     $('next').disabled=score.last>=s.totalTicks;
-    $('scroll').max=Math.max(score.first,s.totalTicks-score.capacity)/PPQ;
+    $('scroll').max=Math.max(0,s.totalTicks-score.capacity)/PPQ;
+    $('scroll').disabled=score.span>=s.totalTicks;
     $('scroll').value=score.first/PPQ;
-    $('scroll').style.setProperty('--thumb',Math.max(4,100*score.span/s.totalTicks)+'%');
+    $('scroll').style.setProperty('--thumb',clamp(100*score.span/s.totalTicks,4,100)+'%');
     $('zoom').textContent=score.zoom*100+'%';
     $('out').disabled=score.zoom===zooms[0];$('in').disabled=score.zoom===zooms.at(-1);
     if(!focusOnly&&!this.el.classList.contains('folded')) this.monitor.draw(s,score.first,score.last);
@@ -287,7 +347,7 @@ export default class StudioView {
       $('plotHead').hidden=x<0||x>1;
       $('plotHead').style.left=(monitor.left+x*(monitor.right-monitor.left))+'px';
     }
-    const cs=Math.floor(time(tick)*100);
+    const cs=Math.floor((this.transport.elapsed??time(tick))*100);
     $('time').innerHTML=two(Math.floor(cs/6000))+':'+two(Math.floor(cs/100)%60)+'<span>.'+two(cs%100)+'</span>';
   }
   volume(value) {
@@ -304,15 +364,25 @@ export default class StudioView {
     this.transport=t;
     if(t.volume!==previous.volume) this.volume(t.volume);
     if(t.playing!==previous.playing) {
+      this.holdView=0;
       $('play').innerHTML=icon(t.playing?'pause':'play');
       $('play').title=t.playing?'Pause (Space)':'Play (Space)';
       $('play').setAttribute('aria-label',$('play').title);
     }
     press($('loop'),t.repeat);
-    if (t.playing && t.tick<this.s.totalTicks && (t.tick<this.score.first || t.tick>=this.score.last)) {
-      const start=barStart(this.s.timeline,this.currentBar());
-      this.score.first=t.tick-start>=this.score.capacity?Math.floor(t.tick/GRID)*GRID:start;
-      this.redraw();
+    if(t.playing&&t.tick<this.s.totalTicks&&performance.now()>(this.holdView??0)){
+      const sc=this.score;
+      const jumped=t.tick<sc.first||t.tick>=sc.last;
+      const follow=t.tick>sc.first+.72*sc.span&&sc.last<this.s.totalTicks;
+      if(jumped||follow){
+        // Follow continuously with room to see the next attack. With the
+        // analysis pane open, advance by spans so its worker can finish.
+        const smooth=this.el.classList.contains('folded');
+        if(jumped||smooth||t.tick>sc.first+.95*sc.span){
+          sc.first=Math.max(0,t.tick-sc.span*(jumped||!smooth ? .18 : .72));
+          this.redraw();
+        }
+      }
     }
     if (previous.playing || t.playing) {
       const active=new Set();
@@ -323,7 +393,7 @@ export default class StudioView {
           if(this.notes[mid].start<=t.tick) lo=mid+1;
           else hi=mid;
         }
-        for(let i=lo-1;i>=0&&this.notes[i].start>t.tick-DURATIONS[0].ticks;i--) {
+        for(let i=lo-1;i>=0&&this.notes[i].start>t.tick-DURATIONS[0].ticks*14;i--) {
           if(this.notes[i].end>t.tick) active.add(this.notes[i].midi);
         }
       }
@@ -333,21 +403,18 @@ export default class StudioView {
     this.heads();
   }
   page(tick,seek=false) {
-    this.score.first=clamp(Math.floor(tick/GRID)*GRID,0,this.s.totalTicks-GRID);
+    if(this.transport.playing)this.holdView=performance.now()+1500;
+    this.score.first=clamp(tick,0,this.s.totalTicks-1);
     this.redraw();
-    if(seek) this.api.seek(tick);
+    if(seek) this.api.seek(Math.round(tick/GRID)*GRID);
   }
   previous() {
-    const {score:sc,s}=this;
-    if(sc.zoom>1) return this.page(Math.max(0,sc.first-sc.capacity),true);
-    let bar=barIndex(s.timeline,Math.max(0,sc.first-1));
-    while(bar>0&&sc.first-barStart(s.timeline,bar-1)<=sc.targetTicks) bar--;
-    this.page(barStart(s.timeline,bar),true);
+    this.page(Math.max(0,this.score.first-this.score.capacity),true);
   }
   prepare() {
     if(!this.el.classList.contains('folded')) this.actions.toggleField();
     this.mode.selected.clear();
-    this.mode.tool='draw';this.mode.acc=null;this.mode.rest=false;
+    Object.assign(this.mode,{tool:'draw',acc:null,rest:false,dots:0,tuplet:null,grace:0});
     this.score.first=0;
     this.score.zoom=1;
     this.api.stop();
@@ -359,9 +426,13 @@ export default class StudioView {
     else m.tool='draw';
     this.updateTools();
   }
-  zoom(steps) {
+  zoom(steps,x) {
     const sc=this.score;
+    if(this.transport.playing)this.holdView=performance.now()+1500;
+    const anchor=clamp(x??(sc.left+sc.right)/2,sc.left,sc.right);
+    const tick=sc.raw(anchor);
     sc.zoom=steps ? zooms[clamp(zooms.indexOf(sc.zoom)+steps,0,zooms.length-1)] : 1;
+    sc.first=tick-(anchor-sc.left)*PPQ/(sc.zoom*beatPixels);
     this.redraw();
   }
   commands() {
@@ -380,6 +451,11 @@ export default class StudioView {
         const tick=selected?.start??Math.min(this.s.totalTicks-GRID,Math.round(this.transport.tick/GRID)*GRID);
         expressionEditor(dialogs,this.s,m.selected,tick,selected);
       },
+      dot:()=>this.rhythm({dots:m.dots?0:1}),
+      tuplets:()=>this.showTuplets($('tupletMenu').hidden),
+      tie:()=>this.connect('tie'),slur:()=>this.connect('slur'),
+      grace:()=>this.rhythm({grace:m.grace?0:m.graceStep}),
+      repeats:()=>this.barSettings(this.currentBar(),true),
       newTake:()=>{api.setTone('newTake');this.toast('New performance saved for this staff. Undo restores the previous take.');},
       mute:()=>{
         if(this.transport.volume) {this.beforeMute=this.transport.volume;api.setVolume(0);}
@@ -417,7 +493,7 @@ export default class StudioView {
       hidePanel:closePanel,score:()=>setTab(false),tab:()=>setTab(true),
       in:()=>this.zoom(1),out:()=>this.zoom(-1),zoom:()=>this.zoom(0),
       audition:()=>api.preview(this.selected()?.midi??previewPitch(this.s.track)),reset:()=>api.setTone('reset'),
-      layers:()=>dialogs.toneEditor(),rest:()=>{m.rest=!m.rest;m.tool='draw';this.updateTools();},
+      layers:()=>dialogs.toneEditor(),rest:()=>{m.rest=!m.rest;if(m.rest)m.grace=0;m.tool='draw';this.updateTools();},
       spectrum:()=>this.setDisplay('spectrum'),wave:()=>this.setDisplay('wave'),fft:()=>this.setDisplay('fft'),
       toggleField:()=>{
         const folded=this.el.classList.toggle('folded');
@@ -467,13 +543,16 @@ export default class StudioView {
     });
     this.on(document,'click',async e=>{
       const b=e.target.closest('button');
+      if(b?.id!=='tuplets'&&!$('tupletMenu').hidden)this.showTuplets(false);
       if(b?.id!=='project') $('files').hidden=true;
       if(b?.id!=='more') $('barMenu').hidden=true;
       if(!b) return;
       try {
-        if(Object.hasOwn(this.actions,b.id)) await this.actions[b.id]();
+        if(b.dataset.tuplet!==undefined)this.setTuplet(b.dataset.tuplet);
+        if(b.id==='dot'&&e.shiftKey)this.rhythm({dots:m.dots===2?0:2});
+        else if(Object.hasOwn(this.actions,b.id)) await this.actions[b.id]();
         if(b.dataset.bar!==undefined) this.barSettings(+b.dataset.bar);
-        if(b.dataset.tool) {m.tool=b.dataset.tool;this.updateTools();}
+        if(b.dataset.tool) {m.tool=b.dataset.tool;if(m.tool==='select')this.readSelection();this.updateTools();}
         if(b.dataset.duration) this.chooseLength(b.dataset.duration);
         if(b.dataset.acc) {
           m.acc=m.acc===+b.dataset.acc?null:+b.dataset.acc;
@@ -517,6 +596,9 @@ export default class StudioView {
     let takeGroup;
     this.on($('humanize'),'input',e=>api.setTone('humanize',+e.target.value,takeGroup??=Symbol()));
     this.on($('humanize'),'change',()=>{takeGroup=null;});
+    this.on($('graceStep'),'change',e=>{
+      m.graceStep=+e.target.value;this.rhythm({grace:m.graceStep});
+    });
     this.on($('fret'),'change',e=>{m.fret=+e.target.value;});
     this.on($('scroll'),'input',e=>this.page(+e.target.value*PPQ));
     for(const input of all('[data-macro]')) {
@@ -544,11 +626,12 @@ export default class StudioView {
   piano(midi,hold,pad) {
     const {mode:m,api}=this;
     if(m.tool!=='draw'||this.transport.playing) {api.preview(midi,undefined,pad);return;}
-    const start=Math.round(this.transport.tick/GRID)*GRID;
-    const timing={start,duration:m.length,staff:this.s.track.kit?0:defaultStaff(midi)};
-    m.selected=new Set([api.place(m.rest?{...timing,type:'rest'}:{...timing,type:'note',midi,...(pad==null?{}:{pad})})]);
-    if(!m.rest) api.preview(midi,this.selected()?.playing,pad);
-    const next=start+(hold?0:duration(m.length).ticks);
+    const start=Math.round(this.transport.tick);
+    const origin=barStart(this.s.timeline,barIndex(this.s.timeline,start));
+    const timing={start,...rhythmAt({duration:m.length,dots:m.dots,tuplet:m.tuplet},start,origin),staff:this.s.track.kit?0:defaultStaff(midi)};
+    m.selected=new Set([api.place(m.rest?{...timing,type:'rest'}:{...timing,type:'note',midi,grace:m.grace,...(pad==null?{}:{pad})})]);
+    if(!m.rest) api.preview(midi,{...this.selected()?.playing,grace:m.grace},pad);
+    const next=start+(hold?0:noteTicks(timing));
     api.seek(next);
     if(next>=this.score.last && next<this.s.totalTicks) this.page(next);
     else if(start<this.score.first||start>=this.score.last) this.page(start);
@@ -559,10 +642,35 @@ export default class StudioView {
     const listen=(type,fn)=>sc.canvas.addEventListener(type,fn,{signal:sc.abort.signal});
     const marquee=sc.row.querySelector('.marquee'),hint=sc.row.querySelector('.pitchHint');
     listen('focus',()=>api.selectTrack(sc.trackId));
-    let drag;
+    let drag,pan,wheel=0,lastWheel=0;
+    const sheet=sc.canvas.parentElement;
+    sheet.addEventListener('wheel',e=>{
+      e.preventDefault();
+      const delta=e.deltaMode===1?18:e.deltaMode===2?sc.canvas.clientWidth:1;
+      if(e.shiftKey||Math.abs(e.deltaX)>Math.abs(e.deltaY)){
+        this.page(this.score.first+(e.deltaX||e.deltaY)*delta*PPQ/sc.beatWidth);return;
+      }
+      if(e.timeStamp-lastWheel>160||Math.sign(e.deltaY)!==Math.sign(wheel))wheel=0;
+      lastWheel=e.timeStamp;
+      wheel+=e.deltaY*delta;
+      if(Math.abs(wheel)>=24){
+        this.zoom(-Math.sign(wheel),sc.position(e).x);
+        wheel=0;
+      }
+    },{passive:false,signal:sc.abort.signal});
+    sheet.addEventListener('pointerdown',e=>{
+      if(e.button!==1)return;
+      e.preventDefault();hint.hidden=true;
+      sc.canvas.setPointerCapture(e.pointerId);
+      pan={x:e.clientX,y:e.clientY,first:sc.first,top:$('staffList').scrollTop};
+      sc.canvas.classList.add('panning');
+    },{signal:sc.abort.signal});
+    const endPan=()=>{pan=null;sc.canvas.classList.remove('panning');};
+    listen('lostpointercapture',endPan);
+    listen('auxclick',e=>{if(e.button===1)e.preventDefault();});
     const ghost=(x,y)=>{
       const hit=drag?.hit;
-      return sc.target(x,y,hit?{...m,length:hit.duration,rest:hit.type==='rest',fret:hit.tab?.fret??m.fret}:m);
+      return sc.target(x,y,hit?{...m,length:hit.duration,dots:hit.dots??0,tuplet:hit.tuplet??null,grace:hit.grace??0,rest:hit.type==='rest',fret:hit.tab?.fret??m.fret}:m);
     };
     const highlight=(x,y)=>{
       const left=Math.min(x,drag.x),top=Math.min(y,drag.y),w=Math.abs(x-drag.x),h=Math.abs(y-drag.y);
@@ -575,6 +683,11 @@ export default class StudioView {
       sc.draw(this.s,m);
     };
     listen('pointermove',e=>{
+      if(pan){
+        $('staffList').scrollTop=pan.top+pan.y-e.clientY;
+        this.page(pan.first+(pan.x-e.clientX)*PPQ/sc.beatWidth);
+        return;
+      }
       const {x,y}=sc.position(e);
       if(drag&&Math.hypot(drag.x-x,drag.y-y)>5) drag.moved=true;
       if(drag?.box) {if(drag.moved) highlight(x,y);return;}
@@ -586,13 +699,13 @@ export default class StudioView {
         return;
       }
       const hover=sc.hit(x,y,m.tool==='draw');
-      const preview=drag?.moved||(!drag&&m.tool==='draw'&&!hover&&y>33&&x>sc.left-15);
+      const preview=drag?.moved||(!drag&&m.tool==='draw'&&!hover&&y>33&&x>sc.left-15&&x<=sc.right);
       const target=preview?ghost(x,y):null;
       sc.draw(this.s,m,target);
       hint.hidden=!target&&!hover;
       const item=target||hover;
       if(item) {
-        hint.textContent=(item.midi?sc.instrument==='drums'?pieceFor(item.midi).label:pitchName(item.midi):'Rest')+' · '+item.duration+(item.pad!=null?' · '+this.s.tracks.find(t=>t.id===sc.trackId).board.pads[item.pad].label:'')+(item.playing&&describe(item.playing)!=='ord.'?' · '+describe(item.playing):'');
+        hint.textContent=(item.midi?sc.instrument==='drums'?pieceFor(item.midi).label:pitchName(item.midi):'Rest')+' · '+(item.dots===2?'Double dotted ':item.dots?'Dotted ':'')+item.duration+(item.tuplet?' · '+ratioLabel(item.tuplet):'')+(item.link?' · '+item.link:'')+(item.pad!=null?' · '+this.s.tracks.find(t=>t.id===sc.trackId).board.pads[item.pad].label:'')+(item.playing&&describe(item.playing)!=='ord.'?' · '+describe(item.playing):'');
         hint.style.left=clamp(x,60,sc.canvas.clientWidth-60)+'px';hint.style.top=Math.max(25,y-24)+'px';
       }
     });
@@ -609,8 +722,13 @@ export default class StudioView {
       e.preventDefault();
       if(drag)return;
       const {x,y}=sc.position(e);
+      if(y<=33)return this.barSettings(barIndex(sc.map,sc.time(x,1)),true);
       edit(x,y,sc.markAt(x,y));
     });
+    sc.barControls.addEventListener('contextmenu',e=>{
+      const b=e.target.closest('[data-bar]');
+      if(b){e.preventDefault();this.barSettings(+b.dataset.bar,true);}
+    },{signal:sc.abort.signal});
     listen('pointerdown',e=>{
       if(!e.isPrimary||e.button!==0||(e.ctrlKey&&/Mac/.test(navigator.platform)))return;
       api.selectTrack(sc.trackId);
@@ -620,22 +738,24 @@ export default class StudioView {
       if(label)return edit(x,y,label);
       const hit=sc.hit(x,y,m.tool==='draw');
       hint.hidden=true;
-      if(y<=33) {api.seek(sc.time(x));return;}
+      if(y<=33) {api.seek(sc.time(x,m.tuplet?{...m,duration:m.length}:GRID));return;}
+      if(x>sc.right+6){if(m.tool==='draw')this.toast('Use Add bar to extend the score.');return;}
       if(m.tool==='erase') {if(hit)api.remove(hit.id);return;}
       const multi=e.shiftKey||e.metaKey||e.ctrlKey;
       if(m.tool==='select'&&hit&&multi) {
         if(m.selected.has(hit.id)) m.selected.delete(hit.id);else m.selected.add(hit.id);
+        this.readSelection();
       } else if(hit&&!(m.tool==='draw'&&e.shiftKey)) {
         if(m.tool!=='select'||!m.selected.has(hit.id)) m.selected=new Set([hit.id]);
-        if(m.tool==='select') m.length=hit.duration;
-        if(hit.midi) api.preview(hit.midi,hit.playing,hit.pad);
+        if(m.tool==='select')this.readSelection();
+        if(hit.midi) api.preview(hit.midi,{...hit.playing,grace:hit.grace},hit.pad);
         drag={x,y,hit};
       } else if(m.tool==='select') {
         drag={box:true,x,y,base:multi?new Set(m.selected):new Set()};
       } else if(m.tool==='draw'&&x>sc.left-16) {
         const item=sc.target(x,y,m);
         m.selected=new Set([api.place(item)]);
-        if(item.midi) api.preview(item.midi,this.selected()?.playing);
+        if(item.midi) api.preview(item.midi,{...this.selected()?.playing,grace:item.grace});
       } else { m.selected.clear();api.seek(sc.time(x)); }
       if(drag) sc.canvas.setPointerCapture(e.pointerId);
       this.updateTools();
@@ -643,6 +763,7 @@ export default class StudioView {
     });
     const finish=()=>{drag=null;hint.hidden=marquee.hidden=true;this.updateTools();sc.draw(this.s,m);};
     listen('pointerup',e=>{
+      if(pan){endPan();return;}
       if(!drag||!e.isPrimary) return;
       const {x,y}=sc.position(e);
       if(drag.box) {
@@ -654,6 +775,7 @@ export default class StudioView {
         else api.place(target,hit.id);
         if(target.midi) api.preview(target.midi,this.selected()?.playing,hit.pad);
       } else if(m.tool==='select') m.selected=new Set([drag.hit.id]);
+      if(m.tool==='select')this.readSelection();
       finish();
     });
     listen('pointercancel',finish);
@@ -662,8 +784,10 @@ export default class StudioView {
     if($('dialog').open||e.target.closest('input,select,textarea,[contenteditable]')) return;
     const {api,mode:m,actions}=this;
     const item=this.selected(),k=e.key.toLowerCase();
-    if(e.ctrlKey||e.metaKey) {
-      if(k==='s') actions.save();
+    if(e.altKey&&/^[2-9]$/.test(k))this.setTuplet(k);
+    else if(e.ctrlKey||e.metaKey) {
+      if(/^[2-9]$/.test(k))this.setTuplet(k);
+      else if(k==='s') actions.save();
       else if(k==='a') {m.tool='select';this.select(this.s.rows.get(this.s.activeId).map(e=>e.id));}
       else if(k==='c') this.copy();
       else if(k==='v') this.paste();
@@ -672,6 +796,10 @@ export default class StudioView {
       else return;
     } else if(k===' ') actions.play();
     else if(k==='home') actions.start();
+    else if(k==='.'||k==='>')e.shiftKey?this.rhythm({dots:m.dots===2?0:2}):actions.dot();
+    else if(k==='g')actions.grace();
+    else if(k==='t')actions.tie();
+    else if(k==='s')actions.slur();
     else if(k==='r') actions.rest();
     else if(k==='x') actions.expression();
     else if(this.padsVisible&&/^[1-8]$/.test(k)){
@@ -680,12 +808,13 @@ export default class StudioView {
     else if(['v','d','e'].includes(k)) {m.tool=({v:'select',d:'draw',e:'erase'})[k];this.updateTools();}
     else if(/^[1-8]$/.test(k)) this.chooseLength(DURATIONS[+k-1].id);
     else if(k==='escape') {
+      if(!$('tupletMenu').hidden){this.showTuplets(false);return;}
       m.selected.clear();this.actions.hidePanel();this.el.classList.remove('big');press($('enlarge'),false);$('files').hidden=true;$('barMenu').hidden=true;this.redraw();
     } else if(!item) return;
     else if(k==='delete'||k==='backspace') api.remove(m.selected);
     else if(k==='arrowup'||k==='arrowdown') this.editSelection({semitones:k==='arrowup'?1:-1});
     else if(k==='arrowleft'||k==='arrowright') {
-      const step=Math.min(PPQ,duration(item.duration).ticks);
+      const step=Math.min(PPQ,noteTicks(item));
       this.editSelection({ticks:k==='arrowright'?step:-Math.min(step,item.start)});
     } else return;
     e.preventDefault();

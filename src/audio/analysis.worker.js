@@ -4,7 +4,7 @@ import {Fourier} from './Fourier.js';
 import {secondsAt} from '../music/timeline.js';
 
 self.onmessage = ({data:{song,first,last,width,fft}}) => {
-  const renderer = new Renderer(sequence(song));
+  const renderer = new Renderer(sequence(song,true));
   const from = Math.round(secondsAt(song.timeline,first)*RATE);
   const frames = Math.round(secondsAt(song.timeline,last)*RATE)-from;
   const peaks = [new Float32Array(width),new Float32Array(width)];

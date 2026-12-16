@@ -1,3 +1,4 @@
+import {gracePitch} from '../music/rhythm.js';
 import {ampTail} from '../music/amplifiers.js';
 import {pattern,adjustGate} from './gestures.js';
 import {stringContact} from './strings.js';
@@ -51,7 +52,10 @@ function playNote(out,track,event,when,duration,index,count,chordId) {
   const legato=motion==='hammer'||motion==='pull';
   const trill=motion==='trill';
   const repeat=stroke==='tremolo'||trill;
-  const gesture=pattern(playing,sustain,event.midi);
+  const grace=event.grace||playing.grace;
+  const graceTime=Math.min(.19,.076/sustain);
+  const gesture=grace?[[gracePitch({...event,grace})-event.midi,0,graceTime,.67],
+    [0,graceTime,1-graceTime,1]]:pattern(playing,sustain,event.midi);
   const attacks=gesture?gesture.length:repeat?Math.max(legato?2:1,Math.round(sustain/(trill?.112:.1))):legato?2:1;
   // Keep the grid anchored, including the end of the last note. Jitter
   // lives inside that window and cannot reorder a fast sweep.
@@ -60,7 +64,7 @@ function playNote(out,track,event,when,duration,index,count,chordId) {
     const at=step?step[1]*sustain:legato&&!repeat&&i?sustain*.38:sustain*i/attacks;
     const span=step?step[2]*sustain:legato&&!repeat&&!i?sustain*.38:sustain*(i+1)/attacks-at;
     const target=legato&&i>=Math.max(1,Math.round(attacks*.38));
-    const linked=(trill&&i>0)||(target&&!repeat);
+    const linked=(trill&&i>0)||(target&&!repeat)||Boolean(event.connected&&!i);
     const change=step?step[0]:target||(trill&&i%2)?distance*(motion==='pull'?-1:1):0;
     const pick=stroke==='tremolo'?(i%2?-1:1):direction;
     const start=when+lag+at;
@@ -92,7 +96,7 @@ function playNote(out,track,event,when,duration,index,count,chordId) {
     if(!velocity) continue;
     const voice={track,midi:event.midi+change,start,gate,velocity,rank,string:event.string,
       air:instrumentInfo[track.instrument].engine==='air',
-      connected:Boolean(i&&gesture&&playing.ornament!=='normal'),sympathy:event.sympathy,pedalLeft:event.pedalLeft,
+      connected:Boolean(event.connected||i&&gesture&&(grace||playing.ornament!=='normal')),sympathy:event.sympathy,pedalLeft:event.pedalLeft,
       pad:event.pad,choke:pad?.choke,playing,pick,linked,release,jitter,detune,color,contact,seed,rake:i===0?rake:0};
     if(curve){
       const from=levels[curve.from],to=levels[curve.to];
@@ -103,6 +107,10 @@ function playNote(out,track,event,when,duration,index,count,chordId) {
     }
     if(voice.air&&track.patch.resonance)voice.trace=windTrace(voice);
     adjustGate(voice,track);
+    if(event.slur&&i===attacks-1){
+      voice.gate+=Math.min(.042,span*.14);
+      voice.release=Math.min(.065,voice.release);
+    }
     voice.end=start+voice.gate+voice.release+delay;
     out.push(voice);
   }
