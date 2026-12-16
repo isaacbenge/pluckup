@@ -1,4 +1,5 @@
 import {clamp,frequency} from '../music/definitions.js';
+import {sourceMix} from '../music/workshop.js';
 import {randomFor} from '../music/expression.js';
 import {Fourier} from './Fourier.js';
 
@@ -36,7 +37,9 @@ export function workshopSpectrum(track,midi,velocity,padIndex,seed=0) {
   const ratio=b.unpitched?1:tune*2**((midi-b.root)/12);
   const target=p.rootHz*ratio;
   const order=clamp(ratio,.125,8);
-  const level=.153*velocity*(patch.volume/100)**1.35;
+  const detail=sourceMix(p,b)/100;
+  const strength=.153*velocity*(patch.volume/100)**1.35;
+  const level=strength*(1-detail*.79);
   const base={attack:Math.max(.00012,patch.attack/1000),release:patch.release/1000,
     pan:clamp((midi-60)/120,-.36,.36),offset:0};
   const random=randomFor('texture'+seed+'-'+midi);
@@ -103,6 +106,21 @@ export function workshopSpectrum(track,midi,velocity,padIndex,seed=0) {
     if(kind==='chime'&&layer.band<=6&&body>0) {
       tones.push({...tone,hz:hz*(1.00042+layer.band*.00012),gain:gain*.38*body,pan:-tone.pan,decay:decay*1.3});
     }
+  }
+  if(detail&&tones.length&&level>0) {
+    const pitched=kind==='pluck'||kind==='chime';
+    const centers=[];
+    if(kind==='hollow'||kind==='skin'){
+      for(const t of tones){
+        if(centers.length>=5)break;
+        if(!centers.some(([f])=>Math.abs(f-t.hz)<f*.08))
+          centers.push([t.hz,Math.min(1,Math.abs(t.gain)/level)]);
+      }
+    }
+    tones.push({...base,mode:1,hz:target,phase:0,decay:0,fixed:true,
+      gain:strength*detail,detail:{frames:p.frames,shift:pitched?clamp(ratio,.125,8):
+        centers.length?clamp(ratio**(kind==='skin'?.72:.83),.4,2.5):1,
+        centers,body,damping:texture,hardness}});
   }
   if(!patch.click)return tones;
   // Short windowed sine packets recreate the measured attack texture. Contact

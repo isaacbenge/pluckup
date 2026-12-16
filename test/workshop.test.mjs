@@ -5,6 +5,9 @@ import {defaultBoard,families} from '../src/music/workshop.js';
 import {wavSource,overview,excerpt} from '../src/audio/clip.js';
 import {fitSound} from '../src/audio/fitSound.js';
 import {workshopSpectrum} from '../src/audio/workshopSpectrum.js';
+import {captureFrames,reconstruct,sourceDots} from '../src/audio/sourceDetail.js';
+import {sourceMix} from '../src/music/workshop.js';
+import {validFrames} from '../src/music/spectralFrames.js';
 import {Fourier} from '../src/audio/Fourier.js';
 import {sequence,Renderer,RATE} from '../src/audio/synthesis.js';
 
@@ -16,6 +19,81 @@ const data=(family='pluck')=>({format:'pluck-board-1',board:defaultBoard('String
 const apiFor=family=>{const api=new StudioInterface();api.newProject();api.applyBoard(data(family));return api;};
 const note={type:'note',start:0,duration:'quarter',midi:45,pad:3};
 const peak=signal=>signal.reduce((p,v)=>Math.max(p,Math.abs(v)),0);
+
+// A sustained vowel-like series, then a separate quiet, high-frequency hiss.
+// A single exponentially decaying spectrum cannot encode the second event.
+function syllable() {
+  let state=429;
+  return Float32Array.from({length:19200},(_,i)=>{
+    const t=i/RATE;
+    state=(Math.imul(state,1664525)+1013904223)>>>0;
+    if(t>.26&&t<.38)return .038*(state/2147483648-1);
+    if(t<.02||t>.23)return 0;
+    return .32*sin(163,t)+.22*sin(489,t)+.048*sin(2070,t);
+  });
+}
+const rms=x=>Math.sqrt(x.reduce((s,v)=>s+v*v,0)/x.length);
+
+test('Fourier frames retain a quiet late consonant, its timing and the original pitch',()=>{
+  const x=syllable(),frames=captureFrames(x);
+  assert.ok(validFrames(frames));
+  assert.ok(frames.data.length<15000);
+  const y=reconstruct(frames);
+  assert.equal(y.length,x.length);
+  const vowel=y.subarray(2500,9200),peakValue=peak(x);
+  const error=rms(vowel.map((v,i)=>v*peakValue-x[2500+i]));
+  assert.ok(error<.01);
+  assert.ok(rms(y.subarray(13500,17000))>.008);
+  assert.ok(rms(y.subarray(11650,11950))<.005);
+  const dots=[];
+  sourceDots({frames,shift:1,centers:[]},250,(time,hz)=>dots.push([time,hz]));
+  assert.ok(dots.some(([t,hz])=>t>.28&&hz>4000));
+  assert.ok(validFrames(recording.profile.frames));
+  assert.ok(recording.profile.frames.data.length<80000);
+});
+
+test('hollow hits sustain the consonant on different keys while the model-only switch restores old playback',()=>{
+  const d=data('hollow');
+  d.profile=fitSound(syllable(),0).profile;
+  d.board.keepTuning=true;
+  assert.equal(sourceMix(d.profile,d.board),78);
+  function render(d,midi){
+    const api=new StudioInterface();api.newProject();
+    api.applyBoard(d);api.setTone('humanize',0);
+    api.place({...note,midi});
+    const plan=sequence(api.getSnapshot());
+    const y=new Renderer(plan).render(0,19200)[0];
+    const seek=new Renderer(plan).render(13300,1800)[0];
+    assert.ok(peak(seek.map((v,i)=>v-y[i+13300]))<1e-6);
+    return y;
+  }
+  const base=render(d,45),up=render(d,57);
+  for(const y of [base,up])assert.ok(rms(y.subarray(13500,16500))>.0005);
+  assert.ok(rms(base.subarray(3000,8800).map((v,i)=>v-up[i+3000]))>.01);
+  const zero=render({...d,board:{...d.board,detail:0}},45);
+  const old=structuredClone(d);delete old.profile.frames;
+  assert.deepEqual(render(old,45),zero);
+  // A ringing bass mode may still be loud. Compare the broadband tail
+  // above 4 kHz, where the noisy consonant is distinct from that decay.
+  const treble=y=>{
+    const f=new Fourier(2048);f.analyze(y,13800);
+    return rms(f.re.subarray(175,920));
+  };
+  assert.ok(treble(base)>treble(zero)*3);
+});
+
+test('reject corrupt, excessive and incomplete spectral data before changing the song',()=>{
+  const api=apiFor('hollow'),before=api.save();
+  for(const patch of [{data:''},{levels:'AA=='},{samples:144001},{version:2},{data:'//8='},
+    {data:before.profiles[0].frames.data.slice(0,-4)},{samples:0},{raw:[]}]) {
+    const copy=structuredClone(before);
+    Object.assign(copy.profiles[0].frames,patch);
+    assert.throws(()=>api.open(copy),/Invalid Fourier/);
+    assert.deepEqual(api.save(),before);
+  }
+  const d=data();d.board.detail=101;
+  assert.throws(()=>api.applyBoard(d));assert.deepEqual(api.save(),before);
+});
 
 test('inverse FFT reconstructs the window, including a partially padded frame',()=>{
   const f=new Fourier(1024);f.analyze(clip,-20);

@@ -1,3 +1,4 @@
+import {captureFrames} from './sourceDetail.js';
 import {Fourier} from './Fourier.js';
 import {clamp} from '../music/definitions.js';
 
@@ -212,7 +213,13 @@ export function fitSound(samples,cleanup=55) {
     }
   }
   const norm=Math.max(...noise,1e-12);
-  const profile={rootHz:round(rootHz),duration:round(duration),attack:round(clamp(peakIndex*.005,.001,.5)),
+  // The initial modal fit alone cannot represent a word or a changing
+  // contact. Include a short lead-in and quiet tail for the spectral layer.
+  const begin=Math.max(0,start-3*hop);
+  let tail=last+1;
+  while(tail<env.length&&tail<last+45&&env[tail]>peak*.005)tail++;
+  const frames=captureFrames(sound.subarray(begin,Math.min(sound.length,(tail+3)*hop)));
+  const profile={frames,rootHz:round(rootHz),duration:round(duration),attack:round(clamp(peakIndex*.005,.001,.5)),
     modes,noise:noise.map(v=>round(Math.sqrt(v/norm))),pulses,pitched:pitchy||tonal,suggestion};
   const warnings=[];
   if(raw.some(v=>Math.abs(v)>.998))warnings.push('Possible clipping');

@@ -1,5 +1,5 @@
 import {clamp,pitchName} from '../music/definitions.js';
-import {families,defaultBoard,padPitch,safeText as esc} from '../music/workshop.js';
+import {families,sourceMix,defaultBoard,padPitch,safeText as esc} from '../music/workshop.js';
 import {surface} from './Score.js';
 import {icon} from './icons.js';
 
@@ -47,6 +47,7 @@ export default class WorkshopView {
     this.el(id).onclick=async()=>{try{this.el('wsError').hidden=true;await fn();}catch(e){this.error(e);}};
   }
   choose(){
+    this.linked=null;
     this.serial++;clearTimeout(this.timer);this.api.cancelAnalysis();this.audio=this.fit=null;
     this.view(`<div class="wsLead">${this.add?'Add a new staff':'Replace this staff’s instrument'} · Processed on this device</div>
       <button id="wsDrop"><img src="./assets/workshop.svg" alt=""><strong>Choose a recording</strong>
@@ -83,11 +84,11 @@ export default class WorkshopView {
       }
     }catch{target.textContent='Storage unavailable here. Use portable instrument files.';}
   }
-  async open(file){
+  async open(file,linked=null){
     if(!file)return;
     const token=++this.serial;
     try{
-      if(/\.json$/i.test(file.name)){
+      if(!linked&&/\.json$/i.test(file.name)){
         if(file.size>262144)throw Error('This instrument file is too large.');
         const data=JSON.parse(await file.text());
         if(token===this.serial)this.edit(data);
@@ -100,13 +101,14 @@ export default class WorkshopView {
       if(token!==this.serial)return;
       this.audio=audio;
       this.start=audio.start;this.length=Math.min(3,audio.duration);this.channel='mix';
-      this.data=null;this.fit=null;this.trim();
+      this.linked=linked;this.data=linked;this.fit=null;this.trim();
     }catch(e){if(token===this.serial){this.choose();this.error(e);}}
   }
   trim(){
     const {duration,channels,sampleRate}=this.audio;
     this.view(`<div class="wsRow"><strong>${esc(this.name)}</strong><button id="wsAnother" class="outlined">Change file</button></div>
       <div class="wsLead">${time(duration)} · ${sampleRate/1000} kHz · ${channels===1?'Mono':'Stereo'} · Drag the window to choose one sound</div>
+      ${this.linked?'<small>Match the original sound. Your tuning, resonances and pads will stay in place.</small>':''}
       <canvas id="wsWave" aria-label="Recording overview"></canvas>
       <input type="range" id="wsPosition" aria-label="Selection position" min="0" step="0.001">
       <div class="wsWindow settings">
@@ -119,7 +121,7 @@ export default class WorkshopView {
       <canvas id="wsDetail" aria-label="Selected waveform"></canvas>
       <div class="wsRow" id="wsCompare">${preview('wsRaw','Original')}${preview('wsClean','Cleaned')}${preview('wsRemoved','Removed noise')}</div>
       <div id="wsAnalysis" role="status">Analyzing…</div>
-      <div class="wsFooter"><button class="accent" id="wsDesign" disabled>Shape instrument ${icon('right',14)}</button></div>`);
+      <div class="wsFooter"><button class="accent" id="wsDesign" disabled>${this.linked?'Add source detail':'Shape instrument'} ${icon('right',14)}</button></div>`);
     this.bind('wsAnother',()=>this.choose());
     const input=this.el('wsPosition'),wave=this.el('wsWave');
     const change=(start,len)=>{
@@ -143,6 +145,10 @@ export default class WorkshopView {
       this.bind(id,()=>this.api.playClip(this.fit?.[key]??this.raw,this.raw));
     this.bind('wsDesign',()=>{
       const {profile}=this.fit;
+      if(this.linked){
+        this.data={format,profile:{...this.linked.profile,frames:profile.frames},board:this.linked.board};
+        this.changed=false;this.design();return;
+      }
       const root=clamp(Math.round(69+12*Math.log2(profile.rootHz/440)),21,108);
       const board=this.data?.board??defaultBoard(this.name,profile.suggestion,root);
       if(this.changed&&this.data) {board.root=root;board.family=profile.suggestion;}
@@ -198,6 +204,7 @@ export default class WorkshopView {
   }
   edit(data){
     const track=this.api.inspectBoard(data);
+    this.linked=null;
     this.data={format,board:{...track.board,id:data.board.id},profile:track.profile};
     this.design();
   }
@@ -205,6 +212,15 @@ export default class WorkshopView {
     const {board:b,profile:p}=this.data;
     this.view(`<div class="wsRow"><button class="outlined" id="wsReturn">${icon('left',14)}${this.audio?'Trim recording':'Choose another sound'}</button>
       <span class="wsLead">Detected ${p.rootHz.toFixed(1)} Hz · ${p.modes.length} modes</span></div>
+      ${p.frames?`<div class="wsSource">
+        ${range('wsMix','Source detail',sourceMix(p,b))}
+        <div class="wsRow">${preview('wsModel','Model only')}${preview('wsCombined','My sound')}</div>
+        <small>Raise detail to keep words and textures. Saved instruments and songs can contain recognizable speech.</small>
+      </div>`:`<div class="wsSource">
+        <div><strong>Model only</strong><small>This older file saved the resonances but lost the timing of the sound. Select the original recording to restore its detail and keep your pads.</small></div>
+        <input type="file" id="wsSourceFile" accept="audio/*,video/*,.wav,.mp3,.m4a,.flac,.mp4,.webm" hidden>
+        <button class="outlined" id="wsRelink">Add original recording</button>
+      </div>`}
       <div class="wsSplit settings">
         <section>
           <label>Instrument name<input type="text" id="wsName" maxlength="48" value="${esc(b.name)}"></label>
@@ -226,6 +242,14 @@ export default class WorkshopView {
         <button class="outlined" id="wsDownload">Save file</button>
         <button class="accent" id="wsApply">${this.add?'Add staff':this.existing?'Apply changes':'Use on staff'}</button></div>`);
     this.bind('wsReturn',()=>this.audio?this.trim():this.choose());
+    if(p.frames){
+      this.el('wsMix').oninput=e=>{b.detail=+e.target.value;e.target.previousElementSibling.value=b.detail;};
+      this.bind('wsModel',()=>this.api.compareBoard(this.data,true));
+      this.bind('wsCombined',()=>this.api.compareBoard(this.data,false));
+    }else{
+      this.bind('wsRelink',()=>this.el('wsSourceFile').click());
+      this.el('wsSourceFile').onchange=e=>this.open(e.target.files[0],this.data);
+    }
     this.el('wsName').oninput=e=>{b.name=e.target.value;};
     this.el('wsFamily').onchange=e=>{b.family=e.target.value;refresh();};
     this.el('wsRoot').onchange=e=>{b.root=+e.target.value;refresh();};
@@ -235,6 +259,10 @@ export default class WorkshopView {
       b[key]=+e.target.value;e.target.previousElementSibling.value=b[key];
     };
     const refresh=()=>{
+      if(p.frames){
+        this.el('wsMix').value=sourceMix(p,b);
+        this.el('wsMix').previousElementSibling.value=sourceMix(p,b);
+      }
       this.el('wsHint').textContent=families[b.family].hint;
       const axes=families[b.family].axes;
       this.el('wsBody').parentElement.firstChild.textContent=axes[0];

@@ -2,7 +2,7 @@
 // Only numeric sound data and board settings travel with a song.
 export const families={
   pluck:{label:'Plucked strings',family:'plucked',axes:['Body resonance','String weight'],hint:'Retune the string while the body keeps its resonances.'},
-  hollow:{label:'Hollow hit',axes:['Cavity ring','Wall damping'],hint:'Change the vessel size. The beater stays the same.'},
+  hollow:{label:'Hollow hit',axes:['Cavity ring','Wall damping'],hint:'Keys resize the vessel while the strike keeps its timing.'},
   skin:{label:'Drumhead',axes:['Shell ring','Head damping'],hint:'Tune the membrane with the keys. The shell stays put.'},
   chime:{label:'Windchime',axes:['Sympathetic ring','Suspension damping'],hint:'Shorter tubes play higher. Split partials ring independently.'},
   scratch:{label:'Scratch & brush',axes:['Surface ring','Roughness'],hint:'Higher keys drag faster over the same surface.'},
@@ -12,6 +12,8 @@ export const workshopTypes=Object.fromEntries(Object.entries(families).map(([id,
   ...entry,kind:id,family:entry.family??'percussion',spread:.48,
   defaults:{volume:84,harmonics:32,attack:1,release:id==='chime'?1550:410,brightness:50,click:50}
 }]));
+export const detailDefault=family=>({hollow:78,skin:75,scratch:60,drops:48,pluck:38,chime:34})[family];
+export const sourceMix=(profile,board)=>profile.frames?(board.detail??detailDefault(board.family)):0;
 export const workshopType=family=>'workshop-'+family;
 export function defaultPads(root) {
   // Keep eight distinct notes available even near the keyboard limits.

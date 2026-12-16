@@ -1,3 +1,4 @@
+import {sourceMix} from '../music/workshop.js';
 import {single,paired} from './touch-data.js';
 import {baseline,humanAmount,randomFor,touchVelocity,stringed} from '../music/expression.js';
 import {clamp} from '../music/definitions.js';
@@ -30,7 +31,8 @@ function playNote(out,track,event,when,duration,index,count,chordId) {
   if(accent==='short')sustain=Math.min(.085,sustain);
   if(sweep&&rank<count-1)sustain=spread*.98;
   const pad=track.board?.pads[event.pad];
-  if(pad?.gate==='hit')sustain=Math.max(.12,Math.min(3,track.profile.duration));
+  if(pad?.gate==='hit')sustain=Math.max(.12,track.profile.duration,
+    sourceMix(track.profile,track.board)?track.profile.frames.samples/48000:0);
   const [maxGate,maxTail]=stops[touch]??[Infinity,Infinity];
   const tail=Math.min(track.patch.release/1000,maxTail,accent==='short'||accent==='staccato'||sweep?.055:Infinity);
   const delay=Math.max(...track.patch.layers.map(l=>l.delay))/1000;

@@ -1,3 +1,4 @@
+import {sourceDots} from './sourceDetail.js';
 import {pitchRatio} from './performance.js';
 import {voiceSpectrum,envelope,sequence} from './synthesis.js';
 import {clamp} from '../music/definitions.js';
@@ -45,6 +46,18 @@ export function drawField(ctx, s, theme, first, last, left, right, top, bottom) 
   for(const e of sequence({...s,events:window}).notes) {
     const tones=voiceSpectrum(e),gate=e.gate;
     for (const tone of tones) {
+      if(tone.detail){
+        sourceDots(tone.detail,scale,(time,hz,strength)=>{
+          const age=tone.offset+time,px=left+(e.start+age-from)*scale,py=y(hz);
+          if(px<left||px>right||py<top||py>bottom||e.start+age>e.end)return;
+          const gain=Math.abs(envelope(tone,age,gate))*strength;
+          if(gain<.000035)return;
+          ctx.fillStyle=theme.bands[hz<310?0:hz<950?1:hz<2450?2:3];
+          ctx.globalAlpha=clamp((Math.log10(gain)+4.5)*.26,.06,.82);
+          ctx.fillRect(px,py,1.25,1.25);count++;
+        });
+        continue;
+      }
       const pos = y(tone.hz);
       if (pos < top-5 || pos > bottom+5) continue;
       const start = left+(e.start-from)*scale;

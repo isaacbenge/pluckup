@@ -12,7 +12,8 @@ self.onmessage = ({data}) => {
   }
   let channels;
   if (op === 'preview') {
-    const plan=audition(track,Array.isArray(midi)?midi:[midi],data.playing,Array.isArray(midi)?.95:.42,data.take,data.pad);
+    const gate=Array.isArray(midi)?Math.max(.95,(track.profile?.frames?.samples??0)/RATE):.42;
+    const plan=audition(track,Array.isArray(midi)?midi:[midi],data.playing,gate,data.take,data.pad);
     channels=new Renderer(plan).render(0,Math.ceil(plan.length*RATE));
     new LiveLevel().apply(channels,track.patch.volume);
   } else {

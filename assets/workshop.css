@@ -15,6 +15,12 @@
 #wsLibrary>div{display:flex;max-width:100%}
 #wsLibrary .outlined{white-space:normal;overflow-wrap:anywhere;height:auto}
 .wsLead,.wsDesc,#wsLibrary,#workshop small{font-size:13px;font-weight:490;color:var(--sub)}
+.wsSource{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 22px;background:var(--bar);border-radius:10px;padding:10px 14px}
+.wsSource label{font-size:13px;font-weight:650}
+.wsSource small{display:block;grid-column:1/-1;line-height:1.35}
+.wsSource .wsRow{gap:6px}
+#workshop .wsSource .outlined{margin:0;background:var(--paper)}
+@media(max-width:720px){.wsSource{grid-template-columns:1fr}}
 .wsDesc{min-height:2.65em;line-height:1.42}
 .wsRow,.wsFooter,.wsRoot{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
 .wsRow>strong{overflow-wrap:anywhere}
@@ -57,6 +63,20 @@
 #playPads{flex:1;height:100%;grid-template-columns:repeat(8,minmax(0,1fr))}
 #playPads button{height:100%;font-size:13px}
 #instrumentLabel,.staffChoice span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(min-width:721px) and (max-height:830px){
+ #dialog:has(#workshop){max-height:96dvh}
+ #dialog:has(#workshop) .dialogTitle{padding-block:10px 4px}
+ #dialogBody:has(#workshop){padding-bottom:12px}
+ #workshop{gap:8px}
+ .wsSplit>section,#wsBoard,#wsPadEditor{gap:8px}
+ #wsBoard>small{margin-top:-4px}
+ .wsDesc{min-height:0}
+ #wsKeys button{height:40px}
+ .wsSource{padding-block:7px}
+}
+@media(min-width:721px) and (max-height:680px){
+ .wsFooter{position:sticky;bottom:0;padding:8px 0;z-index:1}
+}
 @media(max-width:720px) {
  .wsSplit{grid-template-columns:minmax(0,1fr)}
  .wsWindow{grid-template-columns:1fr 1fr}

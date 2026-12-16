@@ -25,6 +25,10 @@ Follow [From a three-second sound to a playable instrument](Custom-instruments.m
 - [x] ~~Suggest a family from periodicity, harmonic relationships, spectral concentration, persistence and transient timing. Explain the suggestion and allow overrides.~~
 - [ ] Separate overlapping notes, distinguish environmental broadband noise from brushes and improve pitch confidence on chords and bell clusters.
 - [x] ~~Run cancellable fitting in a worker. Use a shared FFT, inverse transform, impact spectrum, modal phases, decay estimates and timing data.~~
+- [x] ~~Retain changes through a short sound with overlapping Fourier frames, including quiet speech consonants. Feed the reconstructed sound into retuned hollow and drumhead resonances.~~
+- [x] ~~Provide Source detail, Model only and My sound comparisons. Let an older file recover detail from its original recording without resetting the board. Warn that the reconstructed sound can be recognizable.~~
+- [x] ~~Check short-sound reconstruction, preservation of silence and treble, legacy playback, malformed data, seeking, file reopening and the three exports.~~
+- [ ] Compare word intelligibility at distant pitches, limit artifacts on dense chords and measure the cost of many three-second profiles on low-end phones.
 - [x] ~~Register versioned profiles and boards, validate settings, ranges, IDs and references, and commit an instrument as one undoable warehouse change.~~
 - [x] ~~Resolve custom and built-in instruments for the keyboard, compatible techniques, score, plucked TAB, preview, playback, tone field and all three exports.~~
 - [x] ~~Open Instrument Workshop from Add staff and Instrument Settings. Preview the root and nearby notes. Map A0–C8 and flag distant keys as estimates.~~

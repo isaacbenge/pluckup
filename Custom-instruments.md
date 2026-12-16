@@ -6,6 +6,14 @@ The current worker analyzes 15 ms to 3 s at 48 kHz. It reads long PCM recordings
 
 `InstrumentProfile` stores the numerical fit. `SoundBoard` references it and stores the mapping and pad parameters. `ScoreWarehouse` validates and deduplicates immutable fits, resolves the active track and prunes unused profiles. A note retains the entered MIDI pitch and an optional fixed pad slot. Two pads can share a pitch, but simultaneous unison hits on the same staff still follow the existing note collision rules. Portable files use `pluck-board-1`. The optional library holds independent named copies. A project opens without library access.
 
+### Source detail
+
+The original modal fit measured a few resonances near the first attack. It could reproduce an impact but discarded the order of a vowel, a gap and a fricative. New fits keep an optional versioned series of Fourier frames. An older file without frames still renders through its original model. The editor can add frames from a matching recording while retaining the old model and board.
+
+The worker keeps up to 52 complex coefficients per 2,048-sample Hann window at 48 kHz. The hop is 512 samples, about 10.7 ms. Frame selection reserves space for treble and stores a short energy envelope every 128 samples to preserve quiet changes. At most 283 frames and about 81 KB of encoded data are needed for a three-second selection. A short word typically needs much less space. The numeric fit can contain intelligible speech even when the slider is turned down.
+
+The audio workers reconstruct the overlapping windows by inverse FFT. Adjacent lines around a local peak move together. For hollow hits and drumheads the lower spectrum follows the changing body or head, and frequencies above 1,450 Hz retain their original timing and pitch. The reconstructed signal drives a bank of tuned resonators alongside the existing impact model. The field samples the evolving Fourier lines. This is a short-sound synthesizer. It cannot separate two simultaneous speakers, infer individual articulatory gestures or sing new words.
+
 ## What the player does
 
 1. Choose **Add staff → Make an instrument** or **Instrument Settings → Make an instrument**. Choose a local clip of up to three seconds. Show its waveform and suggest one clear event. Let the player move both edges, adjust cleanup, hear the removed sound and compare the original with the cleaned sound at matched loudness.

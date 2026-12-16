@@ -1,5 +1,6 @@
 import {INSTRUMENTS,frequency,clamp} from '../music/definitions.js';
 import {playChord,shapeVoice,pitchCurve,STRIDE} from './performance.js';
+import {detailSignal} from './sourceDetail.js';
 import {workshopSpectrum} from './workshopSpectrum.js';
 import {profiles,times,units} from './profiles.js';
 import {secondsAt} from '../music/timeline.js';
@@ -88,6 +89,11 @@ export function component(tone,age,gate,signal=false) {
   const rise = tone.attack ? Math.min(1,local/Math.min(tone.attack,gate)) : 1;
   const fade = local <= gate ? 1 : (1-(local-gate)/tone.release)**3;
   const gain = tone.gain * rise * fade * (tone.damp?Math.exp(-tone.damp*t):1)*dropGain(tone,local*RATE);
+  if(tone.detail) {
+    if(t*RATE>=tone.detail.frames.samples)return 0;
+    if(!signal)return gain;
+    return gain*(detailSignal(tone.detail)[Math.round(t*RATE)]??0);
+  }
   const phase = tone.phase+TAU*tone.hz*t;
   if (tone.band) {
     const s=segment(tone.band,t*RATE,tone.hold);
@@ -159,8 +165,9 @@ function mixTone(left,right,frame,voice,tone) {
   const base = tone.span ? origin : start;
   const cut=voice.cut===undefined?Infinity:Math.round(voice.cut*RATE)-frame;
   const last = Math.min(left.length,cut+576,Math.ceil(base+gate+release-frame),
-    tone.span ? Math.ceil(start+tone.span*RATE-frame) : Infinity);
+    tone.detail ? start+tone.detail.frames.samples-frame : tone.span ? Math.ceil(start+tone.span*RATE-frame) : Infinity);
   if (first >= last) return;
+  const detail=tone.detail?detailSignal(tone.detail):null;
   const omega = TAU*tone.hz/RATE;
   const curve=tone.click||tone.fixed?null:voice.curve;
   let cos = Math.cos(omega), sin = Math.sin(omega);
@@ -188,7 +195,8 @@ function mixTone(left,right,frame,voice,tone) {
     amp*=damping;
     if(amp<1e-8)break;
     let sample;
-    if(tone.band) {
+    if(detail)sample=detail[j]*gateLevel;
+    else if(tone.band) {
       if(!part || j>=part.end) {
         part=segment(tone.band,j,tone.hold);
         if(!part) break;

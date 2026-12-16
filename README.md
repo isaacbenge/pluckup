@@ -18,6 +18,14 @@ Use Node 18 or later. Run `npm start` and open the HTTP address printed by the s
 4. Play a pad to select it. Edit its name, semitone offset, velocity, contact hardness and trigger. **One shot** uses the fitted duration and **Note length** follows the score. Use a shared choke group to stop the previous sound when another pad plays.
 5. Apply to the staff or save the instrument as a portable file. **Pads** below the staff changes the keyboard to eight pads. In this mode **1–8** trigger pads. Select mode auditions them, and the pencil enters score notes. Each note keeps its pitch and pad slot. **Instrument Settings → Edit instrument & pads** reopens the design.
 
+### Make a drum that keeps the sound of a word
+
+Select the complete word, including its quiet ending. Listen to **Cleaned** to check that the consonants survived. Choose **Hollow hit** for a vessel or **Drumhead** for a membrane. Compare **Model only** and **My sound** at the root key. Raise **Source detail** to hear more of the word, or lower it to emphasize the strike. At zero you hear the original resonances and impact model alone. The default for a hollow hit is 78. Use **One shot** on a pad to let the whole word finish even on short notes.
+
+Older instruments keep their previous sound. To recover detail, open the instrument, choose **Add original recording**, select the matching sound, then click **Add source detail** and save a new copy. The existing model, key, tuning and pad edits stay in place. The original audio is necessary because the earlier file omitted the changes between sounds.
+
+**Privacy.** New instrument and project files contain a compact series of Fourier measurements that can reproduce recognizable speech. Setting the slider to zero leaves this information in the file. Only share a project or instrument if you are comfortable sharing the sound.
+
 Long recordings are welcome. A mono or stereo RIFF WAV can be longer than three minutes. The worker reads PCM in chunks, including 8, 16, 24 and 32-bit integers and 32-bit float, at 8–192 kHz. The overview of very long files is approximate. Selected samples come from the original frames. Other formats depend on the browser's audio decoder and are limited to 64 MB and ten minutes. Use PCM WAV if a video or compressed file fails to open.
 
 Projects retain the fitted numbers and board settings. Keep the original separately for retrimming. The named library uses IndexedDB and may be unavailable or cleared in an iframe. Download a portable instrument or project for a durable copy. No AI model, uploaded audio or sound service is required. [Test recordings and limits](Technique-comparisons.md#instrument-workshop) · [Planned improvements](Todo.md#custom-instruments-and-soundboards)

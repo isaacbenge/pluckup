@@ -51,6 +51,11 @@ export default class StudioInterface {
   analyze(request) { return this.#workshop.analyze(request); }
   cancelAnalysis() { this.#workshop?.cancel();this.#player?.stopPreview?.(); }
   playClip(samples,reference) { return this.#player.clip(samples,reference); }
+  compareBoard(data,modelOnly) {
+    this.#player.stopPreview();
+    const variant=modelOnly?{...data,board:{...data.board,detail:0}}:data;
+    return this.previewBoard(variant,data.board.root);
+  }
   previewBoard(data,midi,pad) { return this.#player.preview([midi],this.#warehouse.workshopSound(data),undefined,pad); }
   inspectBoard(data) { return this.#warehouse.workshopSound(data); }
   applyBoard(data,add=false) { return this.#warehouse.workshopSound(data,true,add); }

@@ -1,5 +1,6 @@
 import {validateExpression} from './expression.js';
 import BaseModel from '../core/BaseModel.js';
+import {validFrames} from './spectralFrames.js';
 import {families} from './workshop.js';
 import { MACROS, LAYER, instrumentInfo, INSTRUMENTS, MIDI, PPQ, canFret, TUNING, BASS_TUNING,
   duration, makeLayer, makePatch, defaultStaff } from './definitions.js';
@@ -95,9 +96,10 @@ export class InstrumentProfile extends Record {
   constructor(json) {
     super(json,{});
     const p=this.json;
-    check(only(p,...header,'rootHz','duration','attack','modes','noise','pulses','pitched','suggestion')&&
+    check(only(p,...header,'frames','rootHz','duration','attack','modes','noise','pulses','pitched','suggestion')&&
       typeof p.suggestion==='string'&&Object.hasOwn(families,p.suggestion)&&typeof p.pitched==='boolean'&&within(p.rootHz,20,12000)&&
       within(p.duration,.008,3)&&within(p.attack,0,.5),'Invalid fitted profile');
+    check(!Object.hasOwn(p,'frames')||validFrames(p.frames),'Invalid Fourier frames');
     check(Array.isArray(p.modes)&&p.modes.length>0&&p.modes.length<=48&&p.modes.every(m=>
       Array.isArray(m)&&m.length===5&&within(m[0],20,21000)&&within(m[1],0,1)&&within(m[2],.1,500)&&
       within(m[3],-3.15,3.15)&&integer(m[4],0,1)),'Invalid resonance');
@@ -110,8 +112,9 @@ export class SoundBoard extends Record {
   constructor(json) {
     super(json,{});
     const b=this.json;
-    check(only(b,...header,'name','profileId','family','root','body','texture','keepTuning','unpitched','pads')&&
+    check(only(b,...header,'detail','name','profileId','family','root','body','texture','keepTuning','unpitched','pads')&&
       typeof b.profileId==='string'&&!!b.profileId&&nameOK(b.name,48)&&typeof b.family==='string'&&Object.hasOwn(families,b.family)&&
+      (!Object.hasOwn(b,'detail')||integer(b.detail,0,100))&&
       integer(b.root,21,108)&&integer(b.body,0,100)&&integer(b.texture,0,100)&&
       typeof b.keepTuning==='boolean'&&typeof b.unpitched==='boolean','Invalid instrument settings');
     check(Array.isArray(b.pads)&&b.pads.length===8&&b.pads.every(p=>p&&only(p,'label','steps','hardness','velocity','gate','choke')&&
