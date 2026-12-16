@@ -115,7 +115,6 @@ export function component(tone,age,gate,signal=false) {
     return gain*(signal ? s.a*Math.sin(phase)+s.b*Math.cos(phase) : Math.hypot(s.a,s.b))/units;
   }
   const weight=tone.span ? (t>=tone.span?0:Math.sin(Math.PI*t/tone.span)) : Math.exp(-tone.decay*t);
-  if(tone.breath)return gain*airGain(tone,t,gate)*(signal?tone.grain[(tone.from+Math.round(t*RATE))&8191]:1);
   if(signal&&tone.grain)return gain*weight*tone.grain[(tone.from+Math.round(t*RATE))&8191];
   return gain*weight*(tone.contour?airGain(tone,t,gate):1)*(signal?Math.sin(phase):1);
 }
@@ -203,7 +202,7 @@ function dropGain(tone,frame) {
 function mixTone(left,right,frame,voice,tone) {
   // Lift tone properties out of the sample loop. Partial layouts differ
   // between banks, but each block uses one fixed shape and carrier.
-  const {span,phase,band,grain,from,breath,hold,drop,hz,pickFilter}=tone;
+  const {span,phase,band,grain,from,hold,drop,hz,pickFilter}=tone;
   const windowRate=span?Math.PI/(span*RATE):0;
   const origin = Math.round(voice.start*RATE);
   const start = origin + Math.round(tone.offset*RATE);
@@ -251,7 +250,7 @@ function mixTone(left,right,frame,voice,tone) {
   const damping=decay?Math.exp(-decay/RATE):1;
   let amp=decay?Math.exp(-decay*j/RATE):1;
   let knot=0,aliased=false;
-  const shape=tone.contour||tone.breath;
+  const shape=tone.contour;
   let mod=1,slope=0;
   const modulation=at=>{
     const t=at/RATE;
@@ -288,7 +287,6 @@ function mixTone(left,right,frame,voice,tone) {
       const edge=pickFilter?(sampleNow-(detail[Math.max(0,j-3)]??0))*.77*pickFilter:0;
       sample=(sampleNow-edge)*gateLevel;
     }
-    else if(breath)sample=grain[(from+j)&8191]*gateLevel;
     else if(band) {
       if(!part || j>=part.end) {
         part=segment(band,j,hold);

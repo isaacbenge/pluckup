@@ -19,7 +19,7 @@ export function kitEditor(dialogs,track){
       </div>
     </div>
     <p>Draw on the staff or tap the pads. Shift + tap adds another piece at the same beat. Right-click a note for strokes and rolls.</p>
-    <div class="kitActions"><button type="button" id="cancelKit">Cancel</button><button class="accent">Apply kit</button></div>
+    <div class="kitActions"><button type="button" id="cancelKit">Cancel</button><button type="button" data-apply class="accent">Apply kit</button></div>
   </form>`,true);
   const form=body.querySelector('form');
   const preview=()=>api.previewKit(draft,current);
@@ -50,6 +50,6 @@ export function kitEditor(dialogs,track){
     if(b.dataset.piece)current=+b.dataset.piece;
     update();preview();
   };
-  form.onsubmit=e=>{e.preventDefault();api.setTone('kit',draft);dialog.close();};
+  dialogs.bindForm(form,()=>{api.setTone('kit',draft);dialog.close();});
   update();
 }

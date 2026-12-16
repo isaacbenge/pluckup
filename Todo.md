@@ -197,6 +197,7 @@ Follow [From a three-second sound to a playable instrument](Custom-instruments.m
 
 - [x] ~~French horn and trombone with register and dynamic interpolation, tongue attacks, double, triple, flutter and doodle tonguing, shakes, bends, slides and lip trills.~~
 - [x] ~~Horn and brass colors including stopped, half valve, cuivré, bells up, open, straight, bucket, cup, practice, solotone, plunger, echo and harmon.~~
+- [x] ~~Replace the shared looping hiss with resonances matched to the horn and trombone registers, model a short mechanical tap, and refine lip trills, rips and wah motion.~~
 
 - [ ] Model breath reservoir, embouchure, lip vibration, pressure, bore and bell, register transitions, attacks, sustained tone, vibrato, fatigue, valve travel and slide length.
 - [ ] Calibrate the tongue and air attacks against isolated takes across registers and validate portato and connected notes with brass players.
@@ -211,6 +212,9 @@ Follow [From a three-second sound to a playable instrument](Custom-instruments.m
 
 - [x] ~~Concert flute and clarinet at concert pitch. Shared wind articulation, breath, ornament, trill, vibrato and pitch controls.~~
 - [x] ~~Flute overblowing, jet and whistle tones, tongue ram, covered, bamboo, split and alternate fingering colors. Clarinet chalumeau, register key, altissimo, slap, air, growl, half-hole, alternate fingering, multiphonic and squeak.~~
+- [x] ~~Measure pitch, pressure and harmonic spread on the flute and clarinet. Shape breathy tone, reed air and fingering changes with the instrument’s resonances. Connect the pitches within ornaments.~~
+- [x] ~~Give the jet whistle a short rise, flare and decay. Separate tongue ram, key click, whistle and reed slap. Add listening and spectral regression checks.~~
+- [ ] Measure isolated breath-only, key and valve sounds, tongue rams, split tones and paired alternate fingerings across registers. Compare several jet lengths and fingerings with additional players.
 
 - [ ] Model breath and embouchure pressure, bore length, finger tone holes, reed stiffness and moisture, air leakage, register vents, overblowing, breath time and key noise.
 - [ ] Refine continuous air release, note-to-note slurring and key transitions using measured attacks from multiple players.

@@ -25,9 +25,19 @@ export function pattern(v,gate,midi) {
     }
     return pitches.map((d,i)=>[d,i/pitches.length,1.35/pitches.length,.75]);
   }
-  if(orn==='turn'||keys==='turn')return [[2,0,.16],[0,.16,.16],[-1,.32,.16],[0,.48,.52]];
-  if(orn==='mordent'||keys==='mordent')return [[0,0,.12],[-1,.12,.12],[0,.24,.76]];
-  if(orn==='grace')return [[2,0,.11,.66],[0,.11,.89]];
+  // A long held note should not turn its grace note into another beat.
+  if(orn==='turn'||keys==='turn'){
+    const step=keys==='turn'?.16:Math.min(.16,.106/gate);
+    return [[2,0,step],[0,step,step],[-1,2*step,step],[0,3*step,1-3*step]];
+  }
+  if(orn==='mordent'||keys==='mordent'){
+    const step=keys==='mordent'?.12:Math.min(.12,.081/gate);
+    return [[0,0,step],[-1,step,step],[0,2*step,1-2*step]];
+  }
+  if(orn==='grace'){
+    const step=Math.min(.11,.083/gate);
+    return [[2,0,step,.66],[0,step,1-step]];
+  }
   if(orn==='semitrill'||orn==='trill'||orn==='slow'||keys==='trill')return repeat([0,orn==='semitrill'?1:2],orn==='slow'?.153:.082,1,[1,.93]);
   if(air==='doodle')return repeat([0,0],.105,.96,[1,.65]);
   if(air==='double')return repeat([0,0],.096,.79,[1,.81]);
@@ -57,5 +67,9 @@ export function adjustGate(v,track){
   if(p.tonguing==='cut'){v.gate*=.89;v.release=.009;}
   if(p.tonguing==='separate')v.gate*=.68;
   if(p.tonguing==='legato')v.gate*=1.055;
+  if(p.fluteTone==='jet'){
+    v.gate=Math.min(v.gate,.55);
+    v.release=Math.min(v.release,.025);
+  }
   if(p.fluteTone==='slap'||p.reedTone==='slap'||p.tonguing==='key'){v.gate=Math.min(v.gate,.071);v.release=.036;}
 }

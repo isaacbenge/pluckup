@@ -60,7 +60,7 @@ export function expressionEditor(dialogs,s,selected,tick,hit) {
       <button type="button" id="removeExpression">Clear</button>
       <button type="button" id="resetExpression">End here</button>
       <button type="button" class="outlined" id="hearExpression">${icon('play',14)}Preview</button>
-      <button class="accent" id="applyExpression">Apply</button>
+      <button type="button" data-apply class="accent" id="applyExpression">Apply</button>
     </div></form>`);
   const $=q=>body.querySelector(q);
   const form=$('form'),inputs=form.elements;
@@ -82,6 +82,13 @@ export function expressionEditor(dialogs,s,selected,tick,hit) {
       v.stroke.startsWith('strum')?'Strum lets all the strings ring together.':'Roll spreads the chord in pitch order.';
     const guidance=v.keyAction==='silent'?'Hold this key silently and play a second note while it is held to hear the resonance.':
       v.pedal==='sostenuto'?'On a staff, catches the chord sounding here and lets later notes release normally.':
+      v.tonguing==='key'?'A short key or valve tap lets the tube ring briefly.':
+      v.fluteTone==='jet'?'Try a low flute note. The jet rises and falls in one short burst, even on a held note.':
+      v.fluteTone==='whistle'?'A soft, high whistle with a slight pitch drift. Hold the note to hear it settle.':
+      v.fluteTone==='slap'?'A tongue ram closes the tube and sounds a major seventh below the written pitch.':
+      v.fluteTone==='bisbigliando'||v.reedTone==='bisbigliando'?'Alternate fingerings change tone color around one pitch. Choose a trill under Ornament to alternate pitches.':
+      v.reedTone==='air'?'Listen for the faint pitched resonance inside the air sound.':
+      v.tonguing==='breath'?'Adjust Breath & attack in Instrument Settings to change the amount of air.':
       v.kitStroke==='choke'?'Stops the sound after a short attack. Closing the hi-hat also cuts off an open hat.':'';
     const msg=grouped(v)?hint+(example?' Preview uses a sample chord. Write simultaneous notes to hear this in the score.':''):
       guidance||hints[v.motion]||hints[v.stroke]||hints[v.touch]||'';
@@ -161,6 +168,6 @@ export function expressionEditor(dialogs,s,selected,tick,hit) {
     if(ramp===null)delete v.curve;
     api.preview(pitches,v,hit?.pad);
   };
-  form.onsubmit=e=>{e.preventDefault();if(!$('#applyExpression').disabled)apply(patch);};
+  dialogs.bindForm(form,()=>apply(patch));
   load();
 }

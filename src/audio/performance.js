@@ -1,6 +1,6 @@
 import {pattern,adjustGate} from './gestures.js';
 import {stringContact} from './strings.js';
-import {airPitch} from './air.js';
+import {airPitch,windTrace} from './air.js';
 import {sourceMix} from '../music/workshop.js';
 import {single,paired} from './touch-data.js';
 import {baseline,levels,humanAmount,randomFor,touchVelocity,stringed} from '../music/expression.js';
@@ -90,7 +90,8 @@ function playNote(out,track,event,when,duration,index,count,chordId) {
     const seed=strength?random():0;
     if(!velocity) continue;
     const voice={track,midi:event.midi+change,start,gate,velocity,rank,string:event.string,
-      air:instrumentInfo[track.instrument].engine==='air',sympathy:event.sympathy,pedalLeft:event.pedalLeft,
+      air:instrumentInfo[track.instrument].engine==='air',
+      connected:Boolean(i&&gesture&&playing.ornament!=='normal'),sympathy:event.sympathy,pedalLeft:event.pedalLeft,
       pad:event.pad,choke:pad?.choke,playing,pick,linked,release,jitter,detune,color,contact,seed,rake:i===0?rake:0};
     if(curve){
       const from=levels[curve.from],to=levels[curve.to];
@@ -99,6 +100,7 @@ function playNote(out,track,event,when,duration,index,count,chordId) {
       const gain=t=>from*(to/from)**t;
       voice.ramp={from:gain(a),to:gain(b),span:gate};
     }
+    if(voice.air&&track.patch.resonance)voice.trace=windTrace(voice);
     adjustGate(voice,track);
     voice.end=start+voice.gate+voice.release+delay;
     out.push(voice);

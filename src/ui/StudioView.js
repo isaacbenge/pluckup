@@ -88,6 +88,11 @@ export default class StudioView {
     $('instrumentLabel').innerHTML=icon(piano?'keyboard':INSTRUMENTS[track.instrument]?.engine?'volume':'guitar')+safeText(label);
     for(const input of all('[data-macro]')) {
       const key=input.dataset.macro,v=track.patch[key];
+      if(key==='click'){
+        const name=track.patch.resonance&&INSTRUMENTS[track.instrument]?.engine==='air'?'Breath & attack':MACROS.click[0];
+        input.parentElement.querySelector('span').textContent=name;
+        input.setAttribute('aria-label',name);
+      }
       input.value=v;
       input.previousElementSibling.textContent=v+MACROS[key][3];
       input.style.setProperty('--fill',(v-input.min)/(input.max-input.min)*100+'%');

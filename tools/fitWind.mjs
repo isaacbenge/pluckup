@@ -1,0 +1,111 @@
+// Run after fitEnsemble.mjs. Measure the energy near each resonance
+// separately from its pitched core. No waveform or phase data is stored.
+import {readFileSync,writeFileSync} from 'node:fs';
+import {MPEGDecoder} from 'mpg123-decoder';
+import {Fourier} from '../src/audio/Fourier.js';
+const dir='output/ensemble/';
+const catalog=JSON.parse(readFileSync(dir+'catalog.json'));
+const analysis=JSON.parse(readFileSync(dir+'analysis.json'));
+const mp3=new MPEGDecoder(),fft=new Fourier(8192);
+await mp3.ready;
+const groups={},motion={};
+// Compare phase between neighbouring analysis windows to follow small
+// changes in pitch. Use the strongest partials to handle low brass and
+// missing fundamentals. Store only cents and a relative pressure trace.
+const probe=new Fourier(2048);
+function movement(samples,rate,hz,start){
+  const hop=Math.round(.01*rate),bin=rate/probe.size;
+  const angles=[],points=[];
+  const wrap=x=>Math.atan2(Math.sin(x),Math.cos(x));
+  for(let i=0;i<112;i++){
+    const center=start+hop*(i+4);
+    if(center+1024>samples.length)break;
+    probe.analyze(samples,center-1024);
+    let weight=0,sum=0;
+    for(let h=1;h<=8&&hz*h<14000;h++){
+      const k=Math.round(hz*h/bin);
+      const a=Math.atan2(probe.im[k],probe.re[k]);
+      const change=wrap(a-angles[h]-2*Math.PI*hz*h*hop/rate);
+      angles[h]=a;
+      const power=probe.magnitude(k)**2;
+      sum+=power*1200*Math.log2(1+change*rate/(2*Math.PI*hop*hz*h));
+      weight+=power;
+    }
+    if(i>0)points.push([sum/(weight||1),10*Math.log10(weight+1e-12)]);
+  }
+  const max=Math.max(...points.map(p=>p[1]));
+  const end=points.findLastIndex(p=>p[1]>max-8);
+  const body=points.slice(0,end+1);
+  if(body.length<25)return;
+  const baseline=median(body.map(p=>p[0]));
+  const limit=(x,n)=>Math.round(Math.max(-n,Math.min(n,x)));
+  const pitch=[],pressure=[];
+  for(let i=0;i<body.length;i+=2){
+    const local=body.slice(Math.max(0,i-5),i+6);
+    const mean=local.reduce((s,p)=>s+p[1],0)/local.length;
+    const [cents,db]=body[i];
+    pitch.push(limit(cents-baseline,24));
+    pressure.push(limit((db-mean)*10,22));
+  }
+  return {pitch,pressure};
+}
+const median=values=>values.sort((a,b)=>a-b)[Math.floor(values.length/2)];
+const round=x=>Math.round(x*1000)/1000;
+for(const {id,key,midi} of catalog){
+  if(!(midi>10)||!['flute','clarinet','horn','trombone'].includes(id))continue;
+  const {hz}=analysis[key];
+  const {channelData,sampleRate:rate}=mp3.decode(readFileSync(dir+key+'.mp3'));
+  await mp3.reset();
+  const samples=channelData[0],step=Math.round(rate*.005),frames=[];
+  // Locate the note without interpreting leading silence as a long attack.
+  for(let i=0;i<samples.length;i+=step){
+    let energy=0;
+    for(let j=i+1;j<Math.min(i+step,samples.length);j++)energy+=(samples[j]-samples[j-1])**2;
+    frames.push(energy);
+  }
+  const peak=Math.max(...frames),onset=frames.findIndex(x=>x>peak*.016);
+  const trace=movement(samples,rate,hz,onset*step);
+  if(trace)(motion[id]??={})[key.slice(id.length+1)]=trace;
+  const levels=[],skirts=[];
+  for(const time of [.14,.28,.47,.68]){
+    const center=Math.round(step*onset+time*rate);
+    if(center+4096>samples.length||frames[Math.round(center/step)]<peak*.025)continue;
+    fft.analyze(samples,center-4096);
+    const core=Array(6).fill(0),near=Array(6).fill(0);
+    const bin=rate/fft.size;
+    for(let h=1;h<=6;h++){
+      const expected=hz*h;
+      if(expected>14000)continue;
+      const radius=Math.min(hz*.41,Math.max(58,expected*.056));
+      let k=Math.round(expected/bin);
+      const search=Math.floor(Math.min(.018*expected,radius*.45)/bin);
+      for(let i=k-search,end=k+search;i<=end;i++)if(fft.magnitude(i)>fft.magnitude(k))k=i;
+      const width=Math.min(radius*.69,Math.max(2.6*bin,expected*.008));
+      for(let j=Math.ceil(k-radius/bin);j<=k+radius/bin;j++){
+        const group=Math.abs(j-k)*bin<=width?core:near;
+        group[h-1]+=fft.magnitude(j)**2;
+      }
+    }
+    const total=core.reduce((a,b)=>a+b);
+    if(total<=1e-12)continue;
+    levels.push(Math.sqrt(near.reduce((a,b)=>a+b)/total));
+    skirts.push(near.map(x=>Math.sqrt(x/total)));
+  }
+  if(!levels.length)continue;
+  const group=groups[id]??=[];
+  group.push({midi,level:median(levels),shape:skirts[0].map((_,i)=>median(skirts.map(x=>x[i])))});
+}
+mp3.free();
+const output={};
+for(const [id,takes] of Object.entries(groups)){
+  const notes=[...new Set(takes.map(t=>t.midi))].sort((a,b)=>a-b);
+  const split=notes[Math.floor(notes.length/2)];
+  const rows=[takes.filter(t=>t.midi<split),takes.filter(t=>t.midi>=split)];
+  output[id]=rows.map(row=>{
+    const weights=row[0].shape.map((_,i)=>median(row.map(t=>t.shape[i])));
+    const norm=Math.hypot(...weights)||1;
+    return {midi:median(row.map(x=>x.midi)),level:round(median(row.map(x=>x.level))),shape:weights.map(x=>round(x/norm))};
+  });
+  console.log(id,takes.length,'sustained notes');
+}
+writeFileSync('src/audio/windData.js','// Generated by tools/fitWind.mjs. See licenses/instruments.txt.\nexport const windData='+JSON.stringify(output)+';\nexport const windMotion='+JSON.stringify(motion)+';\n');

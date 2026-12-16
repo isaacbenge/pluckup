@@ -184,6 +184,69 @@ test('drum edits change the spectrum and damping. Muting and polarity cancellati
   a.setTone('layers',[{...layer,mute:true}]);assert.equal(power(hit()),0);
 });
 
+function windFrame(x,time){
+  const fft=new Fourier(2048);
+  fft.analyze(x,Math.round(time*RATE)-fft.size/2);
+  let total=0,weighted=0,high=0,peak=0,strongest=0;
+  for(let k=1;k<fft.size/2;k++){
+    const hz=k*RATE/fft.size,energy=fft.magnitude(k)**2;
+    total+=energy;weighted+=hz*energy;
+    if(hz>6000)high+=energy;
+    if(energy>peak){peak=energy;strongest=hz;}
+  }
+  return {centroid:weighted/total,high:high/total,strongest};
+}
+
+test('wind pressure follows the register and breath keeps a pitched core without a looping noise bed',()=>{
+  for(const [id,midi] of Object.entries({flute:72,clarinet:58,trombone:50,horn:53})){
+    const track=blank(id).getSnapshot().track;
+    const plan=listen(track,{tonguing:'breath'},[midi]);
+    const partials=voiceSpectrum(plan.notes[0]);
+    assert.ok(partials.length&&partials.every(t=>!t.grain),id);
+    assert.ok(partials.some(t=>t.cloud)&&partials.some(t=>t.pressure));
+    const bright=render(plan,22000),plain=render(listen(track,{},[midi]),22000);
+    assert.ok(power(bright)>power(plain)*.075&&power(bright)<power(plain)*1.55,id);
+    assert.ok([.11,.25,.41].every(t=>windFrame(bright,t).high<.035),id);
+    const muted={...track,patch:{...track.patch,click:0}};
+    const dry=voiceSpectrum(listen(muted,{tonguing:'breath'},[midi]).notes[0]);
+    assert.ok(dry.every(t=>!t.cloud));
+    assert.ok(power(render(listen(muted,{tonguing:'breath'},[midi])))>1e-5);
+  }
+});
+
+test('jet whistle has a pitched rise and return, a finite burst and stable random access',()=>{
+  const track=blank('flute').getSnapshot().track;
+  const plan=audition(track,[62],{...baseline,fluteTone:'jet'},2);
+  const x=render(plan,48000);
+  const [start,peak,tail]=[.11,.26,.43].map(t=>windFrame(x,t).centroid);
+  assert.ok(start>1300&&peak>start+500&&peak>tail+500&&peak<3500,[start,peak,tail]);
+  assert.ok(power(x.subarray(2400,16000))>.015);
+  assert.equal(power(x.subarray(30000)),0);
+  const seek=render(plan,9600,4163);
+  assert.ok(seek.every((v,i)=>Math.abs(v-x[i+4163])<1e-5));
+  const whistle=render(listen(track,{fluteTone:'whistle'},[72]));
+  assert.ok(Math.abs(windFrame(whistle,.18).strongest-1046)<35);
+});
+
+test('wind ornaments connect register changes and contacts use the bore resonance',()=>{
+  const track=blank('flute').getSnapshot().track;
+  const run=(p,length=1)=>audition(track,[72],{...baseline,...p},length).notes;
+  const trill=run({ornament:'trill'});
+  assert.deepEqual(trill.slice(0,4).map(v=>v.midi),[72,74,72,74]);
+  assert.ok(!trill[0].connected&&trill.slice(1).every(v=>v.connected));
+  assert.ok(run({ornament:'grace'},6)[0].gate<.09);
+  assert.ok(run({tonguing:'double'}).every(v=>!v.connected));
+  const ram=voiceSpectrum(run({fluteTone:'slap'})[0]);
+  assert.ok(ram.every(t=>!t.grain));
+  assert.ok(Math.abs(ram[0].hz-277.18)<2);
+  const key=voiceSpectrum(run({tonguing:'key'})[0]);
+  assert.ok(key.every(t=>t.decay>0&&!t.grain));
+  const alt=voiceSpectrum(run({fluteTone:'bisbigliando'})[0]);
+  assert.ok(alt.some(t=>t.shade));
+  const held=render(audition(track,[72],{...baseline,ornament:'vibrato'},4),24000,144000);
+  assert.ok(held.every(Number.isFinite)&&power(held)>1e-4);
+});
+
 test('muted string responses decay independently and never add generic noise',()=>{
   for(const [id,midi] of Object.entries({guitar:45,nylon:52,electric:50,ukulele:60,mandolin:62,
     electricBass:33,acousticBass:38,doubleBass:40})){

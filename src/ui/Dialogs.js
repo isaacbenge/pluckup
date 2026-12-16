@@ -35,15 +35,26 @@ export class Dialogs {
     if(!this.dialog.open) this.dialog.showModal();
     this.dialog.scrollTop=0;
   }
+  // These dialogs issue local commands. An embedded host can disable native
+  // form submission before a submit event reaches the application.
+  bindForm(form,apply) {
+    const button=form.querySelector('[data-apply]');
+    button.onclick=()=>{if(form.reportValidity())apply();};
+    form.onkeydown=e=>{
+      if(e.key==='Enter'&&!e.isComposing&&e.target.tagName==='INPUT'){
+        e.preventDefault();
+        if(!e.repeat)button.click();
+      }
+    };
+  }
   prompt(title,value,action,max) {
-    this.show(title,`<form><input required aria-label="${title}" ${max?`type="number" min="1" max="${max}"`:'maxlength="80"'}><button class="accent">${max?'Go to bar':'Rename'}</button></form>`);
+    this.show(title,`<form><input required aria-label="${title}" ${max?`type="number" min="1" max="${max}"`:'maxlength="80"'}><button type="button" data-apply class="accent">${max?'Go to bar':'Rename'}</button></form>`);
     const field=$('#dialogBody input');
     field.value=value;field.focus();field.select();
-    $('#dialogBody form').onsubmit=e=>{
-      e.preventDefault();
+    this.bindForm(field.form,()=>{
       if(!field.value.trim()) return;
       action(field.value.trim());this.dialog.close();
-    };
+    });
   }
   settings(bar,current=initialSettings,apply,reset,local) {
     const fresh=bar===null;
@@ -68,7 +79,7 @@ export class Dialogs {
       <div class="formActions">
         ${reset?`<button type="button" id="inherit">${bar?'Inherit previous bar':'Reset this bar'}</button>`:''}
         <button type="button" id="cancelSettings">Cancel</button>
-        <button class="accent">${fresh?'Create project':'Apply'}</button>
+        <button type="button" data-apply class="accent">${fresh?'Create project':'Apply'}</button>
       </div>
     </form>`);
     const form=$('.settings'),inputs=form.elements;
@@ -79,8 +90,7 @@ export class Dialogs {
     $('#cancelSettings').onclick=()=>this.dialog.close();
     if(reset) $('#inherit').onclick=()=>{reset();this.dialog.close();};
     (fresh?inputs.projectName:inputs.key).focus();
-    form.onsubmit=e=>{
-      e.preventDefault();
+    this.bindForm(form,()=>{
       const data={key:inputs.key.value,meter:meterValue(inputs.meter.value),bpm:+inputs.bpm.value};
       if(fresh) data.title=inputs.projectName.value.trim()||'Untitled';
       else for(const field of fields) {
@@ -89,7 +99,7 @@ export class Dialogs {
       }
       if(Object.keys(data).length) apply(data,inputs.scope?.value==='only');
       this.dialog.close();
-    };
+    });
   }
   addStaff(add,workshop) {
     this.show('Add staff',`<p>Choose an instrument. All staves share one key, time signature and tempo.</p>

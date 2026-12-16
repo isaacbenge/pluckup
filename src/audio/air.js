@@ -1,18 +1,48 @@
+import {windMotion} from './windData.js';
 import {ensembleData} from './ensembleData.js';
 import {clamp,frequency} from '../music/definitions.js';
-import {textureBand} from './workshopSpectrum.js';
+import {windSource,addWind,jetSpectrum,jetEnvelope,contactSpectrum} from './windExcitation.js';
 import {baseline,randomFor} from '../music/expression.js';
 
 const positions=[.065,.15,.30,.51,.72];
 const anchors=Object.fromEntries(Object.entries(ensembleData).filter(([id])=>id!=='drums').map(([id,bank])=>[id,Object.keys(bank).map(Number)]));
 const lerp=(a,b,w)=>a+(b-a)*w;
+function fingering(id,playing){
+  const mode=id==='flute'?playing.fluteTone:id==='clarinet'?playing.reedTone:playing.brassTone;
+  const ratio={harmonic:2,third:3,clarion:3,pedal:.5,squeak:2,half:.975,whistle:2}[mode]??1;
+  return {mode,ratio};
+}
+
+export function windTrace(v){
+  const id=v.track.instrument;
+  const {ratio,mode}=fingering(id,v.playing);
+  if(mode==='jet'||mode==='slap'||v.playing.tonguing==='key')return;
+  const midi=v.midi+12*Math.log2(ratio);
+  const key=anchors[id].reduce((a,b)=>Math.abs(a-midi)<Math.abs(b-midi)?a:b);
+  const bank=windMotion[id];
+  return bank[key+'-'+(v.velocity<.53?'p':v.velocity>1?'ff':'f')]??bank[key+'-f'];
+}
+
+// Pressure and tuning travel together. Once a held note outlasts its
+// measured contour, stay inside the stable body and avoid replaying the attack.
+function traceAt(data,age){
+  let x=Math.max(0,(age-.05)*50);
+  const end=data.length-5;
+  if(x>end){
+    const width=end-7;
+    x=end-Math.abs(((x-end+width)%(width*2))-width);
+  }
+  const i=Math.floor(x);
+  return lerp(data[i],data[i+1],x-i);
+}
+
 function sample(note,velocity,n,frame) {
   const soft=note.p??note.f,loud=note.f??note.ff??soft;
   const a=soft.harmonic[frame][n]??0,b=loud.harmonic[frame][n]??0;
   if(velocity>.8&&note.ff)return lerp(b,note.ff.harmonic[frame][n]??0,clamp((velocity-.8)/.32,0,1));
   return lerp(a,b,clamp((velocity-.22)/.6,0,1));
 }
-function color(n,hz,mode,id){
+function color(n,hz,mode){
   switch(mode){
     case 'chalumeau':return (n%2?1:.2)*Math.pow(n,-.35);
     case 'altissimo':return n===1?.65:Math.min(2,n**.45);
@@ -23,7 +53,11 @@ function color(n,hz,mode,id){
     case 'glide':return (.49+.15*n)/(1+(hz/2400)**2);
     case 'half':return .85/(1+hz/2600);
     case 'covered':return 1/(1+hz/840);
-    case 'whistle':return n===1?.68:.008;
+    case 'whistle':return n===1?.5:.008;
+    case 'harmonic':case 'third':return n===1?1.08:.49/n**.31;
+    case 'squeak':return n===1?.75:.21/n;
+    case 'clarion':return n===1?.97:1.28;
+    case 'multi':return n===1?.81:1.07;
     case 'bamboo':return n===1?.34:1/(1+n*.22);
     case 'brassy':return Math.min(4,n**.58);
     case 'bells':return 1+Math.min(.9,hz/2500);
@@ -32,25 +66,29 @@ function color(n,hz,mode,id){
       const q={straight:3,cup:2,harmon:6,stopped:4,wah:3}[mode];
       return (mode==='harmon'?.08:.22)+2.8/(1+(q*(hz/f-1))**2);
     }
-    case 'air':case 'jet':case 'slap':return .09;
+    case 'air':return .13;
     default:return 1;
   }
 }
 export function airSpectrum(track,midi,velocity,voice) {
   const {instrument:id,patch:p}=track,playing=voice?.playing??baseline;
-  const rng=randomFor('air'+(voice?.seed??0)+midi);
-  const {tonguing,ornament}=playing;
-  const mode=id==='flute'?playing.fluteTone:id==='clarinet'?playing.reedTone:playing.brassTone;
+  const seed=id+'-'+(voice?.seed??0)+'-'+midi;
+  const {tonguing}=playing;
+  const {mode,ratio}=fingering(id,playing);
+  const sounding=midi+12*Math.log2(ratio),base=frequency(midi)*ratio;
   const bank=ensembleData[id],keys=anchors[id];
-  const lo=keys.findLast(k=>k<=midi)??keys[0],hi=keys.find(k=>k>=midi)??keys.at(-1);
-  const fraction=lo===hi?0:(midi-lo)/(hi-lo);
-  const ref=bank[lo].f??bank[lo].p;
-  const base=frequency(midi)*({harmonic:2,third:3,clarion:3,pedal:.5,squeak:2,half:.975,whistle:2}[mode]??1);
+  const lo=keys.findLast(k=>k<=sounding)??keys[0],hi=keys.find(k=>k>=sounding)??keys.at(-1);
+  const fraction=lo===hi?0:(sounding-lo)/(hi-lo);
+  const ref=bank[lo].f??bank[lo].p,upper=bank[hi].f??bank[hi].p;
   const gate=voice?.gate??.8;
   const power=.087*velocity*(p.volume/100)**1.35;
   const pan=clamp((midi-60)*.005,-.16,.16);
-  const attack=clamp(ref.attack*.00074,.012,.09)*({legato:.18,tongued:.47,portato:.79,doodle:.43,hard:.35,soft:1.45,double:.31,triple:.3,separate:.5}[tonguing]??1);
-  const common={pan,release:voice?.release??p.release/1000,attack:Math.min(gate*.65,p.attack/1000+attack),offset:0,decay:0};
+  const rise=lerp(ref.attack,upper.attack,fraction);
+  const attack=voice?.connected ? .004 : clamp(rise*.00074,.012,.09)*
+    ({legato:.18,tongued:.47,portato:.79,doodle:.43,hard:.28,soft:1.55,double:.31,triple:.3,separate:.5}[tonguing]??1);
+  const common={pan,release:voice?.release??p.release/1000,attack:Math.min(gate*.55,p.attack/1000+attack),offset:0,decay:0};
+  if(tonguing==='key'||mode==='slap')return contactSpectrum(common,id,base,tonguing==='key'?'key':mode,power,p,seed);
+  if(mode==='jet')return jetSpectrum(common,base,p.layers,power,p,seed);
   const tones=[],strengths=[];
   for(let i=0;i<36;i++){
     const h=positions.map((_,j)=>lerp(sample(bank[lo],velocity,i,j),sample(bank[hi],velocity,i,j),fraction));
@@ -58,39 +96,41 @@ export function airSpectrum(track,midi,velocity,voice) {
     strengths.push(h);
   }
   const norm=Math.sqrt(strengths.reduce((s,h)=>s+Math.max(...h)**2,0))||1;
-  const air=tonguing==='breath'||mode==='air';
-  const flutter=tonguing==='flutter'?27:mode==='growl'?39:tonguing==='pulse'?6.5:0;
-  const phase=rng()*Math.PI;
+  const source=windSource(id,sounding,mode,tonguing,p.click);
+  const flutter=tonguing==='flutter'?(id==='clarinet'?24:27):mode==='growl'?39:tonguing==='pulse'?6.5:0;
+  const phase=randomFor(seed)()*Math.PI;
+  const split=mode==='multi',whistle=mode==='whistle';
   for(const l of p.layers){
     if(l.mute)continue;
     const n=l.band,h=strengths[n-1];
-    if(!h||!Math.max(...h))continue;
+    if(!h)continue;
+    const random=randomFor(seed+'-'+n);
     const hz=base*l.ratio*2**(l.cents/1200);
     if(hz>=21500)continue;
-    const amplitude=Math.max(...h)/norm;
+    const peak=Math.max(...h);
     const edge=clamp(n**((p.brightness/100-.5)*1.42+(velocity-.74)*.29),.1,3.8);
-    const gain=power*amplitude*edge*color(n,hz,mode,id)*10**(l.db/20)*(l.invert?-1:1)*(air?.46:1)*(tonguing==='key'?.003:1);
-    const contour=h.map(x=>.2+.8*x/Math.max(...h));
-    const t={...common,hz,mode:n,phase:l.phase*Math.PI/180+phase*n+.4*rng(),gain,
+    const weight=power*edge*10**(l.db/20)*(l.invert?-1:1);
+    const softness=source.breath?.76/n**.22:1;
+    const gain=weight*peak/norm*color(n,hz,mode)*softness;
+    const contour=peak?h.map(x=>.13+.87*x/peak):positions.map(()=>1);
+    const t={...common,hz,mode:n,phase:l.phase*Math.PI/180+phase*n+.4*random(),gain,
       offset:l.delay/1000,attack:common.attack*(1+Math.min(.42,n*.045)),contour,
-      flutter,wah:mode==='wah',shade:mode==='bisbigliando',swell:tonguing==='swell',ripple:rng()*3};
-    tones.push(t);
-    if(n<=5&&['multi','growl','jet'].includes(mode))tones.push({...t,hz:hz*(mode==='multi'?1.479:mode==='jet'?2.11:.741),gain:gain*.51,pan:-pan});
-    // A quiet early room reflection follows the direct attack.
-    if(n<=5&&p.release>35)tones.push({...t,offset:t.offset+.019+ref.tail*.000052,gain:gain*.096,pan:-pan-.17,phase:t.phase+.6});
-  }
-  if(p.click){
-    const breath=(id==='flute'?.054:.024)+ref.breath*.08;
-    const intensity=power*p.click/45;
-    const click=mode==='slap'||tonguing==='key';
-    for(let i=3;i<9;i++){
-      const gain=intensity*(air?.46:mode==='jet'?.74:breath)*(i===8?.42:1);
-      const hz=56*2**i;
-      tones.push({...common,hz,phase:0,mode:i,grain:textureBand(i),from:Math.floor((1+rng())*4095),
-        span:Math.min(.18,gate*.5+.035),gain:intensity*(click?.72:tonguing==='hard'?.22:tonguing==='legato'?.012:tonguing==='tongued'?.122:.071),click:true,attack:0});
-      if(!click)tones.push({...common,hz,phase:0,mode:i,grain:textureBand(i),from:Math.floor((1+rng())*4095),
-        gain,breath:true,click:true,flutter,swell:tonguing==='swell'});
+      flutter,wah:mode==='wah',shade:mode==='bisbigliando',swell:tonguing==='swell',
+      ripple:random()*Math.PI,whistle,pressure:voice?.trace?.pressure,split,hard:tonguing==='hard',connected:voice?.connected};
+    if(peak){
+      tones.push(t);
+      if(n<=5&&(split||mode==='growl')){
+        const interval=split?(id==='clarinet'?1.627:1.487):.741;
+        if(hz*interval<21500)tones.push({...t,hz:hz*interval,gain:gain*(split?.69:.33),pan:-pan,secondary:true});
+      }
+      // A quiet early reflection follows the direct attack.
+      if(n<=5&&p.release>35&&!voice?.connected)
+        tones.push({...t,offset:t.offset+.019+ref.tail*.000052,gain:gain*.085,pan:-pan-.17,phase:t.phase+.6});
     }
+    // Quiet sidebands follow the bore, even when a harmonic core is weak.
+    // Preserve bell filtering and user edits to phase, level and polarity.
+    const response=source.through?1:clamp(color(n,hz,mode),0,1.25);
+    if(!whistle)addWind(tones,t,source,weight*response,random);
   }
   return tones;
 }
@@ -98,7 +138,14 @@ export function airSpectrum(track,midi,velocity,voice) {
 export function airPitch(v,t){
   const {ornament:o,fluteTone,reedTone,brassTone}=v.playing;
   const progress=clamp(t/v.gate,0,1);
-  let cents=-9*Math.exp(-48*t)+2.1*Math.sin(t*12)+1.5*Math.sin(t*31);
+  let cents=(v.connected?0:-9*Math.exp(-48*t))+2.1*Math.sin(t*12)+1.5*Math.sin(t*31);
+  if(v.trace){
+    const depth=o==='vibrato'||o==='fast'?.22:.74;
+    cents+=traceAt(v.trace.pitch,t)*depth*Math.min(1,t*17);
+  }
+  if(fluteTone==='whistle')cents+=13*Math.sin(17*t)+6*Math.sin(41*t);
+  if(reedTone==='squeak')cents+=77*Math.sin(8*t)*Math.exp(-4*t)+12*Math.sin(44*t);
+  if(v.playing.tonguing==='flutter')cents+=11*Math.sin(163*t+1.3*Math.sin(13*t));
   if(o==='vibrato'||o==='fast')cents+=Math.min(1,t*5)*Math.sin(t*(o==='fast'?46:33))*(o==='fast'?27:18);
   if(o==='scoop')cents-=190*Math.max(0,1-t/.125)**2;
   if(o==='fall'||o==='doit')cents+=(o==='fall'?-540:480)*Math.max(0,(progress-.54)/.46)**2;
@@ -108,13 +155,17 @@ export function airPitch(v,t){
   if(o==='gliss')cents+=700*progress;
   if(o==='shake')cents+=87*(1-Math.cos(48*t));
   if([fluteTone,reedTone].includes('bisbigliando'))cents+=9*Math.sin(40*t);
-  if(fluteTone==='jet')cents+=1200*progress;
-  if(brassTone==='lip')cents+=145*(1-Math.cos(46*t));
-  if(brassTone==='rip')cents-=100*Math.round(12*Math.max(0,1-t/.17));
+  if(fluteTone==='jet')cents+=57*Math.sin(Math.PI*progress)-83*Math.exp(-progress*22)-110*progress**5;
+  if(brassTone==='lip')cents+=105*(1-Math.tanh(3.2*Math.cos(45*t)));
+  if(brassTone==='rip'){
+    const partials=[.5,.625,.75,.875,1];
+    cents+=1200*Math.log2(partials[Math.min(4,Math.floor(t/Math.min(.043,v.gate/6)))]);
+  }
   return cents/100;
 }
 
 export function airGain(t,age,gate) {
+  if(t.jet)return jetEnvelope(t,age,gate);
   let gain=1;
   if(t.contour){
     const h=t.contour;
@@ -122,12 +173,26 @@ export function airGain(t,age,gate) {
     while(n<4&&age>positions[n+1])n++;
     gain=n===4?h[4]:lerp(h[n],h[n+1],clamp((age-positions[n])/(positions[n+1]-positions[n]),0,1));
     // Small, uneven breath pulses vary the upper partials more than the fundamental.
-    const pressure=.038*Math.sin(16.7*age)+.021*Math.sin(23.5*age+.41)+.013*Math.sin(47*age);
-    gain*=1+pressure*Math.min(2.7,.6+t.mode*.16)+.021*Math.sin(18*age+t.ripple);
-    if(t.shade)gain*=1+.32*Math.sin(40*age)*(t.mode%2?1:-1);
-    if(t.wah)gain*=1+.68*Math.sin(age*15+t.mode*.54);
+    const pressure=t.pressure?traceAt(t.pressure,age)*.008:0;
+    const drift=.017*Math.sin(16.7*age)+.012*Math.sin(23.5*age+.41)+.009*Math.sin(47*age);
+    gain*=1+(pressure+drift)*Math.min(2.25,.8+t.mode*.18)+.019*Math.sin(18*age+t.ripple);
+    if(t.shade){
+      const alternate=.5-.5*Math.tanh(3*Math.cos(36*age));
+      gain*=1+alternate*(t.mode===1?-.19:t.mode%2?-.62:.92);
+    }
+    if(t.wah){
+      const open=.5-.5*Math.cos(14.5*age);
+      gain*=.28+.91/(1+((t.hz-(490+1040*open))/390)**2)+.48*open;
+    }
+    if(t.whistle)gain*=.77+.18*Math.sin(age*17)+.05*Math.sin(age*43);
+    if(t.split)gain*=.86+.14*Math.sin(12*age)*(t.secondary?-1:1);
+    if(t.hard)gain*=1+Math.min(.85,.14*t.mode)*Math.exp(-age*45);
+    if(t.cloud)gain*=(1+.31*Math.sin(age*29+t.ripple))*(1+(t.connected?0:.66)*Math.exp(-age*25));
   }
-  if(t.flutter)gain*=.68+.32*Math.sin(age*2*Math.PI*t.flutter);
+  if(t.flutter){
+    const pulse=Math.sin(age*2*Math.PI*t.flutter+.92*Math.sin(12.1*age));
+    gain*=t.flutter<10?.69+.31*pulse:.67+.36*pulse+.07*Math.sin(2*pulse);
+  }
   if(t.swell)gain*=.14+.86*Math.sin(Math.PI*clamp(age/gate,0,1));
   return gain;
 }
