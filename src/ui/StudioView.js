@@ -4,6 +4,8 @@ import {icon} from './icons.js';
 import {expressionEditor} from './ExpressionEditor.js';
 import {humanAmount,describe,stringed} from '../music/expression.js';
 import {pieces,pieceFor} from '../music/ensemble.js';
+import {ampEditor} from './AmpEditor.js';
+import {supportsAmp,ampActive,heads} from '../music/amplifiers.js';
 import {kitEditor} from './KitEditor.js';
 import WorkshopView from './WorkshopView.js';
 import {padPitch,safeText,labelFor} from '../music/workshop.js';
@@ -81,6 +83,10 @@ export default class StudioView {
     const piano=INSTRUMENTS[track.instrument]?.family==='struck';
     const path='./assets/'+(track.board?'workshop':track.instrument)+'.svg';
     $('kitSettings').hidden=!track.kit;
+    const amp=$('ampSettings');
+    amp.hidden=!supportsAmp(track.instrument);
+    amp.classList.toggle('engaged',ampActive(track));
+    amp.querySelector('small').textContent=ampActive(track)?heads[track.amp.head]:track.amp?.enabled?'Dry':'Off';
     $('workshopSettings').textContent=track.board?'Edit instrument & pads':'Instrument Workshop';
     if(changed||!track.board)this.padsVisible=false;
     this.showPads();
@@ -404,6 +410,7 @@ export default class StudioView {
         this.score.row.scrollIntoView({block:'nearest'});
         this.score.canvas.focus({preventScroll:true});
       },()=>this.workshop(true)),
+      ampSettings:()=>ampEditor(dialogs,this.s.track),
       kitSettings:()=>kitEditor(dialogs,this.s.track),
       workshopSettings:()=>this.workshop(false),
       padSwitch:()=>{this.padsVisible=!this.padsVisible;this.showPads();},

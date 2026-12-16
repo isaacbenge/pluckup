@@ -136,6 +136,7 @@ export function layout() {
           <span id="instrumentLabel"></span>${icon('down',17)}
           <select id="instrument" aria-label="Instrument">${instrumentOptions}</select>
         </label>
+        <button id="ampSettings" class="outlined" hidden>Amp &amp; effects <small></small>${icon('right',15)}</button>
         <button id="kitSettings" class="outlined" hidden>Customize drum kit</button>
         <button id="workshopSettings" class="outlined">Instrument Workshop</button>
       </div>

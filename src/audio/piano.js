@@ -41,8 +41,16 @@ export function pianoVoice(tones,v) {
     for(const ratio of [1,1.54,2.8,3.97,5.3])add(tap*ratio,.8/Math.sqrt(ratio),17+ratio*4);
     contact(0,.31,4);contact(.003,.25,6);return tones;
   }
+  const grand=v.track.instrument==='piano';
+  const bass=clamp((62-v.midi)/18,0,1);
+  const reflections=[];
   for(const t of tones){
     const n=t.mode??4;
+    if(grand&&t.band&&!t.click){
+      // Keep the measured hammer attack. Bring out the lowest strings,
+      // especially the bass fundamental under a softer right hand.
+      t.gain*=n===1?1+.21*bass:n===2?1-.27*bass:n**(-.10*bass);
+    }
     if(soft||felt)t.gain*=n**(felt?-.55:-.24)*(felt?.5:.77);
     if(action==='hard')t.gain*=Math.min(2.2,n**.21);
     if(material) {t.damp=(t.damp??0)+material[0]*(1+n*.055);t.gain*=Math.min(2,n**material[1])*.72;}
@@ -57,7 +65,17 @@ export function pianoVoice(tones,v) {
     if(keyAction==='finger')t.gain*=t.click?.29:.93;
     if(pedal==='repedal')t.repedal=true;
     if(pedal==='flutter')t.flutterPedal=true;
+    if(grand&&t.band&&!t.click&&n<=8&&!material&&!held&&action==='normal'){
+      // Soft, differently timed returns across the soundboard. End them
+      // with their parent note, including staccato and pedal changes.
+      for(const [delay,pan,level] of [[.0217,.73,.18],[.0479,-.77,.13]]){
+        if(v.gate<=delay+(t.gateTrim??0))continue;
+        reflections.push({...t,pan,gain:t.gain*level,attack:Math.max(.028,t.attack),
+          offset:t.offset+delay,gateTrim:(t.gateTrim??0)+delay});
+      }
+    }
   }
+  tones.push(...reflections);
   if(pluck){
     for(let i=1;i<=16;i++)add(root*i,Math.sin(i*.41)*1.5/i**(.86-pluck[0]),(action==='stopped'?19:3)+.66*i);
     contact(0,pluck[1],6,.012);

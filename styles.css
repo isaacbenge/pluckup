@@ -94,6 +94,30 @@ header .split{background:color-mix(in srgb,var(--cream) 25%,transparent);margin:
 #expression{gap:5px;height:30px;color:var(--burnt);font-size:13px;font-weight:650;padding:0 8px}
 #expression i{font:bold italic 22px Georgia,serif}
 #dialog:has(#expressionForm){width:min(568px,96vw)}
+#ampSettings{width:100%;margin-top:10px;font-size:13px;gap:7px}
+#ampSettings small{margin-left:auto;font-size:12px;color:var(--sub)}
+#ampSettings.engaged small{color:var(--burnt);font-weight:680}
+#dialog:has(#ampForm){width:min(484px,96vw)}
+.ampRoute{display:flex;align-items:center;gap:12px;justify-content:space-between;color:var(--sub);font-size:14px;overflow-wrap:anywhere}
+#ampPower{font-size:13px;height:29px;min-width:88px;border-radius:16px;flex:none;gap:8px}
+#ampPower:before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+#ampPower[aria-checked=true]{color:var(--paper);background:var(--ink)}
+#ampPower[aria-checked=true]:before{background:var(--glow)}
+.ampPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.ampDials{column-gap:26px;row-gap:21px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:15px 16px 20px}
+#ampForm .macro{display:grid;gap:11px 5px;font-weight:550}
+#ampForm .macro:nth-child(3),#ampForm .macro:nth-child(4){--tint:var(--purple)}
+#ampForm .macro:nth-child(n+5){--tint:var(--blue)}
+#ampForm .macro:has(:disabled){opacity:.46}
+#ampForm .formActions{border-top:1px solid var(--line);padding-top:14px}
+#ampForm .formActions button:first-child{padding:8px 12px}
+#hearAmp{background:var(--warm);color:var(--burnt);border-color:transparent}
+@media(max-width:410px){
+ #ampForm .macro{font-size:12px}
+ #ampForm .macro output{font-size:11px}
+ .ampDials{padding:12px 8px 18px;column-gap:14px}
+ #dialog:has(#ampForm) #dialogBody{padding:4px 12px 16px}
+}
 #expressionForm{gap:14px}
 .exprOrigin{color:var(--burnt);font-size:13px;font-weight:600}
 .expressionGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}

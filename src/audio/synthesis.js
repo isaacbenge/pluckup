@@ -1,3 +1,5 @@
+import {Amp} from './Amp.js';
+import {ampTail,ampActive} from '../music/amplifiers.js';
 import {rakeContacts} from './strings.js';
 import {airSpectrum,airGain} from './air.js';
 import {drumWave} from './drumResonance.js';
@@ -170,7 +172,7 @@ export function sequence(snapshot) {
     }
   }
   for(const n of notes) {
-    length=Math.max(length,n.end);
+    length=Math.max(length,n.end+ampTail(n.track));
     level=Math.max(level,n.track.patch.volume);
   }
   return {notes,level,length,frames:Math.ceil(length*RATE)};
@@ -314,18 +316,38 @@ export function limit(v) {
 }
 
 // Sequential block renderer with a bounded set of sounding voices.
+// Keep compressor memory through rests even when the room is bypassed.
+const historyFrames=track=>Math.ceil(Math.max(1.65,ampTail(track)+.85)*RATE);
 export class Renderer {
   constructor(plan) {
     this.plan = plan;
     this.next = 0;
     this.active = [];
     this.position = -1;
+    this.buses=new Map();
+    this.history=0;
+    for(const n of plan.notes){
+      const track=n.track??plan.track;
+      if(ampActive(track))this.history=Math.max(this.history,historyFrames(track));
+    }
   }
   render(frame,count) {
     if (frame !== this.position) {
       this.next = 0;
       this.active.length = 0;
+      this.buses.clear();
+      // Reconstruct filter, compressor and room history on a random seek.
+      // Only render affected staves during the bounded pre-roll.
+      const warm=Math.min(frame,this.history);
+      if(warm){
+        this.block(frame-warm,warm,true);
+        this.next=0;
+        this.active.length=0;
+      }
     }
+    return this.block(frame,count,false);
+  }
+  block(frame,count,warming){
     const {notes,track} = this.plan;
     const time = frame/RATE;
     this.active = this.active.filter(n => n.end > time);
@@ -333,14 +355,39 @@ export class Renderer {
       const n = notes[this.next++];
       if (n.end > time) {
         const v={...n,track:n.track??track};
+        if(warming&&!ampActive(v.track))continue;
         const partials=voiceSpectrum(v),trim=channelTrim(v.track);
         for(const tone of partials)tone.gain*=trim;
         this.active.push({...v,partials,curve:pitchCurve(v,RATE)});
       }
     }
     const left = new Float32Array(count), right = new Float32Array(count);
-    for (const voice of this.active) {
-      for (const tone of voice.partials) mixTone(left,right,frame,voice,tone);
+    // Sum chords and overlapping releases on each staff before clipping.
+    // Bypassed tracks go straight to the master as in older projects.
+    for(const [id,bus] of this.buses){
+      if(frame>=bus.until)this.buses.delete(id);
+      else {bus.left=new Float32Array(count);bus.right=new Float32Array(count);}
+    }
+    for(const voice of this.active){
+      const t=voice.track;
+      let l=left,r=right;
+      if(ampActive(t)){
+        let bus=this.buses.get(t);
+        if(!bus){
+          bus={amp:new Amp(t,RATE),until:0,left:new Float32Array(count),right:new Float32Array(count)};
+          this.buses.set(t,bus);
+        }
+        bus.until=Math.max(bus.until,Math.ceil(voice.end*RATE)+historyFrames(t));
+        l=bus.left;r=bus.right;
+      }
+      for(const tone of voice.partials)mixTone(l,r,frame,voice,tone);
+    }
+    for(const bus of this.buses.values()){
+      bus.amp.process(bus.left,bus.right);
+      if(!warming)for(let i=0;i<count;i++){
+        left[i]+=bus.left[i];
+        right[i]+=bus.right[i];
+      }
     }
     this.position = frame+count;
     return [left,right];

@@ -70,6 +70,15 @@ Select notes on a staff and press **X**. Choose **<** for crescendo or **>** for
 
 Run `node tools/showcase.mjs` to make four editable scores and MP3s in `output/previews`. **Crossing Strings** compares up and down gestures, mutes and rakes. **Bell and Breath** plays flute, clarinet, horn and trombone in turn. **Marigold** combines those four with piano and drums. **Copper Room** isolates the hats, crash, ride, bell and shells before a drum groove.
 
+## Amp and effects
+
+Open **Instrument Settings → Amp & effects** on an electric guitar, electric bass, CP80, Wurlitzer or Workshop plucked string. A new staff plays dry. Audition **Dry** and **With effects** to compare the same notes and take. Choose **Apply to staff** to keep the settings in the project. Switch **On** to **Bypassed** and apply to keep the controls for later. Cancel discards the draft. Resetting the instrument or assigning another one clears the amp.
+
+- Try **Villa crunch** for clipped guitar chords and **Villa lead** for a more sustained line. **Driven stack** and **Velvet fuzz** push the distortion further. **Glass clean**, **Bass punch**, **Electric keys** and **Compressor only** give gentler starting points.
+- **Drive** pushes the input into the amp. **Compression** smooths differences in level. Choose **Direct** to skip the distortion stage and **No cabinet** to remove speaker filtering. **Tone** tilts the balance, **Room** adds stereo reflections and **Wet mix** blends in the processed sound. At 0% the entire insert is bypassed. **Output** trims the result in dB. Lower **Instrument level** to sit further back in the mix with the same drive.
+- Chords and note releases share one amp on their staff. Other staves keep their own processing. The source dots represent the original partials. Use the waveform or FFT to see the processed mix. Playback and file export use the same amp renderer before their respective master meters.
+- Run `node tools/showcase.mjs --afterglow` to make an editable five-staff example and an MP3 in `output/previews`. Solo the two electric guitar rows in turn. Bars 3–4 feature the crunch chords and bars 5–8 carry the lead. Listen for the unamplified grand in the last two bars.
+
 ## Sound and output
 
 Master volume starts at 50% each session and affects playback and previews. Instrument level also affects exports. Desktop Chrome was used for development. A browser's output volume cannot establish actual headphone sound pressure.

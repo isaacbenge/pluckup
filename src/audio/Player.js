@@ -61,11 +61,11 @@ export default class Player {
     const mono=samples.map(x=>x*gain);
     this.#receive({op:'preview',id:this.#generation,previewId,channels:[mono,mono]});
   }
-  async preview(midi,track,playing,pad) {
+  async preview(midi,track,playing,pad,take=this.#audition++) {
     const previewId=this.#previewId;
     await this.#unlock();
     if(previewId!==this.#previewId)return;
-    this.#worker.postMessage({op:'preview',previewId,midi,track,playing,pad,take:this.#audition++,id:this.#generation});
+    this.#worker.postMessage({op:'preview',previewId,midi,track,playing,pad,take,id:this.#generation});
   }
   #receive({op,id,previewId,hat,frame,channels}) {
     if (id !== this.#generation || op==='preview'&&previewId!==this.#previewId) return;

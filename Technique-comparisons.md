@@ -4,6 +4,22 @@
 
 The score uses additive synthesis. Only numerical observations and playing rules inform these changes. The downloaded performances stay under `output` and are excluded from the itch package.
 
+## Electric amplification and grand piano
+
+The short clipped chords and the more sustained electric line in a supplied stereo arrangement suggested two different playing tests. The mix also contains bright piano, a wind line and percussive attacks. The guitar gain, compressor settings and speaker response cannot be recovered uniquely from it. The two Villa presets are interpretations. The source music stays local.
+
+Three [Matchless DC-30 reference takes](https://neural-dsp-publications.github.io/demo-page-2022/) provided isolated comparisons with a cabinet response. The **Reference** recordings were used. [Effectrode Tube Drive](https://www.effectrode.com/knowledge-base/tube-drive-sounds/) supplied examples of light breakup and a driven bridge pickup. The [PC-2A examples](https://www.effectrode.com/knowledge-base/pc-2a-sounds/) and [bass compression comparison](https://www.soundonsound.com/techniques/compression-made-easy-audio-files) helped check the contrast between pick attack and sustained level. Examples with a backing track were excluded from the spectral targets.
+
+| Listening check | Energy-weighted center | Energy between 2.6 and 5.2 kHz relative to total |
+| --- | --- | --- |
+| Three amp reference excerpts | 595–791 Hz | −16 to −14 dB |
+| Chord test, dry → Villa crunch | 351 → 724 Hz | −30 → −15 dB |
+| Single-note test, dry → Villa lead | 488 → 755 Hz | −26 → −15 dB |
+
+These are broad checks across different performances and registers. They use a mono sum at 48 kHz and a 4,096-point Hann window every 50 ms. The guitar tests use six-second phrases at 120 BPM, with humanization off. The chord phrase starts with B2, F♯3 and B3, followed by two short palm mutes. The lead starts on F♯3 and includes a bend and vibrato. A similar spectral center alone cannot establish that two timbres match.
+
+The isolated [Salamander piano notes](https://github.com/Tonejs/audio/tree/master/salamander) remain the basis of the grand. The exposed ending suggested more emphasis on the bass fundamental and a gentler release. In a quiet F♯2 test the spectral center about 65 ms into the note moved from 154 to 130 Hz. The nearby window in the mix was about 119 Hz. These are spectral centers, distinct from the fundamental near 92 Hz. The new grand adds two low-level stereo returns to the lower modes of ordinary notes, and its default release changes from 460 to 1,280 ms. A saved patch keeps its release value. No room recording, cabinet impulse or song audio ships.
+
 ## Instrument Workshop
 
 These are development checks on real sources. They test whether the analyzer chooses a useful starting family. A fitted frequency is a measurement of a peak or series in the selected window. It may differ from the perceived pitch or a manufacturer's nominal tuning. The examples below were used while tuning the detector, so their results cannot establish accuracy on new recordings.

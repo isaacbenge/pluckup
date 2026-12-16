@@ -5,6 +5,7 @@ import {sequence} from '../src/audio/synthesis.js';
 import {normalizedRenderer} from '../src/audio/Loudness.js';
 import {audioFile} from '../src/export/audioFiles.js';
 import {PPQ} from '../src/music/definitions.js';
+import {ampPresets} from '../src/music/amplifiers.js';
 import {makeKit} from '../src/music/ensemble.js';
 
 const api=new Studio(),dir='output/previews/';
@@ -26,6 +27,58 @@ async function save(){
   writeFileSync(file+'.mp3',new Uint8Array(await mp3.arrayBuffer()));
   console.log(snapshot.song.title,plan.notes.length,'voices');
 }
+
+// An original five-staff check. Listen for the clean flute and grand
+// through the crunch chords, the sustained second guitar and the final pedal.
+async function afterglow(){
+  api.newProject(false,{title:'Afterglow',key:'Bm',meter:4,bars:10,bpm:104});
+  function staff(id,preset,volume,humanize){
+    const key=api.addTrack(id);
+    if(preset)api.setTone('amp',ampPresets[preset].settings);
+    api.setTone('volume',volume);
+    api.setTone('humanize',humanize);
+    return key;
+  }
+  api.setTone('humanize',21);
+  const patterns=[[47,54,62,69,66],[43,50,59,66,62],[38,45,54,64,62],[45,52,61,69,64],
+    [47,54,62,66,69],[43,50,59,66,62],[38,45,54,64,62],[45,52,61,69,64],
+    [42,49,57,64,61],[47,54,62,66,61]];
+  for(const [i,keys] of patterns.entries()){
+    for(const [j,k] of keys.entries()){
+      if(i>=2&&i<8&&j>2)continue;
+      const at=i*4+[0,.5,1,2,3][j];
+      const dynamic=i>=8?j>=2?'mp':'mf':i<2?'mf':'f';
+      note(at,k,{dynamic,pedal:i>=8?'sustain':'half'},j===0?'whole':j<3?'half':'quarter');
+    }
+  }
+  const rhythm=staff('electric','crunch',75,32);
+  for(const [i,root] of [[2,47],[3,45],[4,47],[5,43],[6,50],[7,45]]){
+    const t=4*i;
+    chord(t,[root,root+7,root+12],{stroke:'strumDown',dynamic:i<4?'ff':'mp'},i<4?'quarter':'half');
+    if(i<4){
+      for(const lag of [1.5,2])note(t+lag,root,{stroke:'down',touch:'chug',dynamic:'f'},'eighth');
+      chord(t+2.5,[root+7,root+12],{stroke:'strumUp',dynamic:'mf'});
+    }
+  }
+  staff('electric','lead',82,22);
+  for(const [t,n,d,m='normal'] of [[15.5,61,'eighth'],[16,62,'half','vibrato'],[18,66,'quarter'],[19,64,'quarter','pull'],
+    [20,59,'half','bendReturn'],[22,57,'eighth'],[22.5,59,'eighth'],[23,62,'quarter'],[24,69,'half','vibrato'],
+    [26,66,'quarter'],[27,64,'quarter'],[28,61,'half','vibrato'],[30,59,'eighth'],[30.5,57,'eighth'],[31,54,'quarter']])
+    note(t,n,{motion:m,dynamic:'mf'},d);
+  staff('electricBass','bass',89,22);
+  for(let i=2;i<8;i++){
+    const j=[35,33,35,31,38,33][i-2];
+    note(i*4,j,{dynamic:'f'},'half');
+    note(i*4+2.5,j+7,{dynamic:'mf',touch:'light'});
+  }
+  staff('flute',null,94,24);
+  for(const [t,n,d]of [[2.5,73,'eighth'],[3,74,'quarter'],[4,71,'half'],[6,69,'quarter'],[7,66,'quarter'],
+    [9,69,'quarter'],[10,66,'half'],[12,64,'half'],[14,61,'quarter']])note(t,n,{dynamic:'mp',tonguing:'legato'},d);
+  api.selectTrack(rhythm);
+  await save();
+}
+await afterglow();
+if(process.argv.includes('--afterglow'))process.exit(0);
 
 create('Crossing Strings','guitar',4,104);
 const strings=[45,52,57,60,64];

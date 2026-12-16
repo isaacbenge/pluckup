@@ -1,3 +1,4 @@
+import {ampTail} from '../music/amplifiers.js';
 import {pattern,adjustGate} from './gestures.js';
 import {stringContact} from './strings.js';
 import {airPitch,windTrace} from './air.js';
@@ -127,7 +128,7 @@ export function audition(track,pitches,playing=baseline,gate=.85,take=0,pad) {
     playChord(notes,track,events,beat*gate/count,()=>gate/count);
   }
   notes.sort((a,b)=>a.start-b.start);
-  return {notes,level:track.patch.volume,length:notes.reduce((max,n)=>Math.max(max,n.end),gate)};
+  return {notes,level:track.patch.volume,length:notes.reduce((max,n)=>Math.max(max,n.end+ampTail(track)),gate)};
 }
 
 const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};

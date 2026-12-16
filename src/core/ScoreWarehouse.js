@@ -101,7 +101,7 @@ export default class ScoreWarehouse {
     const instrument=workshopType(board.json.family);
     const old=add?null:tracks.get(activeId).getJson();
     const keep=old?.boardId&&old.instrument===instrument&&data.board.id===old.boardId;
-    const track=this.factory.create('track',{...old,instrument,kit:null,boardId:board.json.id,
+    const track=this.factory.create('track',{...old,instrument,kit:null,amp:keep?old.amp:null,boardId:board.json.id,
       patch:keep?old.patch:makePatch(instrument)});
     const result={...track.getJson(),profile:profile.getJson(),board:board.getJson()};
     if(!apply)return result;

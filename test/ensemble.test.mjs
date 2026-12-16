@@ -4,6 +4,8 @@ import Studio from '../src/core/StudioInterface.js';
 import {PPQ,instrumentInfo,previewPitch} from '../src/music/definitions.js';
 import {ensembleControls,playableControl,makeKit,kits,pieces} from '../src/music/ensemble.js';
 import {baseline} from '../src/music/expression.js';
+import {ampPresets,ampTail} from '../src/music/amplifiers.js';
+import {Amp} from '../src/audio/Amp.js';
 import {defaultBoard} from '../src/music/workshop.js';
 import {fitSound} from '../src/audio/fitSound.js';
 import {Fourier} from '../src/audio/Fourier.js';
@@ -20,6 +22,143 @@ const place=(a,t,midi,expression={},duration='quarter')=>a.place({type:'note',st
 const power=x=>x.reduce((s,v)=>s+v*v,0);
 const render=(plan,n=14500,start=0)=>new Renderer(plan).render(start,n)[0];
 const listen=(track,p,notes=[previewPitch(track)])=>audition(track,notes,{...baseline,...p},.47);
+
+test('staff amps round-trip, bypass exactly, reset on reassignment and reject malformed imports atomically',()=>{
+  const a=blank('electric');
+  place(a,0,47);
+  const direct=render(sequence(a.getSnapshot()));
+  const lead=ampPresets.lead.settings;
+  for(const patch of [{enabled:false},{mix:0}]){
+    a.setTone('amp',{...lead,...patch});
+    assert.deepEqual(render(sequence(a.getSnapshot())),direct);
+  }
+  a.setTone('amp',lead);
+  const saved=a.save();
+  const b=new Studio();b.open(saved);
+  assert.deepEqual(b.getSnapshot().track.amp,lead);
+  assert.notDeepEqual(render(sequence(b.getSnapshot())),direct);
+  for(const bad of [{head:'prototype'},{cab:'constructor'},{drive:101},{room:.8},{enabled:1},{output:-25},{extra:1}]){
+    const corrupt=structuredClone(saved);
+    Object.assign(corrupt.tracks[0].amp,bad);
+    assert.throws(()=>b.open(corrupt),/amplifier/);
+    assert.deepEqual(b.save(),saved);
+  }
+  b.setTone('instrument','piano');
+  assert.equal(b.getSnapshot().track.amp,null);
+  assert.throws(()=>b.setTone('amp',lead),/amplifier/);
+  b.undo();assert.deepEqual(b.getSnapshot().track.amp,lead);
+  b.setTone('reset');assert.equal(b.getSnapshot().track.amp,null);
+});
+
+test('distort the chord together on one staff, leave the piano alone and keep the fader after the amp',()=>{
+  const a=blank('electric');
+  const id=a.getSnapshot().track.id;
+  a.setTone('amp',ampPresets.heavy.settings);
+  place(a,0,47);place(a,0,54);
+  const guitar=sequence(a.getSnapshot()),chord=render(guitar);
+  const [x,y]=guitar.notes.map(n=>render({...guitar,notes:[n]}));
+  assert.ok(power(chord.map((v,i)=>v-x[i]-y[i]))>.02*power(chord));
+  a.setTone('volume',40);
+  const low=render(sequence(a.getSnapshot()));
+  assert.ok(low.every((v,i)=>Math.abs(v-chord[i]*.4**1.35)<1e-6));
+  a.setTone('volume',100);
+  a.addTrack('piano');place(a,0,57);
+  const mix=render(sequence(a.getSnapshot()));
+  a.mixTrack(id,'muted');
+  const piano=render(sequence(a.getSnapshot()));
+  assert.ok(mix.every((v,i)=>Math.abs(v-chord[i]-piano[i])<1e-6));
+});
+
+test('amp memory survives uneven blocks, rests and seeks, including export replay and final room tail',()=>{
+  for(const key of ['lead','squeeze']){
+    const a=blank('electric');
+    a.setTone('amp',ampPresets[key].settings);
+    for(const beat of [0,1.5,3.5,7.5])place(a,beat,47,{dynamic:'fff'},'eighth');
+    const plan=sequence(a.getSnapshot());
+    const n=plan.notes.at(-1),stop=Math.ceil(n.end*RATE);
+    assert.equal(plan.frames,Math.ceil((n.end+ampTail(n.track))*RATE));
+    const continuous=render(plan,plan.frames);
+    if(key==='lead')assert.ok(power(continuous.subarray(stop,stop+5000))>1e-6);
+    const r=new Renderer(plan);
+    const check=(from,size)=>{
+      const block=r.render(from,size)[0];
+      assert.ok(block.every((x,i)=>Math.abs(x-continuous[from+i])<.00001),key+' at '+from);
+    };
+    for(let i=0;i<plan.frames;i+=7919)check(i,Math.min(plan.frames-i,7919));
+    check(0,16384);check(stop,Math.min(4096,plan.frames-stop));check(87360,3961);
+    const out=normalizedRenderer(plan);
+    assert.ok(out.render(0,14500)[0].every((x,i)=>Math.abs(x-continuous[i]*out.result.factor)<1e-6));
+  }
+});
+
+test('all amp presets stay finite, stereo room decays and direct compression reduces the sustained level difference',()=>{
+  const track=blank('electric').getSnapshot().track;
+  const wave=Float32Array.from({length:RATE},(_,i)=>Math.sin(i*.035)*(i<RATE*.35?.01:.35));
+  const contrast=x=>power(x.subarray(36000,48000))/power(x.subarray(4000,16000));
+  for(const {settings:p} of Object.values(ampPresets)){
+    const x=new Float32Array(RATE*4),y=x.slice();
+    x.set(wave);y.set(wave);
+    new Amp({...track,amp:p},RATE).process(x,y);
+    for(const s of [x,y]){
+      assert.ok(s.every(v=>Number.isFinite(v)&&Math.abs(v)<1));
+      assert.ok(power(s)>1);
+      assert.ok(power(s.subarray(-RATE/4))<1e-6);
+    }
+    if(p.room)assert.ok(x.some((v,i)=>v!==y[i]));
+    if(p.head==='direct')assert.ok(contrast(x)<contrast(wave)*.4);
+  }
+});
+
+test('electric pianos, electric bass and Workshop plucks can use the same insert in auditions',()=>{
+  const {profile}=fitSound(Float32Array.from({length:24000},(_,i)=>Math.sin(220*2*Math.PI*i/RATE)*Math.exp(-i/9000)));
+  for(const id of ['cp80','wurli','electricBass','guitar']){
+    const a=blank(id);
+    if(id==='guitar')a.applyBoard({format:'pluck-board-1',profile,board:defaultBoard('Pluck','pluck',57)});
+    const direct=render(listen(a.getSnapshot().track,{}));
+    a.setTone('amp',ampPresets.crunch.settings);
+    const plan=listen(a.getSnapshot().track,{});
+    assert.ok(plan.length>plan.notes[0].end);
+    const wet=render(plan);
+    assert.ok(power(wet)>0);
+    assert.notDeepEqual(wet,direct);
+  }
+});
+
+test('full output, maximum room and drive stay inside live and exported master limits',()=>{
+  const a=blank('electric');
+  a.configure({bars:1,bpm:240});
+  a.setTone('amp',{...ampPresets.heavy.settings,room:100,drive:100,tone:100,output:6});
+  for(let n=40;n<49;n++)place(a,0,n,{dynamic:'ffff'},'whole');
+  const plan=sequence(a.getSnapshot()),offline=normalizedRenderer(plan);
+  const live=new LiveLevel(),source=new Renderer(plan);
+  const meters=[new Loudness(),new Loudness()];
+  meters[0].add(offline.render(0,plan.frames));
+  for(let start=0;start<plan.frames;start+=12000){
+    const count=Math.min(12000,plan.frames-start);
+    meters[1].add(live.apply(source.render(start,count),100));
+  }
+  for(const meter of meters){
+    const result=meter.result();
+    assert.ok(Number.isFinite(result.integrated)&&result.integrated<=TARGET+.1);
+    assert.ok(result.truePeak<=PEAK_DB+.1);
+  }
+});
+
+test('grand bass carries a softer second harmonic and longer default release, independent of the upright',()=>{
+  const a=blank('piano');
+  const plan=listen(a.getSnapshot().track,{},[42]);
+  const modes=voiceSpectrum(plan.notes[0]).filter(t=>t.band&&!t.click);
+  const first=modes.find(t=>t.mode===1),second=modes.find(t=>t.mode===2);
+  assert.ok(first.gain>second.gain);
+  assert.ok(modes.filter(t=>t.mode===1).some(t=>t.pan>0&&t.offset>.02));
+  const early=power(render(plan,4800)),late=power(render(plan,4800,RATE));
+  assert.ok(late>0&&late<early);
+  a.setTone('release',460);
+  const restored=new Studio();restored.open(a.save());
+  assert.equal(restored.getSnapshot().track.patch.release,460);
+  restored.setTone('instrument','upright');
+  assert.equal(restored.getSnapshot().track.patch.release,375);
+});
 
 test('instrument-specific articulations render finite audio and remain independent of other families',()=>{
   for(const id of ['piano','flute','clarinet','horn','trombone','drums']){

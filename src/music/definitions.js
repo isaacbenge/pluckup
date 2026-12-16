@@ -30,7 +30,7 @@ export const defaultStaff = midi => midi < 60 ? 1 : 0;
 export const INSTRUMENTS = {
   piano: {
     label: 'Grand Piano', family: 'struck',
-    defaults: { volume: 100, attack: 3, release: 460, brightness: 50, click: 45, harmonics: 40 },
+    defaults: { volume: 100, attack: 3, release: 1280, brightness: 50, click: 45, harmonics: 40 },
     spread: .84,
   },
   upright: {

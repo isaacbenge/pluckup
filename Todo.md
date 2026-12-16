@@ -149,7 +149,9 @@ Follow [From a three-second sound to a playable instrument](Custom-instruments.m
 - [ ] Add electric bass finger rotation, thumb, slap, pop, double thumb, left-hand ghost, rake across lower strings, foam mute, flatwound versus roundwound, fretless mwah, slides and dead spots.
 - [ ] Add upright walking bass release, two-finger jazz pizzicato, slap backbeat, body hit, gut versus steel, thumb position and arco transitions.
 - [ ] Add guitar body kick, palm strike, snare on strings, nail taps, neck knock, scratch rhythm, soundboard knock and simultaneous percussion with pitched strings.
-- [ ] Model pickup selection and position, coil combinations and polarity, acoustic body resonance, piezo contact, amplifier breakup, cabinet, feedback, volume swell, fuzz, wah and ebow placement.
+- [x] ~~Apply per-staff compression, clean and overdriven amp heads, high gain, fuzz, bass amplification, cabinet filtering, tone, room, wet mix and output trim to electric instruments and Workshop plucks. Compare dry and amplified takes, persist and bypass settings.~~
+- [x] ~~Check isolated amp and compression examples, compare chords with the stereo arrangement, and test tails, seeks, chord interaction, stem isolation and export levels.~~
+- [ ] Model pickup selection and position, coil combinations and polarity, acoustic body resonance, piezo contact, feedback, volume swell, wah and ebow placement.
 - [ ] Add lap and pedal steel bars, blocking, pedals and knee levers, slants, behind-bar pulls, resonator cones, slide material and sympathetic drones.
 - [ ] Add lever and pedal harp tuning, enharmonics, pedal diagrams, bisbigliando, près de la table, sons étouffés, fingernails, tapping, xylophonic effect, glissando scales, harmonics, pedal buzz and damping.
 - [ ] Add oud and lute risha strokes, sitar meend, jawari and taraf resonance, sarod nail slides, tanpura cycles, shamisen bachi and sawari, koto presses and scrapes, guzheng tremolo and bent plucks.
@@ -158,6 +160,7 @@ Follow [From a three-second sound to a playable instrument](Custom-instruments.m
 ### Piano, keyboards and prepared resonators
 
 - [x] ~~Grand, upright, CP80 electric grand and Wurlitzer EP200 with measured changing partials and attack noise.~~
+- [x] ~~Compare the clean grand ending with the existing piano profile. Adjust bass partial balance, early stereo reflections and the default release while retaining saved release times.~~
 - [x] ~~Sustain, half pedal, flutter, repedal, lift and return, resonance, soft and practice rails, sostenuto capture and sympathetic response to held silent keys.~~
 - [ ] Model separate damper positions, individual key-up thumps and acoustic coupling between all sounding strings.
 - [ ] Implement continuous pedal travel, differentiated grand and upright soft pedal mechanisms, tre corde release and manual retakes.
@@ -176,7 +179,7 @@ Follow [From a three-second sound to a playable instrument](Custom-instruments.m
 - [ ] Simulate water in a piano using added mass, moving resonances, variable damping, splashes, slosh and droplets. Keep the model entirely virtual.
 - [ ] Extend resonating bowls, glass and ping-pong balls to interact with nearby notes. Add transducers, feedback piano, celeste rail and detuned felt.
 - [ ] Add harpsichord registers, quill release, buff stop, lute stop, coupling and pluck position. Add clavichord tangent, Bebung pitch pressure and shared courses.
-- [ ] Add tine, reed and electro-acoustic pianos with pickup distance, tine bark, release and damper noise, stereo tremolo, drive, chorus and amp tone. Add Clavinet switches and mute.
+- [ ] Add tine, reed and electro-acoustic pianos with pickup distance, tine bark, release and damper noise, stereo tremolo and chorus. Add Clavinet switches and mute.
 - [ ] Add pipe organ stops by rank and footage, mixtures, manuals, couplers, pedals, swell shutters, wind pressure, chiff, tremulant and release acoustics. Add tonewheel drawbars, leakage, key click, percussion and rotating speaker.
 
 ### Bowed strings

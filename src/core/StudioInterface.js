@@ -2,6 +2,7 @@ import ModelFactory from './ModelFactory.js';
 import Observer from './Observer.js';
 import ScoreWarehouse from './ScoreWarehouse.js';
 import {validateKit} from '../music/ensemble.js';
+import {validateAmp} from '../music/amplifiers.js';
 import {Composition,Track,Note,Rest,ExpressionMark,InstrumentProfile,SoundBoard} from '../music/models.js';
 
 export default class StudioInterface {
@@ -66,6 +67,13 @@ export default class StudioInterface {
   seek(tick) { this.#player.seek(tick,this.getSnapshot()); }
   loop() { this.#player.loop(); }
   setVolume(percent) { this.#player.setVolume(percent); }
+  stopPreview() { this.#player?.stopPreview?.(); }
+  previewAmp(amp,pitches,playing) {
+    const track=this.#warehouse.getTrack();
+    validateAmp(amp,track.instrument);
+    this.#player.stopPreview?.();
+    return this.#player.preview(pitches,{...track,amp:structuredClone(amp)},playing,undefined,0);
+  }
   previewKit(kit,midi) {
     validateKit(kit);
     this.#player.stopPreview?.();

@@ -1,4 +1,5 @@
 import {validateExpression} from './expression.js';
+import {validateAmp} from './amplifiers.js';
 import BaseModel from '../core/BaseModel.js';
 import {makeKit,validateKit} from './ensemble.js';
 import {validFrames} from './spectralFrames.js';
@@ -55,6 +56,7 @@ export class Track extends Record {
       if(!Object.hasOwn(json,'kit'))this.json.kit=makeKit();
       validateKit(this.json.kit);
     }else check(this.json.kit==null,'Unexpected drum settings');
+    if(this.json.amp!=null)validateAmp(this.json.amp,instrument);
     const patch = this.json.patch;
     for (const [key,[label,min,max]] of Object.entries(MACROS))
       check(integer(patch[key], min, max), 'Invalid ' + label);
@@ -67,15 +69,16 @@ export class Track extends Record {
     }
   }
   change(key, value) {
+    if(key==='amp'){validateAmp(value,this.json.instrument);return {amp:value};}
     if(key==='kit'&&this.json.instrument==='drums'){validateKit(value);return {kit:value};}
     if(key==='humanize') return {humanize:value};
     if(key==='newTake') return {take:this.json.take+1};
     const {patch, instrument} = this.getJson();
     if (key === 'instrument') {
       check(Object.hasOwn(INSTRUMENTS,value),'Unknown instrument');
-      return {instrument: value, boardId:null,kit:value==='drums'?makeKit():null, patch: makePatch(value)};
+      return {instrument: value, boardId:null,amp:null,kit:value==='drums'?makeKit():null, patch: makePatch(value)};
     }
-    if (key === 'reset') return {patch: makePatch(instrument)};
+    if (key === 'reset') return {amp:null,patch: makePatch(instrument)};
     if (key === 'sine') return {patch: {...patch, harmonics:1, layers:[makeLayer(1,false)], click:0,resonance:false}};
     if (key === 'resonance') return {patch:{...patch,resonance:value,layers:patch.layers.map(l=>({
       ...l,db:Math.max(-90,Math.min(6,Math.round(10*(l.db+(value?1:-1)*20*Math.log10(l.band)))/10))
