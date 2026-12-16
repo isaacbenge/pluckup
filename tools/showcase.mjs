@@ -49,6 +49,28 @@ for(const [i,[id,key,tone,midi]] of [
 }
 await save();
 
+// One percussion staff. Hear the unchoked crash and the open hat closing
+// against the pedal, then the ride bow, bell, shell fill and a short groove.
+create('Copper Room','drums',6,108);
+const drum=(t,midi,dynamic='f',kitStroke='normal',length='eighth')=>
+  note(t,midi,{dynamic,kitStroke},length);
+drum(0,42);drum(.5,42,'mp');drum(1,46);drum(2.5,44);drum(3,49);
+drum(6,51);drum(6.5,51,'mp');drum(7,53);
+for(const [i,midi] of [36,38,37,38,50,47,43,38].entries())
+  drum(8+i/2,midi,'f',i===3?'flam':i===7?'drag':'normal');
+for(let bar=3;bar<6;bar++){
+  const start=4*bar;
+  for(let i=0;i<8;i++){
+    const hat=bar===4?(i===6?53:51):i===7?46:42;
+    drum(start+i/2,hat,i%2?'mp':'f');
+  }
+  drum(start,36);drum(start+1,38);drum(start+1.75,38,'mf','ghost','16th');
+  drum(start+2,36);drum(start+2.5,36,'mf');drum(start+3,38,'f',bar===5?'flam':'normal');
+  if(bar===3)drum(start,49);
+  if(bar===5)drum(start+3.75,44,'mf','normal','16th');
+}
+await save();
+
 create('Marigold','flute',4,114);
 const phrase=[[0,76],[1,79],[1.5,81],[2,83],[3,81],[3.5,79],[4,76],[5,74],[6,72]];
 const ids=phrase.map(([t,n],i)=>note(t,n,{ornament:i===3?'vibrato':'normal',tonguing:i%3?'legato':'soft'},

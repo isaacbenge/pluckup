@@ -1,4 +1,4 @@
-import {pieceFor} from '../music/ensemble.js';
+import {drumGate} from './drums.js';
 import {clamp} from '../music/definitions.js';
 
 // Return a small sequence of interval, start fraction, length fraction
@@ -42,12 +42,7 @@ export function pattern(v,gate,midi) {
 
 export function adjustGate(v,track){
   const p=v.playing;
-  if(track.kit){
-    const m=pieceFor(v.midi).midi;
-    v.gate=p.kitStroke==='choke'?.089:m===49?2.6:m===51?1.5:m===46?1.28:m===42||m===44?.18:.78;
-    if([42,44,46].includes(m))v.choke=5;
-    if(p.kitStroke==='choke')v.release=.021;
-  }
+  if(track.kit&&track.patch.resonance)drumGate(v,track);
   if(p.pedal&&p.pedal!=='normal'){
     const tail={repedal:1.95,sustain:2.7,half:1.06,sostenuto:2.1,flutter:.85,resonant:1.85}[p.pedal];
     if(tail){

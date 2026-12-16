@@ -14,12 +14,12 @@ export const kits={'acoustic-kit':'Studio acoustic',CR78:'Vintage rhythm',LINN:'
 export const beaters={stick:'Wood stick',brush:'Wire brush',mallet:'Felt mallet',rod:'Bundle rods',hand:'Hand',hard:'Hard tip'};
 export const dampers={open:'Open',gel:'Gel pad',cloth:'Cloth mute',tape:'Tape',ring:'Damping ring'};
 export const pieces=[
-  [36,'Kick','kick',0,-.06],[38,'Snare','snare',4,-.15],[42,'Closed hat','hihat',9,-.4],
-  [46,'Open hat','hihat',10,-.4],[44,'Pedal hat','hihat',-1,-.4],[37,'Side stick','snare',3,-.15],
-  [50,'High tom','tom1',7,-.35],[47,'Mid tom','tom2',5,.18],[43,'Floor tom','tom3',2,.5],
-  [49,'Crash','crash_cymbal1',11,-.55],[51,'Ride','crash_cymbal2',8,.48],[53,'Ride bell','cowbell2_small',6,.48],
-  [56,'Cowbell','cowbell1_big',1,.25],[54,'Tambourine','ritz_tambourine_2',12,.38],
-].map(([midi,label,sample,line,pan])=>({midi,label,sample,line,pan,cross:line>=8||[37,44,53,56].includes(midi)}));
+  [36,'Kick',0,-.06],[38,'Snare',4,-.15],[42,'Closed hat',9,-.4],
+  [46,'Open hat',10,-.4],[44,'Pedal hat',-1,-.4],[37,'Side stick',3,-.15],
+  [50,'High tom',7,-.35],[47,'Mid tom',5,.18],[43,'Floor tom',2,.5],
+  [49,'Crash',11,-.55],[51,'Ride',8,.48],[53,'Ride bell',6,.48],
+  [56,'Cowbell',1,.25],[54,'Tambourine',12,.38],
+].map(([midi,label,line,pan])=>({midi,label,line,pan,cross:line>=8||[37,44,53,56].includes(midi)}));
 export const pieceFor=midi=>pieces.find(p=>p.midi===midi)??pieces.reduce((p,q)=>Math.abs(p.midi-midi)<=Math.abs(q.midi-midi)?p:q);
 export const drumOnLine=line=>pieces.reduce((a,b)=>Math.abs(a.line-line)<=Math.abs(b.line-line)?a:b);
 export function makeKit(bank='acoustic-kit'){

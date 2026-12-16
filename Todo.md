@@ -226,6 +226,8 @@ Follow [From a three-second sound to a playable instrument](Custom-instruments.m
 - [x] ~~One percussion staff with 14 General MIDI positions, matching pads, simultaneous hits, closed/pedal hi-hat choke and three starting kits.~~
 - [x] ~~Customize sound, beater, damping, tuning, level and pan per piece. Support wood sticks, rods, hands, felt mallets, hard tips and wire brushes.~~
 - [x] ~~Single and double hits, open and buzz rolls, ghost notes, rimshot, flam, drag, hand choke and brush sweep. Cloth, gel, tape and ring damping.~~
+- [x] ~~Rebuild all three kits with measured impact, stereo decay and resonant modes. Give closed, open and pedal hats, crash, ride and ride bell independent profiles. Choke the previous hat in previews.~~
+- [x] ~~Test kick and tom treble energy, cymbal sustain, repeatable random seeks, cloth damping, kit tuning and polarity cancellation.~~
 
 - [ ] Model drumhead modes with strike location, tension, shell depth, snare bed, multiple heads, resonant coupling, air loading, shell sound and damping.
 - [ ] Add sticks in wood and nylon, rods, wire and plastic brushes, felt, yarn, rubber, leather, wood and metal mallets, superballs, bow, palms, nails and fingertips.
@@ -234,8 +236,8 @@ Follow [From a three-second sound to a playable instrument](Custom-instruments.m
 - [ ] Add towel, wallet, felt strip, pillow in kick, head pressure and movable damping positions.
 - [ ] Add brush sweep arcs, circles, reverse swish, taps, slap, wire scrape, dragging rods and cross-hand patterns. Support simultaneous brush and stick.
 - [ ] Kick needs heel up and down, beater buried or rebounding, feather, slide doubles, heel-toe, double pedal and felt versus wood click. Toms need rim, edge, pitch dives and damped fills.
-- [ ] Hi-hat needs continuous openness, closed tip and shoulder, half-open sizzle, splash, bark, foot chick, heel stomp and rapid closure of ringing cymbals.
-- [ ] Cymbals need bow, edge, bell, shoulder, crash, ride, stack, china, rivets, hand choke, cymbal scrape, bowing, stick swirl, suspended rolls and paired clashes.
+- [ ] Hi-hat needs continuous openness, distinct tip and shoulder, half-open sizzle, splash, bark and heel stomp.
+- [ ] Extend cymbals with separate edge and shoulder strikes, stack, china, rivets, cymbal scrape, bowing, stick swirl, suspended rolls and paired clashes.
 - [ ] Timpani need center and sweet spot, dead stroke, stick change, damping, roll density, pedal glissando during sustain, sympathetic ringing, rim clicks and objects placed on the head.
 - [ ] Orchestral bass drum, concert tom, field drum, tenor, marching snare, bass line and quads need hand alternation, split parts, crossover scrapes, mallet zones and damped unisons.
 - [ ] Add triangle open and muffled hits, corner roll, wind chime sweeps, crotale bowing, gong bloom, tam-tam swell, gong immersion pitch shift, bowed plates and rubbed metal.

@@ -13,6 +13,7 @@ export default class Player {
   #context;
   #output;
   #previews=new Set();
+  #hats=new Map();
   #volume=DEFAULT_MONITOR;
   #snapshot;
   #generation = 0;
@@ -66,17 +67,33 @@ export default class Player {
     if(previewId!==this.#previewId)return;
     this.#worker.postMessage({op:'preview',previewId,midi,track,playing,pad,take:this.#audition++,id:this.#generation});
   }
-  #receive({op,id,previewId,frame,channels}) {
+  #receive({op,id,previewId,hat,frame,channels}) {
     if (id !== this.#generation || op==='preview'&&previewId!==this.#previewId) return;
     const ctx = this.#context;
     const source = ctx.createBufferSource();
     const buffer = ctx.createBuffer(2,channels[0].length,RATE);
     channels.forEach((ch,i) => buffer.copyToChannel(ch,i));
     source.buffer = buffer;
-    source.connect(op==='preview'?this.#output.previews:this.#output.input);
+    let gate;
+    if(hat){
+      // Auditions arrive as separate Web Audio buffers, outside the score's
+      // choke groups. Release the previous hat on this staff in 12 ms.
+      const prior=this.#hats.get(hat);
+      if(prior){
+        const end=ctx.currentTime+.012;
+        prior.gate.gain.setValueAtTime(1,ctx.currentTime);
+        prior.gate.gain.linearRampToValueAtTime(0,end);
+        prior.source.stop(end);
+      }
+      gate=ctx.createGain();
+      source.connect(gate).connect(this.#output.previews);
+      this.#hats.set(hat,{source,gate});
+    }else source.connect(op==='preview'?this.#output.previews:this.#output.input);
     source.onended = () => {
       this.#sources.delete(source);
       if(this.#previews.delete(source)) this.#output.setPreviewCount(this.#previews.size);
+      if(hat&&this.#hats.get(hat)?.source===source)this.#hats.delete(hat);
+      gate?.disconnect();
       source.disconnect();
     };
     this.#sources.add(source);
@@ -115,6 +132,7 @@ export default class Player {
     for (const source of this.#sources) source.stop();
     this.#sources.clear();
     this.#previews.clear();
+    this.#hats.clear();
     this.#output?.setPreviewCount(0);
   }
   #start() {

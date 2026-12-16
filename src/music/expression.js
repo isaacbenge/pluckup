@@ -92,7 +92,7 @@ export function randomFor(id) {
     return state/2147483648-1;
   };
 }
-export const humanAmount=t=>t.patch.resonance?(t.humanize??(stringed(t.instrument)?28:0)):0;
+export const humanAmount=t=>t.patch.resonance?(t.humanize??(stringed(t.instrument)?28:t.kit?16:0)):0;
 export function expressionPatch(values,patch) {
   const result={...values};
   for(const [k,v] of Object.entries(patch)) {

@@ -68,6 +68,7 @@ export default class StudioInterface {
   setVolume(percent) { this.#player.setVolume(percent); }
   previewKit(kit,midi) {
     validateKit(kit);
+    this.#player.stopPreview?.();
     return this.#player.preview([midi],{...this.#warehouse.getTrack(),kit});
   }
   preview(midi,playing,pad) { return this.#player.preview(midi,this.#warehouse.getTrack(),playing,pad); }

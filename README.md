@@ -55,7 +55,7 @@ Right-click a note in Score or TAB. On a touch screen choose Select, tap the not
 - Rust labels below the music show note exceptions. **Clear** returns a note to the staff settings. Explicit note markings travel with notes when copied. Staff markings stay at the timeline position unless you duplicate the whole bar. String-only controls sleep while the staff plays a keyboard instrument.
 - Choose a dynamic from pppp through ffff or select niente, sfz, fp or sfp. Choose articulation separately. The same menu on plucked instruments adds string sound, pick or chord stroke, pitch motion and interval. Try combining a light mute with alternate picking, or a sustained chord with a slow arpeggio.
 - Write simultaneous pitches for strumming, sweeping or arpeggios. Choosing one of these on a chord targets the whole chord by default. A downstroke runs from low to high pitch. Double stop adds a fifth to an isolated note. Write a pair for another interval. Hammer-ons, pull-offs, bends and slides play within a note’s duration. They use the interval control and leave other written notes untouched.
-- Under **Instrument Settings**, **Humanize** defaults to 28% on modeled plucked instruments and 0% on keyboards. Set 0% for mechanical repeats or choose **New take** to vary a performance. Undo restores the previous take. The project saves the take number. The single-sine mode disables variation. Playback and exports resolve the same musical gestures. Quick auditions can vary each time.
+- Under **Instrument Settings**, **Humanize** defaults to 28% on modeled plucked instruments, 16% on drums and 0% on keyboards. Set 0% for mechanical repeats or choose **New take** to vary a performance. Undo restores the previous take. The project saves the take number. The single-sine mode disables variation. Playback and exports resolve the same musical gestures. Quick auditions can vary each time.
 - See [performance measurements and limits](Technique-comparisons.md) and the [development checklist](Todo.md). The 16-second project in `output/previews/Humanize comparison.pluck.json` alternates fixed and 85% variation every four seconds, first on a single note and then on two. `Pick and Bloom.pluck.json` in the same folder demonstrates three interacting staves.
 
 ### Shape a phrase
@@ -67,7 +67,7 @@ Select notes on a staff and press **X**. Choose **<** for crescendo or **>** for
 - **Winds and brass** — Flute, clarinet, French horn and trombone use concert pitch. Pick an attack and ornament, then choose fingering, reed or bell color. Trills use the specified interval. The register key and overblowing can change the sounding pitch. A two-note trill or turn takes priority over repeated tongue attacks on the same note.
 - **Drums** — Choose **Add staff → Drum Kit**. Draw on the five-line percussion staff or use the 14 labeled pads. Shift + tap layers hits. Select mode auditions. Arrow keys move one percussion position. A pedal or closed hat cuts the previous open hat. Choose **Instrument Settings → Customize drum kit** for Studio acoustic, Vintage rhythm or Digital punch. A preset resets the draft. Select a piece to change just its bank, beater, damping, tuning, stereo position and level. Apply makes one undoable change.
 
-Run `node tools/showcase.mjs` to make three editable scores and MP3s in `output/previews`. **Crossing Strings** compares up and down gestures, mutes and rakes. **Bell and Breath** plays flute, clarinet, horn and trombone in turn. **Marigold** combines those four with piano and drums.
+Run `node tools/showcase.mjs` to make four editable scores and MP3s in `output/previews`. **Crossing Strings** compares up and down gestures, mutes and rakes. **Bell and Breath** plays flute, clarinet, horn and trombone in turn. **Marigold** combines those four with piano and drums. **Copper Room** isolates the hats, crash, ride, bell and shells before a drum groove.
 
 ## Sound and output
 
@@ -90,7 +90,15 @@ Use **Tone editor → Single sine** for an isolated oscillator. Duplicate and in
 
 ### Ensemble calibration
 
-The new register profiles and percussion measurements are in `src/audio/ensembleData.js`. From the project root, run `node tools/ensembleRefs.mjs` with curl and network access, then `node tools/fitEnsemble.mjs` after installing the development dependencies. The first command collects development references under `output/ensemble`. The second writes frequency and energy summaries to the runtime file, with comparison metrics in `output/ensemble/analysis.json`. Only the normal wind notes and drum measurements contribute to the bank. Special techniques, preparations and string contacts use synthesis rules. See [comparison notes and limits](Technique-comparisons.md) and [credits](licenses/instruments.txt).
+Wind and brass register profiles live in `src/audio/ensembleData.js`. From the project root run `node tools/ensembleRefs.mjs` with curl and network access, then `node tools/fitEnsemble.mjs` after installing the development dependencies. Development references and comparisons stay in `output/ensemble`. Only the normal wind and brass notes contribute to this bank. See [comparison notes and limits](Technique-comparisons.md) and [credits](licenses/instruments.txt).
+
+### Drum calibration
+
+Each of the three kits has separate closed, open and pedal hi-hats, crash, ride and ride bell. The staff and pad assignments stay the same in older projects. Their sound changes. The Vintage rhythm and Digital punch settings retain the old bank IDs for compatibility and now use differently voiced acoustic kits. Closed and pedal hats choke the preceding hat on the same staff in both score playback and pad auditions. The untouched crash can ring for over nine seconds. For a short crash, choose **Hand choke** on the note or adjust the damping on the piece.
+
+The 56 models in `src/audio/drumData.js` come from [six CC0 acoustic libraries](https://audizer.com/free-drum-kits/acoustic/). Each uses 512-sample analysis windows at impact and 2,048-sample windows as it rings. Strong sinusoids retain phase. The remaining energy drives a stereo spectrum whose bands change independently at each time step. The inverse Fourier transform synthesizes the hit locally and reuses it within a bounded cache. The 24 default layers edit frequency bands. The top band includes the air above the cymbal. Turn down Click to soften the initial impact or Brightness for a darker sound.
+
+To regenerate these models, run `node tools/drumReferences.mjs` with curl, tar and network access. It downloads and extracts the packs under `output/drums`. Run `node tools/fitDrums.mjs` and `node tools/compareDrums.mjs` to rebuild the data and write a comparison of each hit against its fitting input. The editor, automated tests and itch build use the committed data and need no downloads.
 
 ### Repeating the analysis
 

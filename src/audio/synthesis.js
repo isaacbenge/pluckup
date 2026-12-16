@@ -1,4 +1,5 @@
 import {airSpectrum,airGain} from './air.js';
+import {drumWave} from './drumResonance.js';
 import {drumSpectrum} from './drums.js';
 import {pianoVoice} from './piano.js';
 import {INSTRUMENTS,instrumentInfo,frequency,clamp} from '../music/definitions.js';
@@ -94,6 +95,13 @@ export function component(tone,age,gate,signal=false) {
   const rise = tone.attack ? Math.min(1,local/Math.min(tone.attack,gate)) : 1;
   const fade = local <= gate ? 1 : (1-(local-gate)/tone.release)**3;
   const gain = tone.gain * rise * fade * (tone.damp?Math.exp(-tone.damp*t):1)*dropGain(tone,local*RATE);
+  if(tone.drum){
+    const index=Math.floor(t*RATE*tone.drum.step);
+    if(index>=tone.drum.samples)return 0;
+    if(!signal)return gain;
+    const [left,right]=drumWave(tone.drum);
+    return gain*(left[index]+right[index])*.5;
+  }
   if(tone.detail) {
     if(t*RATE>=tone.detail.frames.samples)return 0;
     if(!signal)return gain;
@@ -204,6 +212,30 @@ function mixTone(left,right,frame,voice,tone) {
   const last = Math.min(left.length,cut+576,Math.ceil(base+gate+release-frame),
     tone.detail ? start+tone.detail.frames.samples-frame : tone.span ? Math.ceil(start+tone.span*RATE-frame) : Infinity);
   if (first >= last) return;
+  if(tone.drum){
+    const {drum}=tone,[a,b]=drumWave(drum);
+    const step=drum.step*2**(voice.detune/1200);
+    const l=Math.sqrt(1-tone.pan)*tone.gain,r=Math.sqrt(1+tone.pan)*tone.gain;
+    const stop=Math.min(last,Math.ceil((drum.samples-1)/step)+start-frame);
+    const rise=Math.min(tone.attack*RATE,gate);
+    const fall=Math.exp(-tone.damp/RATE);
+    let decay=Math.exp(-tone.damp*(first+frame-start)/RATE);
+    const read=(data,k,t)=>{
+      const v=data[k]+(data[k+1]-data[k])*t;
+      return v+drum.softness*((data[Math.max(0,k-2)]+data[Math.min(data.length-1,k+2)])*.5-v);
+    };
+    for(let i=first;i<stop;i++){
+      const age=i+frame-start,pos=age*step,k=Math.floor(pos);
+      const impact=1+(drum.click-1)*clamp(1-age/1920,0,1);
+      const fade=age<=gate?1:(1-(age-gate)/release)**3;
+      const gain=impact*fade*decay*(age<rise?age/rise:1)*Math.min(1,(drum.samples-pos)/1800)*
+        (i>cut?1-(i-cut)/576:1)*dropGain(tone,age)*rampGain(voice,age/RATE);
+      left[i]+=l*read(a,k,pos-k)*gain;
+      right[i]+=r*read(b,k,pos-k)*gain;
+      decay*=fall;
+    }
+    return;
+  }
   const detail=tone.detail?detailSignal(tone.detail):null;
   const omega = TAU*tone.hz/RATE;
   const curve=tone.click||tone.fixed?null:voice.curve;

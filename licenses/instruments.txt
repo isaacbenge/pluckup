@@ -77,11 +77,20 @@ Ensemble measurements
 Philharmonia Orchestra sound samples. Flute, clarinet, French horn and trombone.
 https://philharmonia.co.uk/resources/sound-samples/
 MP3 distribution at https://github.com/skratchdot/philharmonia-samples
-Drum and cymbal measurements from the Tone.js audio collection.
-https://github.com/Tonejs/audio/tree/master/drum-samples
-https://github.com/Tonejs/audio/tree/master/berklee
-Only aggregate frequency, timing and level measurements are used in the engine.
-The original recordings are excluded from the application.
+
+Percussion measurements
+CC0 1.0 recordings distributed by Audizer, with mic balancing, trimming
+and level adjustments by Intuzu.
+https://audizer.com/free-drum-kits/acoustic/
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Big Rusty Drums, Gogodze Phu Vol II, Swirly Drums and Unruly Drums
+by Karoryfer Samples.
+Virtuosity Drums by Versilian Studios, performed by Austin McMahon.
+Includes Virtuosity Jazz and Virtuosity Percussion.
+
+Pluck Up stores fitted sinusoidal amplitudes and phases, spectral band
+energy, stereo width and timing. Original recordings are excluded.
 
 Typography
 Bravura, DM Sans and Fraunces. See their license files in this folder.

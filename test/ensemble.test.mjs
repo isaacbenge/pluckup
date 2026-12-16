@@ -6,6 +6,7 @@ import {ensembleControls,playableControl,makeKit,kits,pieces} from '../src/music
 import {baseline} from '../src/music/expression.js';
 import {defaultBoard} from '../src/music/workshop.js';
 import {fitSound} from '../src/audio/fitSound.js';
+import {Fourier} from '../src/audio/Fourier.js';
 import {sequence,Renderer,RATE,voiceSpectrum,rampGain} from '../src/audio/synthesis.js';
 import {audition} from '../src/audio/performance.js';
 import {Loudness,LiveLevel,normalizedRenderer,PEAK_DB,TARGET} from '../src/audio/Loudness.js';
@@ -122,6 +123,65 @@ test('kit nudges move between staff positions, and mixing a second staff leaves 
   bad.events[0].expression.curve={from:'p',to:'f',a:0,b:2};
   assert.throws(()=>a.open(bad),/expression/);
   assert.deepEqual(render(sequence(a.getSnapshot())),original);
+});
+
+test('kit metals have independent attacks, sustained tails and non-looping stereo detail',()=>{
+  const a=blank('drums');
+  for(const bank of Object.keys(kits)){
+    a.setTone('kit',makeKit(bank));
+    const track=a.getSnapshot().track;
+    const note=midi=>listen(track,{},[midi]);
+    const ids=[42,44,46,49,51,53,56].map(midi=>voiceSpectrum(note(midi).notes[0])[0].drum.id);
+    assert.equal(new Set(ids).size,ids.length);
+    for(const midi of [46,49,51,53]){
+      const plan=note(midi),at=midi===49?3*RATE:RATE;
+      const [left,right]=new Renderer(plan).render(at,12000);
+      assert.ok(power(left)>1e-7,bank+' '+midi+' lost its tail');
+      assert.ok(left.every(Number.isFinite)&&right.every(Number.isFinite));
+      assert.ok(left.some((v,i)=>Math.abs(v-right[i])>.000001));
+      assert.ok(left.some((v,i)=>i>=8192&&Math.abs(v-left[i-8192])>1e-6));
+      const seek=render(plan,3011,at+3789);
+      assert.ok(seek.every((x,i)=>Math.abs(x-left[3789+i])<1e-7));
+      assert.equal(power(render(listen(track,{kitStroke:'choke'},[midi]),6000,RATE/4)),0);
+    }
+    assert.equal(power(render(note(42),3000,RATE)),0);
+  }
+});
+
+test('studio kick and toms keep their low attack without the old broadband hiss',()=>{
+  const track=blank('drums').getSnapshot().track;
+  const fft=new Fourier(2048);
+  for(const midi of [36,43,47,50]){
+    const x=render(listen(track,{},[midi]));
+    let high=0,total=0;
+    for(let j=0;j<15;j++){
+      fft.analyze(x,j*512);
+      for(let k=1;k<1024;k++){
+        const energy=fft.magnitude(k)**2;
+        total+=energy;
+        if(k*RATE/2048>5000)high+=energy;
+      }
+    }
+    assert.ok(total>0&&high/total<.001,midi+' treble fraction '+high/total);
+  }
+});
+
+test('drum edits change the spectrum and damping. Muting and polarity cancellation are silent',()=>{
+  const a=blank('drums');
+  const kit=makeKit();
+  const hit=(at=0)=>render(listen(a.getSnapshot().track,{},[49]),9600,at);
+  const open=power(hit(RATE));
+  kit[49].mute='cloth';a.setTone('kit',kit);
+  assert.ok(power(hit(RATE))<open*.01);
+  a.undo();
+  const before=hit();
+  kit[49].mute='open';kit[49].tune=5;a.setTone('kit',kit);
+  assert.ok(hit().some((x,i)=>Math.abs(x-before[i])>.0001));
+  const layer=a.getSnapshot().track.patch.layers[15];
+  a.setTone('layers',[layer]);
+  assert.ok(power(hit())>0);
+  a.setTone('layers',[layer,{...layer,invert:true}]);assert.equal(power(hit()),0);
+  a.setTone('layers',[{...layer,mute:true}]);assert.equal(power(hit()),0);
 });
 
 test('custom plucked contacts retain the recording, and sweeps release where strums overlap',()=>{

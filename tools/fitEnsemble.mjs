@@ -79,11 +79,6 @@ for(const {id,midi,style,key} of JSON.parse(readFileSync(root+'catalog.json'))){
     const group=bank[id]??={},note=group[midi]??={};
     note[style]={attack:clamp(attack,12,150),tail:clamp((tail-end)*5,40,500),harmonic,
       breath:round(clamp(spectra[0].bands.slice(6).reduce((a,b)=>a+b,0)/norm,.018,.65))};
-  }else if(id==='kit'){
-    const group=bank.drums??={};
-    const norm=Math.max(...spectra.flatMap(s=>s.bands),1e-7);
-    const modes=spectra[0].peaks.slice(0,12).map(([f,v])=>[f,Math.round(1000*v/norm)]);
-    group[key]={modes,bands:spectra.map(s=>s.bands.map(v=>Math.round(1000*v/norm))),tail:clamp(dur,40,2400)};
   }
 }
 mp3.free();
