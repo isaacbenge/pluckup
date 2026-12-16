@@ -1,5 +1,5 @@
 import {labelFor} from '../music/workshop.js';
-import {INSTRUMENTS} from '../music/definitions.js';
+import {builtins as INSTRUMENTS} from '../music/definitions.js';
 import {icon} from './icons.js';
 import {instrumentOptions} from './layout.js';
 import {Score} from './Score.js';

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 150">
+<defs><pattern id="grain" width="3" height="3" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".6" fill="#f2e5d1" opacity=".45"/></pattern></defs>
+<circle cx="150" cy="75" r="64" fill="#c86d3f"/><circle cx="150" cy="75" r="64" fill="url(#grain)"/>
+<g stroke="#3a3128" stroke-width="2" fill="#f2e5d1" stroke-linejoin="round" stroke-linecap="round">
+<path stroke-width="1" opacity=".5" d="M22 93h34m-23 4h14m164-38h52m-32 4h41M47 132h213m-172 4h137"/>
+<g transform="rotate(-20 150 75)">
+<path d="M25 68h250v14H25zM29 67v16m4 0V67m59 0v16m148 0V67m31 0v16"/><ellipse cx="61" cy="73" rx="14" ry="10"/><ellipse cx="61" cy="74" rx="6" ry="4" fill="#3a3128"/>
+<path d="M97 65h143m-110-4h86m-96 1v10m60-11v14m31-9v8" fill="none"/>
+<circle cx="95" cy="75" r="6"/><circle cx="95" cy="75" r="2" stroke-width="1"/><circle cx="110" cy="75" r="6"/><circle cx="110" cy="75" r="2" stroke-width="1"/><circle cx="125" cy="75" r="6"/><circle cx="125" cy="75" r="2" stroke-width="1"/><circle cx="140" cy="75" r="6"/><circle cx="140" cy="75" r="2" stroke-width="1"/><circle cx="155" cy="75" r="6"/><circle cx="155" cy="75" r="2" stroke-width="1"/><circle cx="182" cy="75" r="6"/><circle cx="182" cy="75" r="2" stroke-width="1"/><circle cx="197" cy="75" r="6"/><circle cx="197" cy="75" r="2" stroke-width="1"/><circle cx="212" cy="75" r="6"/><circle cx="212" cy="75" r="2" stroke-width="1"/><circle cx="227" cy="75" r="6"/><circle cx="227" cy="75" r="2" stroke-width="1"/><circle cx="242" cy="75" r="6"/><circle cx="242" cy="75" r="2" stroke-width="1"/>
+</g>
+</g></svg>

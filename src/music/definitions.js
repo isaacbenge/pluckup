@@ -1,3 +1,4 @@
+import {ensemble} from './ensemble.js';
 import {workshopTypes} from './workshop.js';
 export const PPQ = 960;
 export const DURATIONS = [
@@ -78,8 +79,9 @@ export const INSTRUMENTS = {
     defaults:{volume:100,attack:1,release:350,brightness:50,click:52,harmonics:36},
   },
 };
-export const instrumentInfo={...INSTRUMENTS,...workshopTypes};
-export const tuningFor=instrument=>instrumentInfo[instrument].family==='percussion'?[]:instrumentInfo[instrument].tuning??TUNING;
+export const builtins={...INSTRUMENTS,...ensemble};
+export const instrumentInfo={...builtins,...workshopTypes};
+export const tuningFor=instrument=>instrumentInfo[instrument].engine||instrumentInfo[instrument].family==='percussion'?[]:instrumentInfo[instrument].tuning??TUNING;
 export const canFret=(midi,string,tuning)=>Number.isInteger(string)&&string>=0&&string<tuning.length&&
   midi>=tuning[string]&&midi<=tuning[string]+MAX_FRET;
 export const previewPitch=instrument=>typeof instrument==='object'?instrument.board?.root??previewPitch(instrument.instrument):instrumentInfo[instrument].preview??60;

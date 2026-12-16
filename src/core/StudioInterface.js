@@ -1,6 +1,7 @@
 import ModelFactory from './ModelFactory.js';
 import Observer from './Observer.js';
 import ScoreWarehouse from './ScoreWarehouse.js';
+import {validateKit} from '../music/ensemble.js';
 import {Composition,Track,Note,Rest,ExpressionMark,InstrumentProfile,SoundBoard} from '../music/models.js';
 
 export default class StudioInterface {
@@ -30,7 +31,7 @@ export default class StudioInterface {
   selectTrack(id) { this.#warehouse.selectTrack(id); }
   removeTrack(id) { this.#warehouse.removeTrack(id); }
   mixTrack(id,key) { this.#warehouse.mixTrack(id,key); }
-  express(start,ids,patch) { this.#warehouse.express(start,ids,patch); }
+  express(start,ids,patch,hairpin) { this.#warehouse.express(start,ids,patch,hairpin); }
   setBar(bar,settings,only=false) { this.#warehouse.setBar(bar,settings,only); }
   copy(ids) { this.#clipboard=this.#warehouse.copy(ids);return this.#clipboard.length; }
   get canPaste() { return this.#clipboard.length>0; }
@@ -65,6 +66,10 @@ export default class StudioInterface {
   seek(tick) { this.#player.seek(tick,this.getSnapshot()); }
   loop() { this.#player.loop(); }
   setVolume(percent) { this.#player.setVolume(percent); }
+  previewKit(kit,midi) {
+    validateKit(kit);
+    return this.#player.preview([midi],{...this.#warehouse.getTrack(),kit});
+  }
   preview(midi,playing,pad) { return this.#player.preview(midi,this.#warehouse.getTrack(),playing,pad); }
   export(format,theme,onProgress) { return this.#exporter.render(this.getSnapshot(),format,theme,onProgress); }
   cancelExport() { this.#exporter.cancel(); }

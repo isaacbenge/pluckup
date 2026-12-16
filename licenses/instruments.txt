@@ -73,5 +73,15 @@ The library is distributed separately and can be replaced with a compatible
 module. See lamejs.txt, lgpl-3.0.txt and gpl-3.0.txt.
 MP4 multiplexing uses mp4-muxer. See mp4-muxer.txt.
 
+Ensemble measurements
+Philharmonia Orchestra sound samples. Flute, clarinet, French horn and trombone.
+https://philharmonia.co.uk/resources/sound-samples/
+MP3 distribution at https://github.com/skratchdot/philharmonia-samples
+Drum and cymbal measurements from the Tone.js audio collection.
+https://github.com/Tonejs/audio/tree/master/drum-samples
+https://github.com/Tonejs/audio/tree/master/berklee
+Only aggregate frequency, timing and level measurements are used in the engine.
+The original recordings are excluded from the application.
+
 Typography
 Bravura, DM Sans and Fraunces. See their license files in this folder.

@@ -4,7 +4,7 @@ import StudioInterface from '../src/core/StudioInterface.js';
 import {KEYS,atBar,barStart,barIndex,secondsAt,tickAt,spell,adjustment} from '../src/music/timeline.js';
 import {DURATIONS,PPQ,makePatch,tabPositions,INSTRUMENTS,METERS,stepMidi} from '../src/music/definitions.js';
 import {Note,Rest,Track} from '../src/music/models.js';
-import {Renderer,RATE,sequence,spectrum} from '../src/audio/synthesis.js';
+import {Renderer,RATE,sequence,spectrum,channelTrim} from '../src/audio/synthesis.js';
 import {Fourier} from '../src/audio/Fourier.js';
 import {audioFile} from '../src/export/audioFiles.js';
 import {Loudness,LiveLevel,normalizedRenderer,TARGET,PEAK_DB,MOMENTARY_MAX} from '../src/audio/Loudness.js';
@@ -407,7 +407,8 @@ test('dense fortissimo chords and 128 coherent copies stay within export and liv
     }
     const plan=sequence(api.getSnapshot());
     const normalized=normalizedRenderer(plan);
-    assert.ok(normalized.result.factor<.2);
+    // Total attenuation includes the fixed calibration before the meter.
+    assert.ok(normalized.result.factor*channelTrim(plan.notes[0].track)<.2);
     const meter=new Loudness();
     meter.add(normalized.render(0,plan.frames));
     const result=meter.result();

@@ -1,6 +1,6 @@
 import {sourceDots} from './sourceDetail.js';
 import {pitchRatio} from './performance.js';
-import {voiceSpectrum,envelope,sequence} from './synthesis.js';
+import {rampGain,voiceSpectrum,envelope,sequence} from './synthesis.js';
 import {clamp} from '../music/definitions.js';
 import {secondsAt,visibleBars} from '../music/timeline.js';
 
@@ -50,7 +50,7 @@ export function drawField(ctx, s, theme, first, last, left, right, top, bottom) 
         sourceDots(tone.detail,scale,(time,hz,strength)=>{
           const age=tone.offset+time,px=left+(e.start+age-from)*scale,py=y(hz);
           if(px<left||px>right||py<top||py>bottom||e.start+age>e.end)return;
-          const gain=Math.abs(envelope(tone,age,gate))*strength;
+          const gain=Math.abs(envelope(tone,age,gate))*strength*rampGain(e,age);
           if(gain<.000035)return;
           ctx.fillStyle=theme.bands[hz<310?0:hz<950?1:hz<2450?2:3];
           ctx.globalAlpha=clamp((Math.log10(gain)+4.5)*.26,.06,.82);
@@ -68,11 +68,11 @@ export function drawField(ctx, s, theme, first, last, left, right, top, bottom) 
       const band = tone.hz < 310 ? 0 : tone.hz < 950 ? 1 : tone.hz < 2450 ? 2 : 3;
       ctx.fillStyle = theme.bands[band];
       for (let i=begin;i<range;i+=1.7+random()*2.45) {
-        const volume = Math.abs(envelope(tone,tone.span?(i+Math.min(1,range-i)*.5)/scale:i/scale,gate));
+        const volume = Math.abs(envelope(tone,tone.span?(i+Math.min(1,range-i)*.5)/scale:i/scale,gate))*rampGain(e,i/scale);
         if (volume < .000035) continue;
         const energy = clamp((Math.log10(volume)+3.93)/2.86,0,1);
         const size = (.48+random()*.95+energy*.62)*clamp(height/146,.86,1.5);
-        const px = start+i, py = (tone.click||tone.fixed||e.playing.motion==='normal'?pos:y(tone.hz*pitchRatio(e,i/scale))) + (random()-.5)*2.25;
+        const px = start+i, py = (tone.click||tone.fixed||!e.air&&e.playing.motion==='normal'?pos:y(tone.hz*pitchRatio(e,i/scale))) + (random()-.5)*2.25;
         ctx.globalAlpha = Math.min(1,(.39+random()*.8)*energy);
         ctx.fillRect(px,py,size,size);
         ctx.globalAlpha = energy*.065;

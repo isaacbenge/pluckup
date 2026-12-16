@@ -1,8 +1,9 @@
 import {validateExpression} from './expression.js';
 import BaseModel from '../core/BaseModel.js';
+import {makeKit,validateKit} from './ensemble.js';
 import {validFrames} from './spectralFrames.js';
 import {families} from './workshop.js';
-import { MACROS, LAYER, instrumentInfo, INSTRUMENTS, MIDI, PPQ, canFret, TUNING, BASS_TUNING,
+import { MACROS, LAYER, instrumentInfo, builtins as INSTRUMENTS, MIDI, PPQ, canFret, TUNING, BASS_TUNING,
   duration, makeLayer, makePatch, defaultStaff } from './definitions.js';
 import {timeline,barStart,initialSettings,GRID} from './timeline.js';
 
@@ -50,6 +51,10 @@ export class Track extends Record {
     super(json, { instrument, muted:false, solo:false, humanize:null, take:0, patch: makePatch(instrument) });
     check((this.json.humanize===null||integer(this.json.humanize,0,100))&&integer(this.json.take,0,Number.MAX_SAFE_INTEGER),'Invalid take settings');
     check(typeof this.json.muted==='boolean' && typeof this.json.solo==='boolean','Invalid track mix settings');
+    if(instrument==='drums'){
+      if(!Object.hasOwn(json,'kit'))this.json.kit=makeKit();
+      validateKit(this.json.kit);
+    }else check(this.json.kit==null,'Unexpected drum settings');
     const patch = this.json.patch;
     for (const [key,[label,min,max]] of Object.entries(MACROS))
       check(integer(patch[key], min, max), 'Invalid ' + label);
@@ -62,12 +67,13 @@ export class Track extends Record {
     }
   }
   change(key, value) {
+    if(key==='kit'&&this.json.instrument==='drums'){validateKit(value);return {kit:value};}
     if(key==='humanize') return {humanize:value};
     if(key==='newTake') return {take:this.json.take+1};
     const {patch, instrument} = this.getJson();
     if (key === 'instrument') {
       check(Object.hasOwn(INSTRUMENTS,value),'Unknown instrument');
-      return {instrument: value, boardId:null, patch: makePatch(value)};
+      return {instrument: value, boardId:null,kit:value==='drums'?makeKit():null, patch: makePatch(value)};
     }
     if (key === 'reset') return {patch: makePatch(instrument)};
     if (key === 'sine') return {patch: {...patch, harmonics:1, layers:[makeLayer(1,false)], click:0,resonance:false}};
@@ -130,6 +136,7 @@ export class ExpressionMark extends Record {
     const {start,trackId,values}=this.json;
     check(typeof trackId==='string'&&trackId&&integer(start,0,Number.MAX_SAFE_INTEGER)&&start%GRID===0,'Invalid expression position');
     validateExpression(values);
+    check(!values.curve,'Hairpins require a note range');
     check(Object.keys(values).length,'Empty marking');
   }
 }

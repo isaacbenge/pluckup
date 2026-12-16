@@ -1,5 +1,6 @@
-import {controls,fields,baseline,stringed,atPosition,expressionPatch,levels,chordStrokes,pitchedMotions,describe} from '../music/expression.js';
-import {previewPitch,INSTRUMENTS,pitchName} from '../music/definitions.js';
+import {forFamily,controls,fields,baseline,atPosition,expressionPatch,levels,chordStrokes,pitchedMotions,describe} from '../music/expression.js';
+import {playableControl,pieceFor} from '../music/ensemble.js';
+import {instrumentInfo,previewPitch,builtins as INSTRUMENTS,pitchName} from '../music/definitions.js';
 import {barIndex,barStart,atTick} from '../music/timeline.js';
 import {safeText,labelFor} from '../music/workshop.js';
 import {icon} from './icons.js';
@@ -7,6 +8,7 @@ import {icon} from './icons.js';
 const hints={
   double:'A single note gains a fifth. Write two simultaneous notes for a specific interval.',
   alternate:'The first attack goes down. Following attacks switch direction together on this staff.',
+  reverseRake:'Three muted contacts from higher strings lead down into the written pitch.',
   rake:'Three muted contacts lead into the written pitch.',
   tremolo:'Repeats the pick about ten times per second.',
   hammer:'A softer note sounds above the written pitch inside its duration.',
@@ -31,11 +33,13 @@ export function expressionEditor(dialogs,s,selected,tick,hit) {
   const scopes=new Map();
   if(hit?.midi){
     if(selection.length>1&&selected.has(hit.id))scopes.set('selection',['Selection · '+selection.length+' notes',selection]);
-    scopes.set('note',['This note · '+pitchName(hit.midi),[hit]]);
+    scopes.set('note',['This note · '+(track.kit?pieceFor(hit.midi).label:pitchName(hit.midi)),[hit]]);
   }
   if(chord.length>1)scopes.set('chord',['Whole chord · '+chord.length+' notes',chord]);
   scopes.set('staff',['From here on this staff',null]);
-  const visible=fields.filter(k=>!controls[k].string||stringed(track.instrument));
+  const family=instrumentInfo[track.instrument].family;
+  const visible=fields.filter(k=>playableControl(controls[k],family));
+  const choices=Object.keys(levels).map(k=>`<option>${k}</option>`).join('');
   const bar=barIndex(timeline,tick);
   const beat=1+(tick-barStart(timeline,bar))/atTick(timeline,tick).beatTicks;
   dialogs.show('Dynamics & technique',`<form id="expressionForm" class="settings">
@@ -43,6 +47,13 @@ export function expressionEditor(dialogs,s,selected,tick,hit) {
     <label>Apply to<select name="scope">${[...scopes].map(([key,[label]])=>`<option value="${key}">${label}</option>`).join('')}</select></label>
     <p id="scopeHint"></p>
     <div id="quickDynamics" aria-label="Dynamic shortcuts">${Object.keys(levels).map(k=>`<button type="button" data-intensity="${k}">${k}</button>`).join('')}</div>
+    <div id="hairpin">
+      <button type="button" data-ramp="up" title="Crescendo" aria-label="Crescendo">&lt;</button>
+      <button type="button" data-ramp="down" title="Diminuendo" aria-label="Diminuendo">&gt;</button>
+      <select name="rise" aria-label="Starting dynamic">${choices}</select>
+      <span>to</span><select name="finish" aria-label="Ending dynamic">${choices}</select>
+      <button type="button" id="noRamp" title="Remove hairpin">Remove</button>
+    </div>
     <div class="expressionGrid">${visible.map(k=>`<label>${controls[k].label}<select name="${k}"></select></label>`).join('')}</div>
     <p id="soundHint" aria-live="polite"></p>
     <div class="exprActions">
@@ -54,26 +65,42 @@ export function expressionEditor(dialogs,s,selected,tick,hit) {
   const $=q=>body.querySelector(q);
   const form=$('form'),inputs=form.elements;
   if(!hit?.midi)inputs.scope.value='staff';
-  let targets,patch,inherited,original;
-  const values=()=>({...inherited,...expressionPatch(original,patch)});
+  let targets,patch,inherited,original,ramp;
+  const direction=()=>levels[inputs.rise.value]<levels[inputs.finish.value]?'up':'down';
+  const range=()=>ramp?{from:inputs.rise.value,to:inputs.finish.value}:ramp;
+  const grouped=v=>chordStrokes.includes(v.stroke)&&v.stroke!=='double'||['rollUp','rollDown'].includes(v.keyAction);
+  const values=()=>forFamily({...inherited,...expressionPatch(original,patch)},family);
   function sync(){
     const v=values();
     for(const b of body.querySelectorAll('[data-intensity]')) {
-      const chosen=v.dynamic===b.dataset.intensity&&inputs.dynamic.value!=='mixed';
+      const chosen=!(ramp||ramp===undefined&&original.curve)&&v.dynamic===b.dataset.intensity&&inputs.dynamic.value!=='mixed';
       b.setAttribute('aria-pressed',String(chosen));
     }
     if(inputs.interval)inputs.interval.disabled=!pitchedMotions.includes(v.motion);
-    const needsChord=chordStrokes.includes(v.stroke)&&v.stroke!=='double';
-    const msg=needsChord?'Use simultaneous notes for this stroke. Down goes low to high, up goes high to low.':
-      hints[v.motion]||hints[v.stroke]||hints[v.touch]||'';
-    $('#soundHint').textContent=msg||('Preview · '+describe(v,true));
-    $('#applyExpression').disabled=!Object.keys(patch).length;
+    const example=grouped(v)&&(targets??chord).filter(e=>e.start===(targets?.[0]?.start??tick)).length<2;
+    const hint=v.stroke.startsWith('sweep')?'Sweep releases each string before the next.':
+      v.stroke.startsWith('strum')?'Strum lets all the strings ring together.':'Roll spreads the chord in pitch order.';
+    const guidance=v.keyAction==='silent'?'Hold this key silently and play a second note while it is held to hear the resonance.':
+      v.pedal==='sostenuto'?'On a staff, catches the chord sounding here and lets later notes release normally.':
+      v.kitStroke==='choke'?'Stops the sound after a short attack. Closing the hi-hat also cuts off an open hat.':'';
+    const msg=grouped(v)?hint+(example?' Preview uses a sample chord. Write simultaneous notes to hear this in the score.':''):
+      guidance||hints[v.motion]||hints[v.stroke]||hints[v.touch]||'';
+    const equal=ramp&&inputs.rise.value===inputs.finish.value;
+    $('#hairpin').hidden=!targets;
+    for(const b of body.querySelectorAll('[data-ramp]'))b.setAttribute('aria-pressed',String(!!(ramp||ramp===undefined&&original.curve)&&!equal&&direction()===b.dataset.ramp));
+    $('#noRamp').disabled=!ramp&&!targets?.some(e=>e.expression.curve);
+    $('#soundHint').textContent=equal?'Choose different start and end dynamics.':msg||(ramp?'Change the level across the selected notes. The next note follows its staff marking.':'Preview · '+describe(v,true));
+    $('#applyExpression').disabled=!!equal||(!Object.keys(patch).length&&ramp===undefined);
   }
   function load(){
     targets=scopes.get(inputs.scope.value)[1];
     inherited=atPosition(marks,(targets?targets[0].start:tick-1));
     original=targets?targets[0].expression:mark?.values??{};
     patch={};
+    ramp=undefined;
+    const active=original.curve;
+    inputs.rise.value=active?.from??'p';inputs.finish.value=active?.to??'f';
+    // Preserve the original placement within a longer hairpin on unrelated edits.
     for(const k of visible){
       const {items}=controls[k];
       const mixed=targets?.some(e=>e.expression[k]!==original[k]);
@@ -95,10 +122,12 @@ export function expressionEditor(dialogs,s,selected,tick,hit) {
   inputs.scope.onchange=load;
   for(const k of visible)inputs[k].onchange=()=>{
     const value=inputs[k].value;
+    if(k==='dynamic')ramp=null;
     if(value==='mixed')delete patch[k];else patch[k]=value||null;
-    if(k==='stroke'&&chordStrokes.includes(value)&&inputs.scope.value==='note'&&chord.length>1){
-      const saved=patch;
-      inputs.scope.value='chord';load();patch=saved;
+    if(((k==='stroke'&&chordStrokes.includes(value))||(k==='keyAction'&&value.startsWith('roll'))||(k==='touch'&&value==='choke'))&&inputs.scope.value==='note'&&chord.length>1){
+      const saved=patch,prior=range();
+      inputs.scope.value='chord';load();patch=saved;ramp=prior;
+      if(prior){inputs.rise.value=prior.from;inputs.finish.value=prior.to;}
       for(const [key,v] of Object.entries(patch))inputs[key].value=v??'';
     }
     sync();
@@ -106,18 +135,30 @@ export function expressionEditor(dialogs,s,selected,tick,hit) {
   for(const b of body.querySelectorAll('[data-intensity]'))b.onclick=()=>{
     inputs.dynamic.value=b.dataset.intensity;inputs.dynamic.onchange();
   };
+  for(const b of body.querySelectorAll('[data-ramp]'))b.onclick=()=>{
+    if(inputs.rise.value===inputs.finish.value){inputs.rise.value='p';inputs.finish.value='f';}
+    if(direction()!==b.dataset.ramp)[inputs.rise.value,inputs.finish.value]=[inputs.finish.value,inputs.rise.value];
+    ramp=true;sync();
+  };
+  inputs.rise.onchange=inputs.finish.onchange=()=>{ramp=true;sync();};
+  $('#noRamp').onclick=()=>{ramp=null;sync();};
   const apply=changes=>{
-    api.express(tick,targets?new Set(targets.map(e=>e.id)):null,changes);
+    api.express(tick,targets?new Set(targets.map(e=>e.id)):null,changes,targets&&changes?range():undefined);
     dialog.close();
   };
   $('#removeExpression').onclick=()=>apply(null);
-  $('#resetExpression').onclick=()=>apply(baseline);
+  $('#resetExpression').onclick=()=>apply(Object.fromEntries(visible.map(k=>[k,baseline[k]])));
   $('#hearExpression').onclick=()=>{
     const v=values();
     const pitch=hit?.midi??chord[0]?.midi??previewPitch(track);
     const group=targets?targets.filter(e=>e.start===targets[0].start):chord;
     const pitches=group.length?group.map(e=>e.midi):[pitch];
-    if(!group.length&&chordStrokes.includes(v.stroke)&&v.stroke!=='double')pitches.push(pitch+4,pitch+7);
+    if(group.length<2&&grouped(v)){
+      const base=Math.min(pitch,90);
+      pitches.splice(0,1,base,base+4,base+7,base+12);
+    }
+    if(ramp)v.curve={...range(),a:0,b:1};
+    if(ramp===null)delete v.curve;
     api.preview(pitches,v,hit?.pad);
   };
   form.onsubmit=e=>{e.preventDefault();if(!$('#applyExpression').disabled)apply(patch);};

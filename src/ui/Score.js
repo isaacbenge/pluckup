@@ -1,5 +1,6 @@
-import {describe,atPosition,baseline,stringed,controls} from '../music/expression.js';
-import {PPQ,MIDI,tuningFor,clamp,duration,pitchName,staffStep,stepMidi,defaultStaff} from '../music/definitions.js';
+import {describe,atPosition,baseline,levels,controls} from '../music/expression.js';
+import {pieceFor,drumOnLine,playableControl} from '../music/ensemble.js';
+import {instrumentInfo,PPQ,MIDI,tuningFor,clamp,duration,pitchName,staffStep,stepMidi,defaultStaff} from '../music/definitions.js';
 import {atTick,barIndex,barStart,visibleBars,signatureSteps,keyInfo,adjustment,spell,GRID} from '../music/timeline.js';
 
 export function surface(canvas) {
@@ -32,7 +33,7 @@ export class Score {
     return this.labelsAt?.find(m=>x>=m.x&&x<m.end&&Math.abs(y-m.y)<9);
   }
   hit(x,y,draw=false) {
-    let best = draw ? Math.min(10,this.g*.84) : 16;
+    let best = draw&&this.instrument==='drums'?this.drumGap*.72:draw ? Math.min(10,this.g*.84) : 16;
     let found;
     for (const item of this.hits) {
       const dist = Math.hypot(x-item.x,y-item.y);
@@ -57,6 +58,11 @@ export class Score {
   target(x,y,mode) {
     const {length,tab,rest,acc,fret} = mode;
     const start = this.time(x,Math.min(duration(length).ticks,PPQ));
+    if(this.instrument==='drums'){
+      const line=Math.round((this.base[0]-y)/this.drumGap);
+      const drum=drumOnLine(line);
+      return {start,duration:length,staff:0,...(rest?{type:'rest'}:{type:'note',midi:drum.midi})};
+    }
     let staff = Number(y >= this.mid);
     if (rest) return {type:'rest',start,duration:length,staff:tab?Number(y<this.mid):staff};
     if (tab&&this.tuning.length) {
@@ -86,6 +92,7 @@ export class Score {
     this.map=s.timeline;
     this.first=clamp(this.first,0,s.totalTicks-GRID);
     const initial=atTick(this.map,this.first);
+    const kit=this.instrument==='drums';
     const marks=signatureSteps(initial.key);
     const mid = this.mid = (h+31)/2;
     const g = this.g = Math.min(w/32,clamp(((this.layoutHeight||h)-37)/21,5.3,13.5));
@@ -120,11 +127,13 @@ export class Score {
     const beat = this.beatWidth = (available-extra)*PPQ/this.span;
     const inset = Math.min(g*1.65,beat*.32);
     this.base = [mid-2.35*g,mid+6.35*g];
+    this.drumGap=Math.max(2,Math.min(g*.91,(h-80)/14));
+    if(kit)this.base=[mid+5*this.drumGap];
     this.stringGap = Math.min(g*1.95,(h-72)/6);
     this.tabTop = mid-(this.tuning.length*.5-.2)*this.stringGap;
     this.hits = [];
-    const y1 = tab ? this.tabTop : this.base[0]-g*4;
-    const y2 = tab ? this.tabTop+(this.tuning.length-1)*this.stringGap : this.base[1];
+    const y1 = tab ? this.tabTop : this.base[0]-(kit?this.drumGap*8:g*4);
+    const y2 = tab ? this.tabTop+(this.tuning.length-1)*this.stringGap : kit?this.base[0]:this.base[1];
     const staffLeft = Math.max(21,Math.round(2.6*g));
     const lineTo = (x,y,xx,yy,color=ink,width=1) => {
       c.beginPath(); c.strokeStyle=color;c.lineWidth=width;c.moveTo(x,y);c.lineTo(xx,yy);c.stroke();
@@ -165,28 +174,30 @@ export class Score {
       for (let i=0;i<3;i++) label('TAB'[i],49,mid+g*(i*1.55-1.95),g*1.55,ink,800);
     } else {
       for (const [staff,base] of this.base.entries()) {
-        for (let i=0;i<5;i++) lineTo(staffLeft,base-i*g,right,base-i*g,sub,.95);
-        glyph(staff?0xe062:0xe050,staffLeft+1.9*g,base-(staff?3:1)*g);
+        const spacing=kit?this.drumGap*2:g;
+        for (let i=0;i<5;i++) lineTo(staffLeft,base-i*spacing,right,base-i*spacing,sub,.95);
+        glyph(kit?0xe069:staff?0xe062:0xe050,staffLeft+1.9*g,base-(kit?2:staff?3:1)*spacing);
         const keyMarks=(x,count,sharp,natural=false)=>{
+          if(kit)return;
           const offsets=sharp?[8,5,9,6,3,7,4]:[4,7,3,6,2,5,1];
           for(let i=0;i<count;i++) glyph(natural?0xe261:sharp?0xe262:0xe260,x+i*.87*g,
             base-(offsets[i]-(staff?2:0))*g/2,ink,g*3.3);
         };
         keyMarks(staffLeft+4.05*g,marks.length,keyInfo(initial.key).fifths>0);
         const number=n=>String(n).split('').map(v=>String.fromCodePoint(0xe080+Number(v))).join('');
-        glyph(number(initial.beats),left-g*2.6,base-3*g);
-        glyph(number(initial.unit),left-g*2.6,base-g);
+        glyph(number(initial.beats),left-g*2.6,base-3*spacing);
+        glyph(number(initial.unit),left-g*2.6,base-spacing);
         for(const sig of this.signatures) {
           const x=this.x(sig.start)-sig.width-inset+g;
           keyMarks(x,sig.count,sig.fifths>0,sig.natural);
           if(sig.meter) {
             const center=x+g*(sig.count*.87+(sig.settings.beats>9?.93:.58));
-            glyph(number(sig.settings.beats),center,base-3*g,ink,g*3.7);
-            glyph(number(sig.settings.unit),center,base-g,ink,g*3.7);
+            glyph(number(sig.settings.beats),center,base-3*spacing,ink,g*3.7);
+            glyph(number(sig.settings.unit),center,base-spacing,ink,g*3.7);
           }
         }
       }
-      glyph(0xe000,staffLeft-3,y2,ink,y2-y1,'right');
+      if(!kit)glyph(0xe000,staffLeft-3,y2,ink,y2-y1,'right');
       lineTo(staffLeft,y1,staffLeft,y2,ink,1.2);
     }
     lineTo(right,y1,right,y2,ink,this.last === s.totalTicks?3:1);
@@ -196,6 +207,14 @@ export class Score {
     const beams = [[],[]];
     const occupied = new Set();
     const rhythms = new Set();
+    const addStem=(lane,entry,preview)=>{
+      const last=beams[lane].at(-1),{start,d}=entry;
+      if(!preview&&last&&d.flags&&last.d.flags===d.flags&&last.start+last.d.ticks===start&&
+        barIndex(this.map,start)===barIndex(this.map,last.start)&&Math.floor(start/PPQ)===Math.floor(last.start/PPQ)){
+        entry.prev=last;last.next=entry;
+      }
+      beams[lane].push(entry);
+    };
     for (const e of shown) {
       const preview = ghost===e;
       const d = duration(e.duration);
@@ -204,7 +223,9 @@ export class Score {
       const spelling=e.midi?spell(e.midi,atTick(this.map,e.start).key,e.flat):null;
       const x = this.x(Math.max(e.start,this.first));
       let y;
-      if (e.type==='rest') y = tab ? (e.staff?y1-1.8*g:y2+1.7*g) : this.base[e.staff]-g*(e.duration==='whole'?3:2);
+      const drum=kit&&e.midi?pieceFor(e.midi):null;
+      if(kit)y=this.base[0]-(drum?.line??4)*this.drumGap;
+      else if (e.type==='rest') y = tab ? (e.staff?y1-1.8*g:y2+1.7*g) : this.base[e.staff]-g*(e.duration==='whole'?3:2);
       else if (tab) y = y1+(e.tab?.string ?? e.string ?? 0)*this.stringGap;
       else y = this.y(e,spelling.step);
       if (e.start < this.first) {
@@ -215,7 +236,7 @@ export class Score {
       if (preview) c.globalAlpha=.55;
       else {
         this.hits.push({x,y,e});
-        occupied.add(barIndex(this.map,e.start)+'-'+e.staff);
+        occupied.add(barIndex(this.map,e.start)+'-'+(kit?0:e.staff));
       }
       if (selected) {
         c.fillStyle=this.theme.warm;c.beginPath();c.arc(x,y,g*1.13,0,Math.PI*2);c.fill();
@@ -223,6 +244,15 @@ export class Score {
       }
       if (e.type==='rest') {
         glyph(d.rest,x,y,color);
+      } else if (drum) {
+        if(drum.line>=10)for(let l=10;l<=drum.line;l+=2){
+          const yy=this.base[0]-l*this.drumGap;
+          lineTo(x-g,yy,x+g,yy,sub,1);
+        }
+        glyph(drum.cross?0xe0a9:d.ticks>=2*PPQ?0xe0a3:0xe0a4,x,y,color);
+        // Independent beams for the upper cymbals and lower drum voices.
+        const down=drum.line<6;
+        if(d.ticks<4*PPQ)addStem(+down,{x,y,down,d,color,start:e.start},preview);
       } else if (tab) {
         const fret = e.tab?.fret ?? (preview?mode.fret:null);
         c.fillStyle=paper;c.fillRect(x-10,y-g*.76,20,g*1.52);
@@ -241,14 +271,7 @@ export class Score {
         glyph(d.id==='breve'?0xe0a0:d.id==='whole'?0xe0a2:d.id==='half'?0xe0a3:0xe0a4,x,y,color);
         if (d.ticks<4*PPQ) {
           const down = y<=base-2*g;
-          const entry={x,y,down,d,color,start:e.start};
-          const last=beams[e.staff].at(-1);
-          if (!preview && last && d.flags && last.d.flags && last.start+last.d.ticks===e.start &&
-            barIndex(this.map,e.start)===barIndex(this.map,last.start) &&
-            Math.floor(e.start/PPQ)===Math.floor(last.start/PPQ) && last.d.flags===d.flags) {
-            entry.prev=last; last.next=entry;
-          }
-          beams[e.staff].push(entry);
+          addStem(e.staff,{x,y,down,d,color,start:e.start},preview);
         }
         if (barIndex(this.map,e.start)!==barIndex(this.map,e.end-1)) {
           c.beginPath();c.strokeStyle=color;c.lineWidth=1.5;c.moveTo(x+g,y+g);
@@ -264,8 +287,9 @@ export class Score {
         const group=[first];
         while (group.at(-1).next) group.push(group.at(-1).next);
         const direction = first.down ? 1 : -1;
-        const y = (first.down?Math.max:Math.min)(...group.map(item=>item.y))+
-          direction*g*(3.25+Math.max(0,first.d.flags-2)*.55);
+        const edge=(first.down?Math.max:Math.min)(...group.map(item=>item.y));
+        const end=edge+direction*g*(3.25+Math.max(0,first.d.flags-2)*.55);
+        const y=kit?clamp(end,Math.min(48,edge-g),Math.max(h-31,edge+g)):end;
         const stemX = item => item.x-direction*g*.53;
         for (const note of group) lineTo(stemX(note),note.y,stemX(note),y,note.color,g*.125);
         if (group.length===1 && first.d.flags) {
@@ -280,8 +304,26 @@ export class Score {
     }
     this.labelsAt=[];
     const trackMarks=s.markings.get(this.trackId);
-    const strings=stringed(this.instrument);
-    const visible=values=>Object.fromEntries(Object.entries(values).filter(([k])=>strings||!controls[k].string));
+    const family=instrumentInfo[this.instrument].family;
+    const visible=values=>Object.fromEntries(Object.entries(values).filter(([k])=>controls[k]&&playableControl(controls[k],family)));
+    const drawn=new Set();
+    const curves=s.rows.get(this.trackId).filter(e=>e.expression?.curve);
+    for(let i=0;i<curves.length;i++){
+      const e=curves[i],{from,to,a,b}=e.expression.curve;
+      if(drawn.has(e.start))continue;
+      drawn.add(e.start);
+      let j=i+1;
+      while(curves[j]?.start===e.start)j++;
+      const next=curves[j],v=next?.expression.curve;
+      const join=v&&v.from===from&&v.to===to&&v.a>a;
+      const end=join?next.start:e.end;
+      if(e.start>=this.last||end<=this.first||a===1)continue;
+      const x1=this.x(Math.max(e.start,this.first)),x2=this.x(Math.min(end,this.last)),y=h-24;
+      const wide=t=>.5+4*(levels[from]<levels[to]?t:1-t);
+      for(const sign of [-1,1])lineTo(x1,y+sign*wide(a),x2,y+sign*wide(join?v.a:b),rust,1.2);
+      if(!a&&e.start>=this.first)label(from,x1-13,y,11,rust,800);
+      if((join?v.a:b)===1&&end<=this.last)label(to,Math.min(w-12,x2+11),y,11,rust,800);
+    }
     const drawLabels=(items,y,color,staff)=>{
       c.font='700 11px DM';
       c.textAlign='left';c.textBaseline='middle';
@@ -320,10 +362,10 @@ export class Score {
     drawLabels(flags,39,blue,true);
     drawLabels(local,h-11,rust,false);
     if (!tab && !ghost) {
-      for (const {bar,start:t,end} of this.bars) for(let staff=0;staff<2;staff++) {
+      for (const {bar,start:t,end} of this.bars) for(let staff=0;staff<this.base.length;staff++) {
         if (t>=this.first && !occupied.has(bar+'-'+staff) &&
           !shown.some(e=>e.staff===staff && e.start<t && e.end>t))
-          glyph(0xe4e3,this.x((t+Math.min(this.last,end))/2)-inset,this.base[staff]-3*g,sub);
+          glyph(0xe4e3,this.x((t+Math.min(this.last,end))/2)-inset,this.base[staff]-(kit?6*this.drumGap:3*g),sub);
       }
     }
   }

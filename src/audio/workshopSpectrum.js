@@ -6,7 +6,7 @@ import {Fourier} from './Fourier.js';
 // Cache a random-phase sum of sines per octave. Sample different sections
 // of each band per contact so a long scrape doesn't whistle or loop.
 const textures=new Map();
-function textureBand(index) {
+export function textureBand(index) {
   if(textures.has(index))return textures.get(index);
   const size=8192,fft=new Fourier(size),random=randomFor('band'+index);
   const low=Math.ceil(42*2**index*size/48000);

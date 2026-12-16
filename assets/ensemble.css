@@ -1,0 +1,42 @@
+#kitSettings{width:100%;margin-bottom:7px;color:var(--burnt)}
+#playPads.drumPads{grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:3px}
+#playPads.drumPads button{padding:1px 2px;line-height:1;white-space:nowrap}
+#playPads.drumPads button:nth-child(7n+1),#playPads.drumPads button:nth-child(7n+2){background:var(--cream)}
+#playPads.drumPads button:active{background:var(--rust)}
+#hairpin,.kitActions,.banks{display:flex;align-items:center;gap:6px}
+#hairpin{flex-wrap:wrap}
+#hairpin select{width:76px;margin:0}
+#hairpin [data-ramp]{font:italic 26px Georgia;width:50px;line-height:1}
+#hairpin #noRamp{margin-left:auto;font-size:12px}
+#hairpin [aria-pressed=true],#kitForm [aria-pressed=true]{color:var(--paper);background:var(--burnt)}
+.kitBody{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.banks button,.pieces button,#hairpin [data-ramp]{border:1px solid var(--line);border-radius:6px}
+.banks button{flex:1;height:auto;padding:9px 5px}
+.pieces{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.pieces button{height:auto;justify-content:flex-start;gap:9px;font-size:14px}
+.pieces small{font:11px var(--mono);opacity:.76}
+.gear{display:grid;gap:10px;padding:13px 17px;background:var(--cream);border-radius:9px;min-width:0}
+.gear .sectionLabel{justify-content:space-between}
+.gear h3{font:600 21px Fraunces}
+.gear output{float:right;font:12px var(--mono)}
+.gear input[type=range]{display:block;width:100%;margin:11px 0 4px;--tint:var(--rust);--track:var(--line)}
+.gear #gear-level{--tint:var(--purple)}
+.gear #gear-pan{--tint:var(--blue)}
+.kitActions{justify-content:flex-end}
+@media(min-width:671px) and (max-height:760px){
+ #kitForm{gap:12px}
+ .gear{gap:7px;padding:10px 14px}
+ .gear label select{height:33px;margin-top:3px}
+ .gear input[type=range]{margin:9px 0 2px}
+ #expressionForm{gap:10px}
+ #expressionForm .expressionGrid{gap:9px}
+ #expressionForm label select{height:34px;margin-top:4px}
+}
+@media(max-width:670px){
+  .kitBody{grid-template-columns:1fr;gap:10px}
+  .pieces{grid-template-columns:repeat(3,1fr)}
+  .pieces button,.banks button{font-size:12px;padding:7px 2px;justify-content:center}
+  .pieces small{display:none}
+  #hairpin [data-ramp]{width:34px}
+  #hairpin select{width:65px;padding:0 4px}
+}

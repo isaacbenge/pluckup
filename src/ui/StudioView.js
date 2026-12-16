@@ -3,6 +3,8 @@ import {layout,meterValue} from './layout.js';
 import {icon} from './icons.js';
 import {expressionEditor} from './ExpressionEditor.js';
 import {humanAmount,describe,stringed} from '../music/expression.js';
+import {pieces,pieceFor} from '../music/ensemble.js';
+import {kitEditor} from './KitEditor.js';
 import WorkshopView from './WorkshopView.js';
 import {padPitch,safeText,labelFor} from '../music/workshop.js';
 import StaffList from './StaffList.js';
@@ -10,7 +12,7 @@ import {zooms} from './Score.js';
 import {colors,keyboard,Monitor} from './Monitor.js';
 import {Dialogs,download} from './Dialogs.js';
 import {DEFAULT_MONITOR} from '../audio/Loudness.js';
-import {PPQ,INSTRUMENTS,MACROS,TEMPO,DURATIONS,duration,pitchName,clamp,defaultStaff,previewPitch} from '../music/definitions.js';
+import {PPQ,builtins as INSTRUMENTS,MACROS,TEMPO,DURATIONS,duration,pitchName,clamp,defaultStaff,previewPitch,tuningFor} from '../music/definitions.js';
 
 const $=id=>document.getElementById(id);
 const all=selector=>document.querySelectorAll(selector);
@@ -78,11 +80,12 @@ export default class StudioView {
     select.value=track.instrument;
     const piano=INSTRUMENTS[track.instrument]?.family==='struck';
     const path='./assets/'+(track.board?'workshop':track.instrument)+'.svg';
+    $('kitSettings').hidden=!track.kit;
     $('workshopSettings').textContent=track.board?'Edit instrument & pads':'Instrument Workshop';
     if(changed||!track.board)this.padsVisible=false;
     this.showPads();
     if ($('illustration').getAttribute('src')!==path) $('illustration').src=path;
-    $('instrumentLabel').innerHTML=icon(piano?'keyboard':'guitar')+safeText(label);
+    $('instrumentLabel').innerHTML=icon(piano?'keyboard':INSTRUMENTS[track.instrument]?.engine?'volume':'guitar')+safeText(label);
     for(const input of all('[data-macro]')) {
       const key=input.dataset.macro,v=track.patch[key];
       input.value=v;
@@ -96,16 +99,19 @@ export default class StudioView {
     $('humanizeLabel').hidden=$('newTake').hidden=!track.patch.resonance;
     $('newTake').disabled=!amount;
     $('newTake').textContent='New take';
-    $('takeSource').textContent='Take '+(track.take+1)+' · '+(stringed(track.instrument)?'Measured pluck variation':track.board?'Strike variation':'Key touch variation');
+    $('takeSource').textContent='Take '+(track.take+1)+' · '+(stringed(track.instrument)?'Measured pluck variation':track.kit||track.board?'Strike variation':piano?'Key touch variation':'Breath variation');
     this.updateTools();
     this.redraw(false,snapshot.focusOnly);
   }
   showPads(){
-    const b=this.s.track.board,on=this.padsVisible&&b;
+    const {board:b,kit}=this.s.track,on=!!(kit||this.padsVisible&&b);
+    $('playPads').classList.toggle('drumPads',!!kit);
     $('padSwitch').hidden=!b;$('padSwitch').textContent=on?'Keys':'Pads';
     $('playPads').hidden=!on;
     $('keys').hidden=$('lower').hidden=$('higher').hidden=!!on;
-    if(on)$('playPads').innerHTML=b.pads.map((p,i)=>
+    if(kit)$('playPads').innerHTML=pieces.map(p=>
+      `<button data-drum="${p.midi}" title="${p.label} · MIDI ${p.midi} · Shift to layer"><span>${p.label}</span></button>`).join('');
+    else if(on)$('playPads').innerHTML=b.pads.map((p,i)=>
       `<button data-pad="${i}"><span>${safeText(p.label)}</span><small>${pitchName(padPitch(b,i))}</small></button>`).join('');
     else if($('keys').clientWidth)this.octave=keyboard($('keys'),this.octave);
   }
@@ -217,12 +223,15 @@ export default class StudioView {
       b.firstElementChild.textContent=m.rest?d.rest:d.note;
     }
     for(const b of all('[data-acc]')) press(b,m.acc===+b.dataset.acc);
-    $('accidentals').hidden=m.tab;
-    $('frets').hidden=!m.tab;
+    const fretted=this.s.tracks.some(t=>tuningFor(t.instrument).length);
+    const useTab=m.tab&&!!tuningFor(this.s.track.instrument).length;
+    $('tab').disabled=!fretted;
+    $('accidentals').hidden=useTab||!!this.s.track.kit;
+    $('frets').hidden=!useTab;
     for(const sc of this.staffs.scores.values())
       press(sc.row.querySelector('[data-action=settings]'),sc===this.score&&!this.el.classList.contains('closed'));
     press($('rest'),m.rest);
-    press($('score'),!m.tab);press($('tab'),m.tab);
+    press($('score'),!m.tab||!fretted);press($('tab'),m.tab&&fretted);
     for (const id of ['spectrum','wave','fft']) press($(id),this.monitor.mode===id);
     $('staffList').style.setProperty('--cursor',m.tool==='draw'?'crosshair':m.tool==='erase'?'cell':'default');
   }
@@ -250,7 +259,7 @@ export default class StudioView {
     $('zoom').textContent=score.zoom*100+'%';
     $('out').disabled=score.zoom===zooms[0];$('in').disabled=score.zoom===zooms.at(-1);
     if(!focusOnly&&!this.el.classList.contains('folded')) this.monitor.draw(s,score.first,score.last);
-    if(resize&&!this.padsVisible) this.octave=keyboard($('keys'),this.octave);
+    if(resize&&!$('keys').hidden) this.octave=keyboard($('keys'),this.octave);
     this.heads();
   }
   heads() {
@@ -350,7 +359,7 @@ export default class StudioView {
     const save=()=>download(this.s.song.title+'.pluck.json',new Blob([JSON.stringify(api.save())],{type:'application/json'}));
     const setTab=tab=>{
       m.tab=tab;this.updateTools();this.redraw();
-      if(tab&&this.s.events.some(e=>e.type==='note'&&!e.tab)) this.toast('× marks pitches outside the available strings on a staff.');
+      if(tab&&this.s.tracks.some(t=>tuningFor(t.instrument).length&&this.s.rows.get(t.id).some(e=>e.type==='note'&&!e.tab))) this.toast('× marks pitches outside the available strings on a staff.');
     };
     const closePanel=()=>{this.el.classList.add('closed');this.updateTools();};
     const appended=()=>this.page(barStart(this.s.timeline,this.s.song.bars-1),true);
@@ -390,6 +399,7 @@ export default class StudioView {
         this.score.row.scrollIntoView({block:'nearest'});
         this.score.canvas.focus({preventScroll:true});
       },()=>this.workshop(true)),
+      kitSettings:()=>kitEditor(dialogs,this.s.track),
       workshopSettings:()=>this.workshop(false),
       padSwitch:()=>{this.padsVisible=!this.padsVisible;this.showPads();},
       hidePanel:closePanel,score:()=>setTab(false),tab:()=>setTab(true),
@@ -462,6 +472,7 @@ export default class StudioView {
           }
           this.updateTools();
         }
+        if(b.dataset.drum)this.piano(+b.dataset.drum,e.shiftKey);
         if(b.dataset.pad!==undefined&&this.s.track.board) {
           const index=+b.dataset.pad;
           this.piano(padPitch(this.s.track.board,index),e.shiftKey,index);
@@ -522,7 +533,7 @@ export default class StudioView {
     const {mode:m,api}=this;
     if(m.tool!=='draw'||this.transport.playing) {api.preview(midi,undefined,pad);return;}
     const start=Math.round(this.transport.tick/GRID)*GRID;
-    const timing={start,duration:m.length,staff:defaultStaff(midi)};
+    const timing={start,duration:m.length,staff:this.s.track.kit?0:defaultStaff(midi)};
     m.selected=new Set([api.place(m.rest?{...timing,type:'rest'}:{...timing,type:'note',midi,...(pad==null?{}:{pad})})]);
     if(!m.rest) api.preview(midi,this.selected()?.playing,pad);
     const next=start+(hold?0:duration(m.length).ticks);
@@ -569,7 +580,7 @@ export default class StudioView {
       hint.hidden=!target&&!hover;
       const item=target||hover;
       if(item) {
-        hint.textContent=(item.midi?pitchName(item.midi):'Rest')+' · '+item.duration+(item.pad!=null?' · '+this.s.tracks.find(t=>t.id===sc.trackId).board.pads[item.pad].label:'')+(item.playing&&describe(item.playing)!=='ord.'?' · '+describe(item.playing):'');
+        hint.textContent=(item.midi?sc.instrument==='drums'?pieceFor(item.midi).label:pitchName(item.midi):'Rest')+' · '+item.duration+(item.pad!=null?' · '+this.s.tracks.find(t=>t.id===sc.trackId).board.pads[item.pad].label:'')+(item.playing&&describe(item.playing)!=='ord.'?' · '+describe(item.playing):'');
         hint.style.left=clamp(x,60,sc.canvas.clientWidth-60)+'px';hint.style.top=Math.max(25,y-24)+'px';
       }
     });
@@ -627,7 +638,7 @@ export default class StudioView {
         else {m.selected=drag.base;api.seek(sc.time(x,Math.min(PPQ,duration(m.length).ticks)));}
       } else if(drag.moved) {
         const target=ghost(x,y),hit=drag.hit;
-        if(m.selected.size>1) this.editSelection({ticks:target.start-hit.start,semitones:hit.midi?target.midi-hit.midi:0});
+        if(m.selected.size>1) this.editSelection({ticks:target.start-hit.start,semitones:!hit.midi?0:this.s.track.kit?pieceFor(target.midi).line-pieceFor(hit.midi).line:target.midi-hit.midi});
         else api.place(target,hit.id);
         if(target.midi) api.preview(target.midi,this.selected()?.playing,hit.pad);
       } else if(m.tool==='select') m.selected=new Set([drag.hit.id]);

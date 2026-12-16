@@ -1,5 +1,5 @@
 import {initialSettings,fields} from '../music/timeline.js';
-import {LAYER,MACROS,TEMPO,INSTRUMENTS,previewPitch,pitchName} from '../music/definitions.js';
+import {LAYER,MACROS,TEMPO,builtins as INSTRUMENTS,previewPitch,pitchName} from '../music/definitions.js';
 import {spectrum,component,limit} from '../audio/synthesis.js';
 import {button,keyOptions,meterOptions,meterValue} from './layout.js';
 import {safeText} from '../music/workshop.js';
@@ -33,6 +33,7 @@ export class Dialogs {
     this.dialog.classList.toggle('wide',wide);
     this.body.innerHTML=content;
     if(!this.dialog.open) this.dialog.showModal();
+    this.dialog.scrollTop=0;
   }
   prompt(title,value,action,max) {
     this.show(title,`<form><input required aria-label="${title}" ${max?`type="number" min="1" max="${max}"`:'maxlength="80"'}><button class="accent">${max?'Go to bar':'Rename'}</button></form>`);
@@ -122,6 +123,9 @@ export class Dialogs {
     <p><b>Select.</b> Press V and drag a box from an empty area. Shift-click adds or removes notes. Ctrl or ⌘ + A selects the active staff. Copy to another staff by clicking its number before pasting. Copy with Ctrl or ⌘ + C, click the ruler to set the destination and paste with Ctrl or ⌘ + V. Each paste advances the cursor.</p>
     <p><b>Bars.</b> Click ⋯ beside a bar number to set key, time signature and tempo. The top controls change these from the playhead bar. Key signatures apply to staff entry. Choose ♮ to override them.</p>
     <p><b>Expression.</b> Right-click a note or press X with a selection. Right-click empty space to start a staff marking at the current snap grid. Blue labels continue until changed. Use End here to stop them or Remove mark to restore what came before. Rust labels apply to individual notes. Click a label to edit it.</p>
+    <p><b>Hairpins.</b> Select a passage or one held note. Choose Expression, click &lt; or &gt;, set both dynamics and apply. Choosing a fixed dynamic removes the hairpin from the selected notes.</p>
+    <p><b>Drums.</b> Add a Drum Kit staff. Tap pads in Draw mode and hold Shift to layer hits on a beat. Under Instrument Settings choose Customize drum kit to audition pieces, set their tuning and change equipment.</p>
+    <p><b>Instrument techniques.</b> Try a piano roll with half pedal, a silent key held under another note, a clarinet trill or a muted horn. On strings, a strum rings across the chord while a sweep separates the pitches.</p>
     <p><b>Performance.</b> Use simultaneous pitches for strums, sweeps and arpeggios. Hammer-ons, pull-offs and slides fit inside a written note. In Instrument Settings, Humanize varies each attack. New take changes the variations and Undo brings them back.</p>
     <p><b>Keyboard.</b> In Draw mode, the piano enters notes at the playhead and advances it. Hold Shift for chords. In Select mode it auditions. Click the ruler or tone field to seek. Space plays or pauses, Home rewinds.</p>
     <p><b>TAB.</b> Choose a fret and click a string. Bass staves use four strings (E1–A1–D2–G2). Other staves use six-string guitar tuning. An × means there’s no available string. Score and TAB play the same pitches.</p>

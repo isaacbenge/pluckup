@@ -56,15 +56,25 @@ These pairs compare playing mechanics. The spacing figures are synthesis setting
 | Gesture | First comparison | Second comparison | What the model does |
 |---|---|---|---|
 | Downpick, uppick, alternate | [Stroke transitions](https://www.guitarworld.com/lessons/guitar-strength-ins-and-outs-supersonic-alternate-picking) | [Paul Gilbert patterns](https://www.guitarworld.com/lessons/intense-rock-picking-a-brief-look-at-paul-gilberts-alternate-picking-technique) | Distinct attack weights and tilt. Alternate once per onset, keeping chord voices together. |
-| Down and up strum | [Five rhythm patterns](https://www.guitarworld.com/lessons/beginner-lessons/5-essential-strumming-patterns-for-acoustic-guitar) | [Acoustic patterns](https://www.guitarworld.com/acoustic-nation/acoustic-guitar-strumming-patterns) | Spread simultaneous pitches low to high at 18 ms per string or high to low at 14 ms. Shorten at high tempos. |
-| Sweep in each direction and open arpeggio | [Seventh chord sweeps](https://www.guitarworld.com/lessons/sweep-picking-seventh-arpeggios) | [Sweep exercises](https://www.premierguitar.com/lessons/shred/get-started-with-sweep-picking) | Sweep in 47 ms steps and release each previous pitch. Space a ringing arpeggio by 94 ms. |
+| Down and up strum | [Five rhythm patterns](https://www.guitarworld.com/lessons/beginner-lessons/5-essential-strumming-patterns-for-acoustic-guitar) | [Acoustic patterns](https://www.guitarworld.com/acoustic-nation/acoustic-guitar-strumming-patterns) | Spread simultaneous pitches low to high at 14 ms per string or high to low at 11 ms. Shorten at high tempos. |
+| Sweep in each direction and open arpeggio | [Seventh chord sweeps](https://www.guitarworld.com/lessons/sweep-picking-seventh-arpeggios) | [Sweep exercises](https://www.premierguitar.com/lessons/shred/get-started-with-sweep-picking) | Sweep in 94 ms steps and release each previous pitch. Space a ringing arpeggio by 135 ms. |
 | Double stop | [Interval exercises](https://www.guitarworld.com/lessons/improve-your-double-stops) | [Melodic pairs](https://www.guitarworld.com/lessons/artist-lessons/how-to-use-doublestops-in-a-melody-or-solo) | Use the written simultaneous pitches or add a fifth to one note. The personal take provides six measured examples of finger timing. |
-| Chunk and choke | [Ukulele backbeat](https://ukulelemagazine.com/lessons/strumming-lesson-chuck-and-chunk-the-backbeat) | [Four strumming styles](https://ukulelemagazine.com/lessons/strummers-paradise-a-quartet-of-ukulele-strumming-styles-to-add-to-your-repertoire) | The chunk is a 58 ms percussive contact. A choke allows the pitched chord to speak for 125 ms first. |
+| Chunk and choke | [Ukulele backbeat](https://ukulelemagazine.com/lessons/strumming-lesson-chuck-and-chunk-the-backbeat) | [Four strumming styles](https://ukulelemagazine.com/lessons/strummers-paradise-a-quartet-of-ukulele-strumming-styles-to-add-to-your-repertoire) | The chunk is a 58 ms percussive contact. A choke allows the pitched chord to speak for about 100 ms first. |
 | Muted chords and short strokes | [Staccato downstrokes](https://www.guitarworld.com/acoustic-nation/acoustic-nation-lesson-sunday-strum-episode-11staccato-downstrokes) | [Damping exercises](https://www.ukuleleclub.org.uk/uploads/2/1/6/1/21610956/dampening_technique.pdf) | Separate a short pitched stop from a nearly pitchless dead note. |
-| Rake | [Guitar technique examples](https://upload.wikimedia.org/wikipedia/commons/7/74/Guitar.pdf#page=57) | [Blues bend exercises](https://texasbluesalley.com/assets/pdfs/Bending-Exercises.pdf#page=8) | Three brief muted contacts precede the main note by up to 52 ms. |
+| Rake | [Guitar technique examples](https://upload.wikimedia.org/wikipedia/commons/7/74/Guitar.pdf#page=57) | [Blues bend exercises](https://texasbluesalley.com/assets/pdfs/Bending-Exercises.pdf#page=8) | Three brief muted contacts precede the main note by up to 83 ms. Reverse rake starts on higher strings. |
 | Pick slide and scrape | [Wound string contact](https://www.sweetwater.com/insync/pick-scrape/) | [Pick scrapes](https://www.guitarscholar.co.uk/lessons/pick-scrapes.php) | Falling inharmonic bursts model friction. The card scratches in the table only approximate this texture. |
 | Pinch harmonic | [Pick contact](https://www.guitarworld.com/lessons/techniques/pinch-harmonics) | [Pinch introduction](https://www.guitartricks.com/tutorial/1722) | Preserve a little string tone while highlighting multiples of the fourth partial. The two artificial harmonics below are proxies. |
 | Bend and release | [Silent bend and release](https://www.youtube.com/watch?v=LOKmp6Hq6-g) | [TAB bend guide](https://mos.musicradar.com/images/Tutorial%20images/Useful%20Tab/musicradar-guitar-tab-guide.pdf#page=1) | Join the rise and return in one continuous phase curve. The upward and downward segments have two individual measured examples each. |
+
+## Additional listening checks
+
+The current pass collected 172 MP3 files. One high tom file was silent. The other 171 yielded measurements. The LINN high tom falls back to the acoustic high tom with the bank pitch adjustment. Recordings are development inputs only. The manifest generator is [ensembleRefs.mjs](tools/ensembleRefs.mjs).
+
+- **Muted contacts** — The [downstroke](https://freesound.org/people/SpeedY/sounds/8594/) and [upstroke](https://freesound.org/people/SpeedY/sounds/8595/) lasted 100 and 110 ms above the relative threshold. A second pair, [G](https://freesound.org/people/guitarmaster/sounds/56128/) and [C sharp](https://freesound.org/people/guitarmaster/sounds/56114/), lasted 20 and 25 ms. The fitted dead note loses most string energy immediately, then lets lower body modes decay. It is still shorter than the two electric examples in the table. The first group uses 5 ms RMS frames, with the duration measured between the first and last frames reaching 10% of the maximum.
+- **Grouped attacks** — Compare [three recorded sweep exercises](https://www.fundamental-changes.com/sweep-picking-guitar-technique-part-1/), [rhythm strumming](https://commons.wikimedia.org/wiki/File:Chitarra_esercizio_preparatorio_strumming_8.webm) and [hybrid picking](https://commons.wikimedia.org/wiki/File:Hybrid_picking_chitarra_-_guitar_hybrid_picking.webm). The lesson includes count-ins and several tempos. The 94 ms spacing is a performance choice. The sweep gate uses 84% of each gap followed by a short release. Only the final string continues. Chord previews reverse pitch order for upstrokes. A rake leads into one target with three contacts from the instrument’s own resonances and noise profile.
+- **Other listening references** — [Pick slide](https://freesound.org/people/sleep/sounds/1405/) and [slide up](https://freesound.org/people/sleep/sounds/1406/) informed the scrape. [Prepared piano](https://freesound.org/people/Escarielle/sounds/394059/), [a second preparation](https://freesound.org/people/clemza/sounds/412327/), [muted piano](https://freesound.org/people/tur.kis/sounds/680318/) and [muted key](https://freesound.org/people/CAT-FOX_ALEX/sounds/868357/) include different actions and rooms. They do not isolate each material.
+- **Ensemble** — The [Philharmonia samples](https://philharmonia.co.uk/resources/sound-samples/) supply measured attacks, release estimates, noise and five spectra of up to 36 harmonics per normal note. The synthesizer interpolates across pitches and available dynamics. The [drum banks](https://github.com/Tonejs/audio/tree/master/drum-samples) and [additional percussion](https://github.com/Tonejs/audio/tree/master/berklee) supply peaks, noise-band energies and decay estimates. Ride and ride bell use related metal percussion spectra. Room reflections, alternate fingerings, muted colors and preparations are approximations. Physical bore, valve, hammer and fluid simulations remain open.
+- **Dynamics** — Four repeated quarter notes on MIDI 60 at 120 BPM, Humanize off, pre-monitor live playback measured over two seconds. The f to fff change previously measured about 0.02 LU on acoustic guitar. It now measures about 3.83 LU on guitar and 4.52 LU on grand piano. Calibration attenuates each bank before the existing meter. Very dense or heavily boosted passages may still hit the safety limits.
 
 ## Measurements
 
@@ -78,8 +88,8 @@ Each cell gives **recording / model**. The duration runs from the first 10 ms RM
 | Normal | ordinario_08-36_5s | same family | 63 | 2 | 3480 / 2050 | -2 / -2 | 333 / 784 |
 | Tight palm mute · chug | muted_48-28_1s | same family | 77 | 1 | 140 / 160 | -24 / -20 | 783 / 777 |
 | Tight palm mute · chug | muted_47-16_2s | same family | 66 | 1 | 210 / 170 | -14 / -19 | 557 / 692 |
-| Dead note | muted_48-28_1s | same family | 77 | 1 | 140 / 30 | -24 / -100 | 783 / 1048 |
-| Dead note | muted_47-16_2s | same family | 66 | 1 | 210 / 60 | -14 / -100 | 557 / 719 |
+| Dead note | muted_48-28_1s | same family | 77 | 1 | 140 / 70 | -24 / -91 | 783 / 455 |
+| Dead note | muted_47-16_2s | same family | 66 | 1 | 210 / 80 | -14 / -93 | 557 / 402 |
 | Staccato | staccato_29-30_2s | same family | 73 | 0.55 | 270 / 270 | -4 / -3 | 657 / 1109 |
 | Staccato | staccato_30-42_1s | same family | 82 | 0.55 | 240 / 260 | -3 / -7 | 1059 / 1420 |
 | Snap pizzicato | snap-pizz_83-51_2s | same family | 81 | 1 | 250 / 240 | -8 / -13 | 901 / 1475 |
@@ -92,20 +102,20 @@ Each cell gives **recording / model**. The duration runs from the first 10 ms RM
 | Artificial harmonic · fifth above octave | art-harmonic_43-02_6s | same family | 40 | 2 | 1410 / 2100 | -9 / -2 | 262 / 285 |
 | Pinch harmonic | art-harmonic_48-04_1s | partial selection proxy | 54 | 2 | 770 / 460 | -6 / -11 | 738 / 930 |
 | Pinch harmonic | art-harmonic_43-02_6s | partial selection proxy | 40 | 2 | 1410 / 1270 | -9 / -3 | 262 / 346 |
-| Chunk · percussive chop | palmstrike-strings_174-04 | impact proxy | 52 | 0.4 | 900 / 60 | -14 / -100 | 352 / 1027 |
-| Chunk · percussive chop | palmstrike-strings_174-06 | impact proxy | 64 | 0.4 | 40 / 70 | -26 / -100 | 225 / 937 |
-| Chord mute · quick stop | palmstrike-body_177-08 | stop proxy | 40 | 0.6 | 220 / 140 | -14 / -100 | 141 / 352 |
-| Chord mute · quick stop | palmstrike-strings_174-06 | stop proxy | 64 | 0.6 | 40 / 140 | -26 / -100 | 225 / 826 |
-| Pick slide / scrape | scratch-card_171-64 | friction proxy | 67 | 0.5 | 690 / 510 | 0 / -8 | 470 / 1827 |
-| Pick slide / scrape | scratch-card_171-28 | friction proxy | 54 | 0.5 | 140 / 520 | -21 / -5 | 1199 / 1221 |
+| Chunk · percussive chop | palmstrike-strings_174-04 | impact proxy | 52 | 0.4 | 900 / 40 | -14 / -100 | 352 / 642 |
+| Chunk · percussive chop | palmstrike-strings_174-06 | impact proxy | 64 | 0.4 | 40 / 40 | -26 / -100 | 225 / 716 |
+| Chord mute · quick stop | palmstrike-body_177-08 | stop proxy | 40 | 0.6 | 220 / 110 | -14 / -78 | 141 / 352 |
+| Chord mute · quick stop | palmstrike-strings_174-06 | stop proxy | 64 | 0.6 | 40 / 110 | -26 / -73 | 225 / 826 |
+| Pick slide / scrape | scratch-card_171-64 | friction proxy | 67 | 0.5 | 690 / 510 | 0 / -7 | 470 / 2843 |
+| Pick slide / scrape | scratch-card_171-28 | friction proxy | 54 | 0.5 | 140 / 510 | -21 / -4 | 1199 / 1543 |
 | Behind the nut | behind-nut_165-10 | same family | 61 | 0.8 | 220 / 230 | -17 / -18 | 628 / 2091 |
 | Behind the nut | behind-nut_165-16 | same family | 64 | 0.8 | 520 / 320 | -10 / -11 | 1081 / 2950 |
 | Bowed attack | arco_189-04_6s | same family | 52 | 5 | 8590 / 5110 | -16 / -13 | 352 / 348 |
 | Bowed attack | arco_189-34_6s | same family | 56 | 5 | 7500 / 5100 | -15 / -14 | 290 / 442 |
 | Sustained magnetic swell | ebow_207-12_5s | same family | 49 | 5 | 7710 / 5140 | -13 / -14 | 147 / 281 |
 | Sustained magnetic swell | ebow_208-20_4s | same family | 60 | 5 | 4910 / 5100 | -18 / -13 | 250 / 400 |
-| Tremolo picking | tremolo_12-06_1s | same family | 78 | 2 | 2020 / 2130 | -10 / -6 | 784 / 873 |
-| Tremolo picking | tremolo_10-18_3s | same family | 75 | 2 | 2060 / 2160 | -6 / -2 | 605 / 753 |
+| Tremolo picking | tremolo_12-06_1s | same family | 78 | 2 | 2020 / 2110 | -10 / -8 | 784 / 842 |
+| Tremolo picking | tremolo_10-18_3s | same family | 75 | 2 | 2060 / 2160 | -6 / -2 | 605 / 729 |
 | Trill · Semitone | trill-minor_103-06_4s | same family | 64 | 2 | 1940 / 2150 | -1 / -3 | 353 / 826 |
 | Trill · Semitone | trill-minor_101-18_6s | same family | 49 | 2 | 1970 / 2130 | -3 / -6 | 189 / 335 |
 | Hammer-on | hammer-on_11-10_2s | same family | 72 | 0.75 | 720 / 840 | -1 / -3 | 577 / 1057 |

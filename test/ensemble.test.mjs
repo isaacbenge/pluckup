@@ -1,0 +1,169 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import Studio from '../src/core/StudioInterface.js';
+import {PPQ,instrumentInfo,previewPitch} from '../src/music/definitions.js';
+import {ensembleControls,playableControl,makeKit,kits,pieces} from '../src/music/ensemble.js';
+import {baseline} from '../src/music/expression.js';
+import {defaultBoard} from '../src/music/workshop.js';
+import {fitSound} from '../src/audio/fitSound.js';
+import {sequence,Renderer,RATE,voiceSpectrum,rampGain} from '../src/audio/synthesis.js';
+import {audition} from '../src/audio/performance.js';
+import {Loudness,LiveLevel,normalizedRenderer,PEAK_DB,TARGET} from '../src/audio/Loudness.js';
+
+function blank(instrument){
+  const a=new Studio();
+  a.newProject(false,{bars:2,bpm:120});a.setTone('instrument',instrument);a.setTone('humanize',0);
+  return a;
+}
+const place=(a,t,midi,expression={},duration='quarter')=>a.place({type:'note',staff:0,midi,expression,start:t*PPQ,duration});
+const power=x=>x.reduce((s,v)=>s+v*v,0);
+const render=(plan,n=14500,start=0)=>new Renderer(plan).render(start,n)[0];
+const listen=(track,p,notes=[previewPitch(track)])=>audition(track,notes,{...baseline,...p},.47);
+
+test('instrument-specific articulations render finite audio and remain independent of other families',()=>{
+  for(const id of ['piano','flute','clarinet','horn','trombone','drums']){
+    const track=blank(id).getSnapshot().track;
+    const family=instrumentInfo[id].family;
+    const basic=render(listen(track,{}));
+    for(const [k,c] of Object.entries(ensembleControls)){
+      if(!playableControl(c,family))continue;
+      for(const value of Object.keys(c.items)){
+        if(value==='normal')continue;
+        const chord=value.startsWith('roll')&&k==='keyAction';
+        const plan=listen(track,{[k]:value},chord?[60,64,67]:undefined);
+        const label=id+' '+k+' '+value;
+        assert.ok(plan.notes.length>0,label);
+        const x=render(plan,24000);
+        assert.ok(x.every(Number.isFinite),label);
+        if(value==='silent'){assert.equal(power(x),0);continue;}
+        assert.ok(power(x)>1e-8,label);
+        const diff=x.subarray(0,basic.length).some((v,i)=>Math.abs(v-basic[i])>1e-7);
+        assert.ok(diff||plan.notes.at(-1).gate!==.47,label+' has no effect');
+      }
+    }
+  }
+  const a=blank('flute');
+  place(a,0,72,{fluteTone:'jet',brassTone:'cup',stroke:'up'});
+  a.setTone('instrument','horn');
+  assert.deepEqual(a.getSnapshot().events[0].playing,{...baseline,brassTone:'cup'});
+});
+
+test('staff pedals catch held keys, sostenuto leaves later attacks dry, silent keys resonate',()=>{
+  const a=blank('piano');
+  place(a,0,48,{keyAction:'silent'},'whole');
+  place(a,.5,60,{},'half');
+  place(a,1,64);place(a,2,68);
+  a.express(PPQ,null,{pedal:'sostenuto'});a.express(3*PPQ,null,{pedal:'normal'});
+  const plan=sequence(a.getSnapshot());
+  assert.deepEqual(plan.notes.map(n=>n.gate),[2,1.25,1,.5]);
+  assert.deepEqual(plan.notes[1].sympathy,[48]);
+  assert.equal(voiceSpectrum(plan.notes[0]).length,0);
+  assert.equal(plan.notes[3].playing.pedal,'normal');
+});
+
+test('hairpins span actual note positions, interpolate held notes and survive unrelated edits, save and paste',()=>{
+  const a=blank('clarinet');
+  const ids=new Set([place(a,0,60),place(a,0,64),place(a,1,62),place(a,3,67)]);
+  a.express(0,ids,{},{from:'p',to:'fff'});
+  a.express(0,ids,{tonguing:'soft'});
+  const saved=a.save();a.open(saved);
+  const plan=sequence(a.getSnapshot());
+  assert.deepEqual(plan.notes.map(n=>n.playing.curve.a),[0,0,1/3,1]);
+  assert.equal(plan.notes[0].ramp.from,.36);
+  assert.ok(Math.abs(plan.notes[3].ramp.from-1.23)<1e-6);
+  a.copy(ids);a.paste(4*PPQ);assert.equal(a.getSnapshot().events.at(-1).playing.curve.to,'fff');
+  a.express(0,ids,{dynamic:'pp'});assert.equal(a.getSnapshot().events[0].expression.curve,undefined);
+  a.undo();assert.ok(a.getSnapshot().events[0].expression.curve);
+  assert.throws(()=>a.express(0,ids,{},{from:'p',to:'p'}));
+  const b=blank('flute'),key=place(b,0,72,{},'whole');
+  b.express(0,[key],{},{from:'fff',to:'pp'});
+  const p=sequence(b.getSnapshot()),v=p.notes[0];
+  assert.ok(rampGain(v,0)>rampGain(v,1)&&rampGain(v,1)>rampGain(v,2));
+  const x=render(p,90000);
+  assert.ok(power(x.slice(9000,18000))>5*power(x.slice(81000)));
+  const block=render(p,14400,33771);
+  assert.ok(block.every((sample,i)=>Math.abs(sample-x[33771+i])<1e-6));
+});
+
+test('each kit piece is audible, configured independently, choked and safely serialized',()=>{
+  const a=blank('drums');
+  for(const bank of Object.keys(kits)){
+    const kit=makeKit(bank);
+    a.setTone('kit',kit);
+    const track=a.getSnapshot().track;
+    for(const piece of pieces){
+      const x=render(listen(track,{},[piece.midi]));
+      assert.ok(power(x)>1e-8,bank+' '+piece.label);
+    }
+  }
+  place(a,0,36);place(a,0,46);place(a,.5,42);place(a,1,38,{kitStroke:'drag'});
+  const plan=sequence(a.getSnapshot());
+  assert.equal(plan.notes.find(n=>n.midi===46).cut,.25);
+  assert.equal(plan.notes.filter(n=>n.midi===38).length,3);
+  const kit=makeKit();Object.assign(kit[38],{mute:'cloth',tune:4,beater:'brush',pan:-46,level:76});
+  a.setTone('kit',kit);
+  const save=a.save();a.open(save);
+  assert.deepEqual(a.getSnapshot().track.kit,kit);
+  const bad=structuredClone(save);bad.tracks[0].kit[38].tune=100;
+  assert.throws(()=>a.open(bad),/equipment/);assert.deepEqual(a.save(),save);
+  a.setTone('instrument','piano');assert.ok(!a.getSnapshot().track.kit);
+  a.undo();assert.deepEqual(a.getSnapshot().track.kit,kit);
+});
+
+test('kit nudges move between staff positions, and mixing a second staff leaves the first unchanged',()=>{
+  const a=blank('drums'),id=place(a,0,38);
+  a.editSelection([id],{semitones:1});
+  assert.equal(a.getSnapshot().events[0].midi,47);
+  a.editSelection([id],{semitones:-1});
+  const original=render(sequence(a.getSnapshot()));
+  a.addTrack('piano');place(a,3,60);
+  assert.deepEqual(render(sequence(a.getSnapshot())),original);
+  const bad=a.save();
+  bad.events[0].expression.curve={from:'p',to:'f',a:0,b:2};
+  assert.throws(()=>a.open(bad),/expression/);
+  assert.deepEqual(render(sequence(a.getSnapshot())),original);
+});
+
+test('custom plucked contacts retain the recording, and sweeps release where strums overlap',()=>{
+  const results=[];
+  for(const freq of [215,342]){
+    const a=blank('guitar');
+    const sound=Float32Array.from({length:24000},(_,i)=>Math.sin(i*freq*2*Math.PI/RATE)*Math.exp(-i/5000));
+    const {profile}=fitSound(sound);
+    a.applyBoard({format:'pluck-board-1',profile,board:defaultBoard('Test string','pluck',57)});
+    const track=a.getSnapshot().track;
+    const takes=[{stroke:'up'},{stroke:'down'},{stroke:'rake'},{stroke:'reverseRake'},{touch:'dead'},{touch:'choke'}]
+      .map(p=>render(listen(track,p,[57])));
+    for(const x of takes)assert.ok(power(x)>1e-7);
+    for(let i=1;i<takes.length;i++)assert.ok(takes[i].some((v,j)=>v!==takes[i-1][j]));
+    results.push(takes);
+    for(const dir of ['Down','Up']){
+      const [strum,sweep]=['strum','sweep'].map(s=>listen(track,{stroke:s+dir},[48,55,60,64]).notes);
+      assert.equal(sweep[0].midi,dir==='Down'?48:64);
+      assert.equal(strum[0].midi,sweep[0].midi);
+      assert.ok(strum[0].gate>strum[3].start);
+      assert.ok(sweep[0].gate<sweep[1].start&&sweep[3].start>strum[3].start*4);
+    }
+  }
+  results[0].forEach((x,k)=>assert.ok(x.slice(0,960).some((v,i)=>v!==results[1][k][i])));
+});
+
+test('live and offline leave room between forte and triple forte and keep peaks bounded',()=>{
+  for(const id of ['piano','guitar','horn','clarinet','flute','trombone','drums']){
+    const readings=[];
+    for(const dynamic of ['f','fff','ffff']){
+      const a=blank(id);
+      for(let i=0;i<4;i++)place(a,i,previewPitch(a.getSnapshot().track),{dynamic});
+      const plan=sequence(a.getSnapshot()),r=new Renderer(plan),out=normalizedRenderer(plan);
+      const meter=new Loudness(),live=new LiveLevel(),exported=new Loudness();
+      for(let at=0;at<96000;at+=12000){
+        meter.add(live.apply(r.render(at,12000),plan.level));
+        exported.add(out.render(at,12000));
+      }
+      const row=[meter.result(),exported.result()];
+      for(const report of row)assert.ok(report.truePeak<=PEAK_DB+.1&&report.integrated<=TARGET+.1,id);
+      readings.push(row.map(v=>v.integrated));
+    }
+    for(const lane of [0,1])assert.ok(readings[1][lane]-readings[0][lane]>2.9,id+' '+JSON.stringify(readings));
+  }
+});

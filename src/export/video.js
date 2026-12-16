@@ -1,6 +1,6 @@
 import {Muxer, ArrayBufferTarget} from '../../assets/mp4-muxer.mjs';
 import {RATE} from '../audio/synthesis.js';
-import {INSTRUMENTS} from '../music/definitions.js';
+import {builtins as INSTRUMENTS} from '../music/definitions.js';
 import {drawField} from '../audio/field.js';
 import {tickAt,atTick,barIndex,barStart,meterName,secondsAt} from '../music/timeline.js';
 

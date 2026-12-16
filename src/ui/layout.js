@@ -1,6 +1,6 @@
 import {KEYS,meterName} from '../music/timeline.js';
 import {icon} from './icons.js';
-import {DURATIONS,MACROS,INSTRUMENTS,METERS,TEMPO,MAX_FRET} from '../music/definitions.js';
+import {DURATIONS,MACROS,builtins as INSTRUMENTS,METERS,TEMPO,MAX_FRET} from '../music/definitions.js';
 
 export const button = (id,label,symbol,text='',cls='') =>
   `<button id="${id}" title="${label}" aria-label="${label}" class="${cls}">${icon(symbol)}${text}</button>`;
@@ -136,6 +136,7 @@ export function layout() {
           <span id="instrumentLabel"></span>${icon('down',17)}
           <select id="instrument" aria-label="Instrument">${instrumentOptions}</select>
         </label>
+        <button id="kitSettings" class="outlined" hidden>Customize drum kit</button>
         <button id="workshopSettings" class="outlined">Instrument Workshop</button>
       </div>
       <section class="shaping">

@@ -110,7 +110,9 @@ Follow [From a three-second sound to a playable instrument](Custom-instruments.m
 - [ ] Add sf, sff, sffz, sfffz, fz, rf, rfz, rinforzando, forzando, sfpp, sfzp, ffp, ffpp, pf, mfp and fpp. Specify attack strength, return level and duration separately.
 - [ ] Represent composite accents, soft attacks, tenuto-staccato, portato, louré, detached legato, wedge, stress and unstress. Allow separate attack and length marks.
 - [ ] Implement cresc., decresc., dim., poco a poco, morendo, smorzando, calando, perdendosi, estinto and swell. Automate pressure and timbre within sustained notes.
-- [ ] Draw crescendo and diminuendo hairpins with editable starts, ends, niente circles, dashed lines, text, continuation across pages and an opening at the apex of a swell.
+- [x] ~~Select one held note, a chord or a passage to draw < and > with editable start and end levels. Preserve the curve with notes across copy, paste, save, playback and export.~~
+- [x] ~~Check the gap from f to fff in live and offline playback after per-instrument gain calibration.~~
+- [ ] Add niente circles, dashed variants, text, editable handles, explicit joins and an opening at the apex of a swell.
 - [ ] Resolve consecutive hairpins, missing endpoints, repeated sections, overlapping voices and manual velocity overrides. Offer linear, exponential, ease and user-drawn curves.
 - [ ] Add staff, voice, linked-staff, section and full-score dynamic scopes, gradual controller moves, independent mixer automation and a visible effective velocity.
 - [ ] Add breath commas and caesuras, fermata lengths from very short to very long, charged pauses, delayed releases and conductor holds. Keep staves synchronized.
@@ -129,6 +131,7 @@ Follow [From a three-second sound to a playable instrument](Custom-instruments.m
 - [x] ~~Snap pizzicato, behind-the-nut color, scratch by pick slide, bowed attack and sustained magnetic swell.~~
 - [x] ~~Bridge and neck picking colors, individual up and down strokes and alternating directions across consecutive attacks.~~
 - [x] ~~Tremolo picking, muted string rake, double stops, down and up strums, down and up sweeps and spread arpeggios.~~
+- [x] ~~Rework dead notes and chord stops. Use the instrument’s own modes and noise for downstrokes, upstrokes and both rake directions, including Workshop plucks. Preview a chord for strums and separated sweeps.~~
 - [x] ~~Up and down bends, bend and return, gentle and wide vibrato, hammer-on, pull-off, slide either way, bottleneck and trill. Choose pitch distance from a quarter tone to an octave.~~
 - [ ] Follow the next written note on a chosen string for hammer-ons, pull-offs and shifts. Support linked chains across bars, slides out of a note, muted slides, slides into a chord and glissando endpoints.
 - [ ] Represent fretted string, finger, actual harmonic node and sounding overtone separately. Model touch pressure, mistimed release, partial misses, tapped, harp, artificial and pinch harmonics on different strings.
@@ -153,18 +156,23 @@ Follow [From a three-second sound to a playable instrument](Custom-instruments.m
 ### Piano, keyboards and prepared resonators
 
 - [x] ~~Grand, upright, CP80 electric grand and Wurlitzer EP200 with measured changing partials and attack noise.~~
-- [ ] Implement sustain, half-pedal, flutter pedal, repedal, catch, damped lift and sympathetic resonance from held and silently depressed keys. Include key-up and damper thumps.
-- [ ] Implement sostenuto capture and release, una corda, tre corde, upright soft pedal, practice felt rail, moderator and independently adjustable pedal travel with retakes.
+- [x] ~~Sustain, half pedal, flutter, repedal, lift and return, resonance, soft and practice rails, sostenuto capture and sympathetic response to held silent keys.~~
+- [ ] Model separate damper positions, individual key-up thumps and acoustic coupling between all sounding strings.
+- [ ] Implement continuous pedal travel, differentiated grand and upright soft pedal mechanisms, tre corde release and manual retakes.
 - [ ] Model hammer mass, voicing hardness, hammer-string contact point, escapement, partial key depression, key bed knock, repetition threshold, key return, action clicks and pedal linkage noise.
 - [ ] Model one-, two- and three-string unisons, stretch tuning, inharmonicity, duplex scale, beating, bridge coupling, soundboard bloom, lid positions, una corda shift and room interaction.
-- [ ] Support silent clusters, held overtone chords, sostenuto resonance, pedal washes, half-released keys, finger legato, repeated notes, octave tremolo, repeated chords, rolled chords and hand redistribution.
-- [ ] Add white-key, black-key and chromatic glissandi, knuckle and fingernail sweeps, palm and forearm clusters, open fifths ringing under other notes and key-surface rubs.
-- [ ] Model string piano with finger or nail pluck, plectrum, muted pluck, finger stop, harmonic touch, twist, scrape along winding, transverse sweep, bowed string, rubbed cord and sustained magnetic excitation.
-- [ ] Model inside-piano bass string taps, bridge, soundboard, rim and lid percussion with fingertip, mallet, brush, stick and palm. Allow simultaneous keys and inside playing.
-- [ ] Prepare individual strings or unisons virtually with rubber, erasers, felt, cloth, paper, foil, card, leather, tape, cork, wood and plastic wedges. Track location, mass, stiffness and damping.
-- [ ] Prepare piano strings with screws, bolts, nuts, washers, beads, chains, clips, coins and loose fasteners. Model rattling thresholds, split lengths, buzz and multiple collisions.
+- [x] ~~Silent keys, pedal washes, finger legato, repeated notes and chords, octave tremolo, upward and downward rolls, turns, trills and mordents.~~
+- [ ] Add partial key release, overtone tracking and hand redistribution.
+- [x] ~~White-key, black-key, chromatic, knuckle, nail and descending glissandi, palm and forearm clusters and open fifths.~~
+- [ ] Add key-surface rubs and glissandi with user-selected endpoints.
+- [x] ~~String piano with finger, nail, plectrum and muted pluck, finger stop, touch harmonic, twist, winding scrape, string sweep, bowed and rubbed sounds and magnetic sustain.~~
+- [x] ~~Inside-piano bass taps, bridge, soundboard, rim, key bed and lid percussion. Combine inside and keyboard sounds on one staff.~~
+- [ ] Choose fingertip, mallet, brush, stick and palm separately for inside-piano percussion.
+- [x] ~~Add 27 piano preparations as per-note and staff colors, including wedges, metal fasteners, loose objects, glass, water, tack and toy rods.~~
+- [ ] Locate preparations on individual strings in a unison and model their mass, stiffness and damping.
+- [ ] Calibrate rattling thresholds, split lengths, buzz and multiple collisions for loose and fixed metal preparations.
 - [ ] Simulate water in a piano using added mass, moving resonances, variable damping, splashes, slosh and droplets. Keep the model entirely virtual.
-- [ ] Add resonating bowls, glass, ping-pong balls, magnets, transducers, feedback piano, tack and honky-tonk piano, celeste rail, detuned felt and toy-piano rods.
+- [ ] Extend resonating bowls, glass and ping-pong balls to interact with nearby notes. Add transducers, feedback piano, celeste rail and detuned felt.
 - [ ] Add harpsichord registers, quill release, buff stop, lute stop, coupling and pluck position. Add clavichord tangent, Bebung pitch pressure and shared courses.
 - [ ] Add tine, reed and electro-acoustic pianos with pickup distance, tine bark, release and damper noise, stereo tremolo, drive, chorus and amp tone. Add Clavinet switches and mute.
 - [ ] Add pipe organ stops by rank and footage, mixtures, manuals, couplers, pedals, swell shutters, wind pressure, chiff, tremulant and release acoustics. Add tonewheel drawbars, leakage, key click, percussion and rotating speaker.
@@ -185,10 +193,13 @@ Follow [From a three-second sound to a playable instrument](Custom-instruments.m
 
 ### Brass
 
+- [x] ~~French horn and trombone with register and dynamic interpolation, tongue attacks, double, triple, flutter and doodle tonguing, shakes, bends, slides and lip trills.~~
+- [x] ~~Horn and brass colors including stopped, half valve, cuivré, bells up, open, straight, bucket, cup, practice, solotone, plunger, echo and harmon.~~
+
 - [ ] Model breath reservoir, embouchure, lip vibration, pressure, bore and bell, register transitions, attacks, sustained tone, vibrato, fatigue, valve travel and slide length.
-- [ ] Add breath attack, soft D and hard T tongue, legato tongue, detached, portato, marcato, staccato, double tongue, triple tongue, doodle tongue, flutter tongue and air accents.
-- [ ] Add open, straight, cup, bucket, practice, solotone, plunger and harmon mutes. Animate stem travel, hand wah, plunger open and closed, hat and bell into stand.
-- [ ] Add horn open, half stopped, stopped, cuivré, bells up, hand glissando, stopped mute, lip trills, rips, hunting calls and natural horn crooks.
+- [ ] Calibrate the tongue and air attacks against isolated takes across registers and validate portato and connected notes with brass players.
+- [ ] Animate mute stem travel, continuous plunger opening and closing, hat and bell into stand.
+- [ ] Add stopped mute, hunting calls and natural horn crooks. Calibrate bell hand position continuously.
 - [ ] Add brass falls, short and long doos, doit, shake, flip, scoop, smear, rip, ghost attack, bends, portamento, half-valve slide, valve tremolo and lip slurs.
 - [ ] Add trombone slide positions, alternate positions, continuous slide glissando, partial breaks, legato tongue, trigger register and hand-muted effects.
 - [ ] Add trumpet and cornet pedal tones, high compression, piccolo valves and flugelhorn warmth. Add low brass breath lag, valve clank and tuba subtones.
@@ -196,10 +207,13 @@ Follow [From a three-second sound to a playable instrument](Custom-instruments.m
 
 ### Woodwinds, reeds and free reeds
 
+- [x] ~~Concert flute and clarinet at concert pitch. Shared wind articulation, breath, ornament, trill, vibrato and pitch controls.~~
+- [x] ~~Flute overblowing, jet and whistle tones, tongue ram, covered, bamboo, split and alternate fingering colors. Clarinet chalumeau, register key, altissimo, slap, air, growl, half-hole, alternate fingering, multiphonic and squeak.~~
+
 - [ ] Model breath and embouchure pressure, bore length, finger tone holes, reed stiffness and moisture, air leakage, register vents, overblowing, breath time and key noise.
-- [ ] Add air attack, tongued and rearticulated legato, soft and hard tongue, double and triple tongue, finger tremolo, flutter tongue, hollow tone, accent, breath pulse, air release and tongue stop.
+- [ ] Refine continuous air release, note-to-note slurring and key transitions using measured attacks from multiple players.
 - [ ] Add bends, scoop, portamento, fall, shakes, half-holing, alternate fingerings, bisbigliando, timbre trills, microtones, harmonics, growl, slap tongue, multiphonics and circular breathing.
-- [ ] Flutes and piccolos need jet whistle, whistle tone, tongue ram, key slap, airy or covered tone, breath noise, harmonics, singing while playing, flutter and headjoint-only effects.
+- [ ] Add flute singing while playing and headjoint-only effects. Extend all flute performance controls to piccolo.
 - [ ] Recorders, whistles, ocarinas and end-blown flutes need breath bends, windway noise, chiff, cuts, taps, rolls, crans, finger slides, glottal stops and overblown registers.
 - [ ] Clarinet and sax need subtone, throat tones, chalumeau and clarion crossing, register pops, altissimo, reed bite, lip fall, split tones, pads, subtone glissandi and mouthpiece effects.
 - [ ] Oboe, cor anglais, bassoon and contrabassoon need double-reed crow, delicate attacks, half-hole and vent keys, reed-only squeals, fragile high notes and low resonance.
@@ -209,11 +223,15 @@ Follow [From a three-second sound to a playable instrument](Custom-instruments.m
 
 ### Drum kit, orchestral percussion and objects
 
+- [x] ~~One percussion staff with 14 General MIDI positions, matching pads, simultaneous hits, closed/pedal hi-hat choke and three starting kits.~~
+- [x] ~~Customize sound, beater, damping, tuning, level and pan per piece. Support wood sticks, rods, hands, felt mallets, hard tips and wire brushes.~~
+- [x] ~~Single and double hits, open and buzz rolls, ghost notes, rimshot, flam, drag, hand choke and brush sweep. Cloth, gel, tape and ring damping.~~
+
 - [ ] Model drumhead modes with strike location, tension, shell depth, snare bed, multiple heads, resonant coupling, air loading, shell sound and damping.
 - [ ] Add sticks in wood and nylon, rods, wire and plastic brushes, felt, yarn, rubber, leather, wood and metal mallets, superballs, bow, palms, nails and fingertips.
-- [ ] Add single, double, multiple bounce and buzz strokes, flams, drags, ruffs, diddles, paradiddles, ratamacues, rolls by subdivision, press rolls, dead strokes, accents, ghosting and stickings.
+- [ ] Add multiple bounce, ruffs, diddles, paradiddles, ratamacues, rolls by subdivision, press rolls, dead strokes and stickings.
 - [ ] Snare center, edge, rim, rimshot, ping, cross-stick, rim click, hoop, shell, snares on and off, loose wires, sympathetic buzz and one-handed roll.
-- [ ] Add cloth mute on drum, towel, wallet, tape, gel, rings, felt strip, hand damp, pillow in kick, head pressure and rapid choke. Change damp position over time.
+- [ ] Add towel, wallet, felt strip, pillow in kick, head pressure and movable damping positions.
 - [ ] Add brush sweep arcs, circles, reverse swish, taps, slap, wire scrape, dragging rods and cross-hand patterns. Support simultaneous brush and stick.
 - [ ] Kick needs heel up and down, beater buried or rebounding, feather, slide doubles, heel-toe, double pedal and felt versus wood click. Toms need rim, edge, pitch dives and damped fills.
 - [ ] Hi-hat needs continuous openness, closed tip and shoulder, half-open sizzle, splash, bark, foot chick, heel stomp and rapid closure of ringing cymbals.
@@ -287,10 +305,10 @@ This audit follows the [MuseScore Studio handbook](https://handbook.musescore.or
 - [ ] Track [guitar techniques](https://handbook.musescore.org/idiomatic-notation/guitar/guitar-techniques) and [bends](https://handbook.musescore.org/idiomatic-notation/guitar/guitar-bends) through TAB and standard notation with exact fingering overrides, slur endpoints and playback.
 - [ ] Add instrument-specific tuning and string counts including mandolin, high-G and low-G ukulele, banjo and extended bass. Add capo, partial capo, alternate tunings, tuning pegs, fret limits, tied fret display and rhythm placement.
 - [ ] Add fretboard diagrams, chord legend, barrés, fingering labels, open and muted strings, automatic voicing, left-handed mirroring, chord symbols, slash bass, realization and transposition.
-- [ ] Add harp pedal diagrams and lever states, accordion register symbols, piano pedal lines and retakes, percussion input panel, editable kits, sticking, custom drum shortcuts and staff tab linking.
+- [ ] Add harp pedal diagrams and lever states, accordion register symbols, piano pedal lines and retakes, sticking, custom drum shortcuts and staff tab linking.
 - [ ] Add title, subtitle, composer and credits, rich text, lyrics and verse lanes, syllable hyphens and extenders, vocal elision, chord fonts, Nashville numbers, Roman numerals, figured bass and fingering.
 - [ ] Add system, staff and expression text, rehearsal marks, tempo text, custom lines, text frames, verse and movement metadata, symbol palette, music fonts and user-defined styles.
-- [ ] Add range-based dynamics and articulation lanes. Check playback and visual behavior against [dynamics and hairpins](https://handbook.musescore.org/notation/expressive-markings/dynamics-and-hairpins).
+- [ ] Add independently editable automation lanes for dynamics and articulation. Check playback and visual behavior against [dynamics and hairpins](https://handbook.musescore.org/notation/expressive-markings/dynamics-and-hairpins).
 
 ### Mixer, files and delivery
 
@@ -331,7 +349,7 @@ The following entries cover the 646 unique instrument IDs in [MuseScore Studio 4
 - [ ] Soprano Flute · `soprano-flute`
 - [ ] Irish Flute · `irish-flute`
 - [ ] Traverso · `traverso`
-- [ ] Flute · `flute`
+- [x] ~~Flute · `flute`~~
 - [ ] Alto Flute · `alto-flute`
 - [ ] Bass Flute · `bass-flute`
 - [ ] Contra-alto Flute · `contra-alto-flute`
@@ -439,7 +457,7 @@ The following entries cover the 646 unique instrument IDs in [MuseScore Studio 4
 - [ ] Clarinet · `d-clarinet`
 - [ ] Clarinet · `c-clarinet`
 - [ ] Clarinet · `bb-clarinet`
-- [ ] clarinet · `clarinet`
+- [x] ~~clarinet · `clarinet`~~
 - [ ] Clarinet · `a-clarinet`
 - [ ] Clarinet · `g-clarinet`
 - [ ] Basset Clarinet · `basset-clarinet`
@@ -534,7 +552,7 @@ The following entries cover the 646 unique instrument IDs in [MuseScore Studio 4
 - [ ] Horn · `e-horn`
 - [ ] Horn · `eb-horn`
 - [ ] Horn · `d-horn`
-- [ ] Horn · `horn`
+- [x] ~~Horn · `horn`~~
 - [ ] Horn · `c-horn`
 - [ ] Horn (bass clef) · `c-horn-bass`
 - [ ] Horn · `bb-horn-basso`
@@ -604,7 +622,7 @@ The following entries cover the 646 unique instrument IDs in [MuseScore Studio 4
 - [ ] Soprano Trombone · `soprano-trombone`
 - [ ] Alto Trombone · `alto-trombone`
 - [ ] Tenor Trombone · `tenor-trombone`
-- [ ] Trombone · `trombone`
+- [x] ~~Trombone · `trombone`~~
 - [ ] Trombone (treble clef) · `trombone-treble`
 - [ ] Bass Trombone · `bass-trombone`
 - [ ] Contrabass Trombone · `contrabass-trombone`
@@ -710,7 +728,7 @@ The following entries cover the 646 unique instrument IDs in [MuseScore Studio 4
 - [ ] Cuíca · `cuica`
 - [ ] Drum Kit (large) · `drumset`
 - [ ] Drum Kit (minimal) · `drum-kit-4`
-- [ ] Drum Kit (common) · `drum-kit-5`
+- [x] ~~Drum Kit (common) · `drum-kit-5`~~
 - [ ] Field Drum · `military-drum`
 - [ ] Frame Drum · `frame-drum`
 - [ ] Bangu · `bangu`

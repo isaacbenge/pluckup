@@ -1,4 +1,7 @@
-import {INSTRUMENTS,frequency,clamp} from '../music/definitions.js';
+import {airSpectrum,airGain} from './air.js';
+import {drumSpectrum} from './drums.js';
+import {pianoVoice} from './piano.js';
+import {INSTRUMENTS,instrumentInfo,frequency,clamp} from '../music/definitions.js';
 import {playChord,shapeVoice,pitchCurve,STRIDE} from './performance.js';
 import {detailSignal} from './sourceDetail.js';
 import {workshopSpectrum} from './workshopSpectrum.js';
@@ -16,9 +19,11 @@ const anchors=Object.fromEntries(Object.entries(profiles).map(([id,bank])=>[
 
 // Each measured band supplies a carrier frequency and sparse, time-varying
 // sine/cosine weights. No audio buffers, samples or recorded loops are loaded.
-export function spectrum(track, midi, velocity = .86) {
+export function spectrum(track, midi, velocity = .86,voice) {
+  const engine=instrumentInfo[track.instrument].engine;
+  if(engine&&track.patch.resonance)return engine==='air'?airSpectrum(track,midi,velocity,voice):drumSpectrum(track,midi,velocity,voice);
   if(track.profile&&track.patch.resonance)return workshopSpectrum(track,midi,velocity);
-  const bankId=track.profile?'guitar':track.instrument;
+  const bankId=track.profile||engine?'guitar':track.instrument;
   const profile = INSTRUMENTS[bankId];
   const p = track.patch;
   const root = frequency(midi);
@@ -101,8 +106,9 @@ export function component(tone,age,gate,signal=false) {
     return gain*(signal ? s.a*Math.sin(phase)+s.b*Math.cos(phase) : Math.hypot(s.a,s.b))/units;
   }
   const weight=tone.span ? (t>=tone.span?0:Math.sin(Math.PI*t/tone.span)) : Math.exp(-tone.decay*t);
+  if(tone.breath)return gain*airGain(tone,t,gate)*(signal?tone.grain[(tone.from+Math.round(t*RATE))&8191]:1);
   if(signal&&tone.grain)return gain*weight*tone.grain[(tone.from+Math.round(t*RATE))&8191];
-  return gain*weight*(signal?Math.sin(phase):1);
+  return gain*weight*(tone.contour?airGain(tone,t,gate):1)*(signal?Math.sin(phase):1);
 }
 export const envelope = (tone,age,gate) => component(tone,age,gate);
 export function mixTracks(snapshot) {
@@ -112,6 +118,22 @@ export function mixTracks(snapshot) {
 export function sequence(snapshot) {
   const {events,timeline,seconds}=snapshot;
   const tracks=mixTracks(snapshot),notes=[],chords=new Map();
+  const previous=new Map();
+  function prepare(e) {
+    const track=tracks.get(e.trackId);
+    if(instrumentInfo[track.instrument].family!=='struck')return e;
+    const list=previous.get(e.trackId)??[];
+    while(list.length&&list[0].end<=e.start)list.shift();
+    const sympathy=list.filter(n=>n.end>e.start&&n.playing?.keyAction==='silent').slice(-8).map(n=>n.midi);
+    list.push(e);previous.set(e.trackId,list);
+    const marks=snapshot.markings?.get(e.trackId)??[];
+    const next=marks.find(m=>m.start>e.start&&m.values.pedal);
+    if(!e.expression?.pedal&&next?.start<e.end&&['sustain','sostenuto','half','flutter','resonant'].includes(next.values.pedal))
+      e={...e,playing:{...e.playing,pedal:next.values.pedal}};
+    const release=next?.start<e.end?marks.find(m=>m.start>next.start&&m.values.pedal):next;
+    const pedalLeft=release?Math.max(0,secondsAt(timeline,release.start)-secondsAt(timeline,e.end)):undefined;
+    return {...e,sympathy,pedalLeft};
+  }
   let length=seconds,level=0,tick=-1;
   function flush(){
     const when=secondsAt(timeline,tick);
@@ -123,7 +145,7 @@ export function sequence(snapshot) {
     if(e.type!=='note'||!tracks.has(e.trackId))continue;
     if(e.start!==tick){if(chords.size)flush();tick=e.start;}
     if(!chords.has(e.trackId))chords.set(e.trackId,[]);
-    chords.get(e.trackId).push(e);
+    chords.get(e.trackId).push(prepare(e));
   }
   if(chords.size)flush();
   notes.sort((a,b)=>a.start-b.start);
@@ -145,10 +167,21 @@ export function sequence(snapshot) {
   }
   return {notes,level,length,frames:Math.ceil(length*RATE)};
 }
+// Fixed per-instrument calibration preserves the internal balance when
+// other tracks enter or leave. The safety meter operates on the resulting mix.
+export function channelTrim(track) {
+  if(!track.patch.resonance||track.profile)return 1;
+  const engine=instrumentInfo[track.instrument].engine;
+  return engine==='air'?.54:engine==='drums'?.39:.17;
+}
 export function voiceSpectrum(v) {
   const partials=v.track.profile&&v.track.patch.resonance?
-    workshopSpectrum(v.track,v.midi,v.velocity,v.pad,v.seed):spectrum(v.track,v.midi,v.velocity);
-  return shapeVoice(partials,v);
+    workshopSpectrum(v.track,v.midi,v.velocity,v.pad,v.seed):spectrum(v.track,v.midi,v.velocity,v);
+  const tones=shapeVoice(partials,v);
+  return instrumentInfo[v.track.instrument].family==='struck'&&v.track.patch.resonance?pianoVoice(tones,v):tones;
+}
+export function rampGain({ramp},age) {
+  return ramp?ramp.from*(ramp.to/ramp.from)**clamp(age/ramp.span,0,1):1;
 }
 function dropGain(tone,frame) {
   return tone.drop?1-(1-tone.drop)*clamp((frame/RATE-.042)/.092,0,1):1;
@@ -157,6 +190,10 @@ function dropGain(tone,frame) {
 // One rotation per sample, sin/cos only at block boundaries. Reconstruct phase from
 // the absolute frame so random seeks and the offline and live paths agree.
 function mixTone(left,right,frame,voice,tone) {
+  // Lift tone properties out of the sample loop. Partial layouts differ
+  // between banks, but each block uses one fixed shape and carrier.
+  const {span,phase,band,grain,from,breath,hold,drop,hz,pickFilter}=tone;
+  const windowRate=span?Math.PI/(span*RATE):0;
   const origin = Math.round(voice.start*RATE);
   const start = origin + Math.round(tone.offset*RATE);
   const first = Math.max(0,origin-frame,start-frame);
@@ -179,33 +216,54 @@ function mixTone(left,right,frame,voice,tone) {
   const damping=decay?Math.exp(-decay/RATE):1;
   let amp=decay?Math.exp(-decay*j/RATE):1;
   let knot=0,aliased=false;
+  const shape=tone.contour||tone.breath;
+  let mod=1,slope=0;
+  const modulation=at=>{
+    const t=at/RATE;
+    let a=shape?airGain(tone,t,voice.gate):1;
+    if(tone.repedal)a*=1-.55*Math.exp(-(((t-.161)/.034)**2));
+    if(tone.flutterPedal)a*=.67+.33*Math.cos(38*t);
+    if(voice.ramp)a*=rampGain(voice,t+tone.offset);
+    return a;
+  };
+  const animated=shape||tone.repedal||tone.flutterPedal||voice.ramp;
   let part;
   for (let i=first;i<last;i++,j++) {
     if(curve&&j>=knot){
       const k=Math.floor(j/STRIDE),step=curve.steps[k];
       knot=(k+1)*STRIDE;
-      const angle=tone.phase+omega*(curve.sums[k]+(j%STRIDE)*step);
+      const angle=phase+omega*(curve.sums[k]+(j%STRIDE)*step);
       x=Math.cos(angle);y=Math.sin(angle);
       cos=Math.cos(omega*step);sin=Math.sin(omega*step);
-      aliased=tone.hz*step>RATE*.485;
+      aliased=hz*step>RATE*.485;
+    }
+    if(animated&&(i===first||j%STRIDE===0)){
+      const offset=j%STRIDE;
+      mod=modulation(j-offset);
+      slope=(modulation(j-offset+STRIDE)-mod)/STRIDE;mod+=offset*slope;
     }
     const local=i+frame-base;
     const f=local>gate ? 1-(local-gate)/release:1;
-    const gateLevel=(i>cut?1-(i-cut)/576:1)*(aliased?0:amp)*(local<attack?local/attack:f*f*f)*dropGain(tone,local);
-    amp*=damping;
+    const gateLevel=mod*(i>cut?1-(i-cut)/576:1)*(aliased?0:amp)*(local<attack?local/attack:f*f*f)*(drop?dropGain(tone,local):1);
+    mod+=slope; amp*=damping;
     if(amp<1e-8)break;
     let sample;
-    if(detail)sample=detail[j]*gateLevel;
-    else if(tone.band) {
+    if(detail){
+      const sampleNow=detail[j];
+      const edge=pickFilter?(sampleNow-(detail[Math.max(0,j-3)]??0))*.77*pickFilter:0;
+      sample=(sampleNow-edge)*gateLevel;
+    }
+    else if(breath)sample=grain[(from+j)&8191]*gateLevel;
+    else if(band) {
       if(!part || j>=part.end) {
-        part=segment(tone.band,j,tone.hold);
+        part=segment(band,j,hold);
         if(!part) break;
       }
       sample=(y*part.a+x*part.b)*gateLevel/units;
       part.a+=part.da; part.b+=part.db;
-    } else if(tone.span) {
-      const carrier=tone.grain?tone.grain[(tone.from+j)&8191]:y;
-      sample=carrier*gateLevel*Math.sin(Math.PI*j/(tone.span*RATE));
+    } else if(span) {
+      const carrier=grain?grain[(from+j)&8191]:y;
+      sample=carrier*gateLevel*Math.sin(windowRate*j);
     } else {
       sample=y*gateLevel;
     }
@@ -242,7 +300,9 @@ export class Renderer {
       const n = notes[this.next++];
       if (n.end > time) {
         const v={...n,track:n.track??track};
-        this.active.push({...v,partials:voiceSpectrum(v),curve:pitchCurve(v,RATE)});
+        const partials=voiceSpectrum(v),trim=channelTrim(v.track);
+        for(const tone of partials)tone.gain*=trim;
+        this.active.push({...v,partials,curve:pitchCurve(v,RATE)});
       }
     }
     const left = new Float32Array(count), right = new Float32Array(count);

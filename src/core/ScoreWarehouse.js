@@ -1,3 +1,4 @@
+import {pieceFor,drumOnLine} from '../music/ensemble.js';
 import {workshopType} from '../music/workshop.js';
 import {makePatch} from '../music/definitions.js';
 import {resolveRow,expressionPatch} from '../music/expression.js';
@@ -100,7 +101,7 @@ export default class ScoreWarehouse {
     const instrument=workshopType(board.json.family);
     const old=add?null:tracks.get(activeId).getJson();
     const keep=old?.boardId&&old.instrument===instrument&&data.board.id===old.boardId;
-    const track=this.factory.create('track',{...old,instrument,boardId:board.json.id,
+    const track=this.factory.create('track',{...old,instrument,kit:null,boardId:board.json.id,
       patch:keep?old.patch:makePatch(instrument)});
     const result={...track.getJson(),profile:profile.getJson(),board:board.getJson()};
     if(!apply)return result;
@@ -205,16 +206,29 @@ export default class ScoreWarehouse {
   newProject(demo,options) { this.#commit(this.#create(demo,options)); }
   // Null ids target a staff position. A nonempty set targets only those
   // notes. A null patch removes the target's overrides and restores inheritance.
-  express(start,ids,patch) {
+  express(start,ids,patch,hairpin) {
     const {sequence,activeId,marks,song}=this.#state;
     const values=previous=>patch===null?{}:expressionPatch(previous,patch);
     if(ids!==null) {
       const next=new Map(sequence);
-      let count=0;
+      let count=0,first=Infinity,last=0,end=0;
+      if(hairpin)for(const id of ids){
+        const note=sequence.get(id);
+        if(!note)throw Error('Missing note');
+        first=Math.min(first,note.json.start);last=Math.max(last,note.json.start);end=Math.max(end,note.end);
+      }
+      if(first===last)last=end;
       for(const id of ids) {
         const event=sequence.get(id)?.getJson();
         if(event?.type!=='note'||event.trackId!==activeId) throw new Error('Select notes on the active staff');
-        next.set(id,this.factory.create('note',{...event,expression:values(event.expression)}));
+        const expression=values(event.expression);
+        if(hairpin===null||patch&&Object.hasOwn(patch,'dynamic'))delete expression.curve;
+        if(hairpin) {
+          const fraction=t=>Math.min(1,(t-first)/(last-first));
+          expression.curve={...hairpin,a:fraction(event.start),b:fraction(sequence.get(id).end)};
+          delete expression.dynamic;
+        }
+        next.set(id,this.factory.create('note',{...event,expression}));
         count++;
       }
       if(count) this.#commit({sequence:next});
@@ -347,7 +361,10 @@ export default class ScoreWarehouse {
       event.start+=ticks;
       if(length) event.duration=length;
       if(event.type==='note'&&(semitones||accidental!=null)) {
-        if(accidental!=null) {
+        if(this.#state.tracks.get(event.trackId).json.kit) {
+          event.midi=drumOnLine(pieceFor(event.midi).line+semitones).midi;
+          event.staff=0;
+        } else if(accidental!=null) {
           const spelling=spell(event.midi,atTick(map,event.start).key,event.flat);
           event.midi=stepMidi(spelling.step)+accidental;
           event.flat=accidental<0;
