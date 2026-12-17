@@ -22,6 +22,21 @@ The isolated [Salamander piano notes](https://github.com/Tonejs/audio/tree/maste
 
 ## Instrument Workshop
 
+### Extra recordings
+
+Run `node tools/compareWorkshop.mjs` with the existing acoustic and nylon guitar recordings from `npm run references`. Each study uses a D3 main note, adds F♯2 and A3, and separately compares seven intermediate keys excluded from the fit. The measure is mean cosine similarity of square-root spectral magnitudes at 60, 140, 350 and 650 ms, with Humanize off and default plucked-string settings. A value of 1 means matching spectral shape at those instants.
+
+| Instrument | Additional keys, main only → with takes | Intermediate keys, main only → with takes |
+| --- | --- | --- |
+| Acoustic guitar | 0.877 → 0.954 | 0.902 → 0.906 |
+| Nylon guitar | 0.865 → 0.948 | 0.884 → 0.880 |
+
+The clearest benefit was at the supplied pitches. Results between recordings varied, including a small decline on the nylon set. These cases informed the matching rules. Broader listening tests, different strings and different rooms remain open.
+
+The local Four plucks study uses four contacts near 108 Hz from the supplied recording. The soft and aggressive assignments use relative attack energy. These were repeats of the same gesture, so the dynamic contrast is modest. The three-bar passage played in the extracted editor and exported to WAV, MP3 and MP4. Its 24-bit WAV measured −32.5 LUFS and −19.4 dBTP. User recordings, projects and renders stay outside the app and repository.
+
+### Family detection
+
 These are development checks on real sources. They test whether the analyzer chooses a useful starting family. A fitted frequency is a measurement of a peak or series in the selected window. It may differ from the perceived pitch or a manufacturer's nominal tuning. The examples below were used while tuning the detector, so their results cannot establish accuracy on new recordings.
 
 | Family | Recordings checked | Observations |

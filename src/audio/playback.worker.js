@@ -1,6 +1,7 @@
 import {Renderer, sequence, RATE} from './synthesis.js';
 import {audition} from './performance.js';
 import {LiveLevel} from './Loudness.js';
+import {recordingSpan} from '../music/references.js';
 
 let renderer,level;
 self.onmessage = ({data}) => {
@@ -12,7 +13,7 @@ self.onmessage = ({data}) => {
   }
   let channels,hat;
   if (op === 'preview') {
-    const gate=Array.isArray(midi)?Math.max(.95,(track.profile?.frames?.samples??0)/RATE):.42;
+    const gate=Array.isArray(midi)?Math.max(.95,track.profile?recordingSpan(track.profile,true):0):.42;
     const plan=audition(track,Array.isArray(midi)?midi:[midi],data.playing,gate,data.take,data.pad);
     if(track.kit&&plan.notes.some(n=>n.choke===5))hat=track.id;
     channels=new Renderer(plan).render(0,Math.ceil(plan.length*RATE));

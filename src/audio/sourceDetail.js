@@ -63,7 +63,7 @@ export function captureFrames(sound) {
 // For pitched families, translate neighbouring bins together around each
 // local peak. Carry phase between overlapping windows, retaining the timing
 // of the strike. For drums, leave treble noise and upper formants in place.
-function shiftFrame(peaks,ratio,previous,drum) {
+function shiftFrame(peaks,ratio,previous,drum,pins) {
   const next=new Map();
   const bins=new Map(peaks.map(p=>[p.bin,p]));
   for(const p of peaks) {
@@ -83,7 +83,8 @@ function shiftFrame(peaks,ratio,previous,drum) {
         if(a+b<-.001)delta=clamp(.5*(a-b)/(a+b),-.5,.5);
       }
       const position=k+delta;
-      const follow=drum?clamp((1450-position*binHz)/650,0,1):1;
+      const stationary=pins?.some(hz=>Math.abs(hz-position*binHz)<Math.max(binHz*.65,hz*.014));
+      const follow=stationary?0:drum?clamp((1450-position*binHz)/650,0,1):1;
       const step=(ratio-1)*position*follow;
       const change=Math.round(step);
       const rotation=prior?prior.rotation+tau*step*H/N:0;
@@ -119,7 +120,7 @@ function* spectra(frames,stride=1) {
 export function sourceDots(detail,scale,draw) {
   const stride=Math.max(1,Math.ceil(2*rate/(scale*H)));
   for(const {peaks,frame} of spectra(detail.frames,stride)){
-    if(detail.shift!==1)shiftFrame(peaks,detail.shift,new Map(),detail.centers.length>0);
+    if(detail.shift!==1)shiftFrame(peaks,detail.shift,new Map(),detail.centers.length>0,detail.pins);
     for(const p of peaks){
       const strength=p.amp*4/N*(detail.pressure?pressureGain(detail.pressure,p.target*binHz,frame*H*1000/rate):1);
       if(strength>.002&&p.target>0&&p.target<=920)
@@ -128,14 +129,14 @@ export function sourceDots(detail,scale,draw) {
   }
 }
 
-export function reconstruct(frames,ratio=1,drum=false,pressure){
+export function reconstruct(frames,ratio=1,drum=false,pressure,pins){
   const {samples}=frames;
   const fft=new Fourier(N),result=new Float32Array(samples);
   let previous=new Map();
   for(const {peaks,frame} of spectra(frames)){
     const ms=frame*H*1000/rate;
     if(pressure&&ms*pressure.speed>490)break;
-    if(ratio!==1)previous=shiftFrame(peaks,ratio,previous,drum);
+    if(ratio!==1)previous=shiftFrame(peaks,ratio,previous,drum,pins);
     fft.re.fill(0);fft.im.fill(0);
     for(const {target:k,amp,phase} of peaks){
       if(k<=0||k>920)continue;
@@ -203,13 +204,13 @@ export function detailSignal(detail) {
   const {frames,shift,centers,body,damping,hardness,pressure}=detail;
   let bank=cache.get(frames);
   if(!bank){bank=new Map();cache.set(frames,bank);}
-  const key=JSON.stringify([shift,centers,body,damping,hardness,pressure]);
+  const key=JSON.stringify([shift,centers,body,damping,hardness,pressure,detail.pins]);
   if(bank.has(key))return bank.get(key);
   let source;
   if(shift===1&&!pressure){
     if(!bank.has('excitation'))bank.set('excitation',reconstruct(frames));
     source=bank.get('excitation');
-  }else source=reconstruct(frames,shift,centers.length>0,pressure);
+  }else source=reconstruct(frames,shift,centers.length>0,pressure,detail.pins);
   const result=centers.length?drive(source,detail):source.slice();
   let peak=.001,power=0,maxPower=0;
   for(let i=0;i<result.length;i++){

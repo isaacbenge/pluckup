@@ -5,6 +5,7 @@ import {validateAmp} from './amplifiers.js';
 import BaseModel from '../core/BaseModel.js';
 import {makeKit,validateKit} from './ensemble.js';
 import {validFrames} from './spectralFrames.js';
+import {takeRoles,validInterval} from './references.js';
 import {families} from './workshop.js';
 import { MACROS, LAYER, instrumentInfo, builtins as INSTRUMENTS, MIDI, PPQ, canFret, TUNING, BASS_TUNING,
   duration, makeLayer, makePatch, defaultStaff } from './definitions.js';
@@ -100,16 +101,8 @@ const within=(x,a,b)=>Number.isFinite(x)&&x>=a&&x<=b;
 const nameOK=(s,limit)=>typeof s==='string'&&s.trim().length&&s.length<=limit;
 const only=(obj,...keys)=>Object.keys(obj).every(key=>keys.includes(key));
 const header=['schemaVersion','type','id'];
-export class InstrumentProfile extends Record {
-  static modelType='instrumentProfile';
-  matches(other) {
-    return Object.keys(this.json).every(key=>key==='id'||
-      JSON.stringify(this.json[key])===JSON.stringify(other.json[key]));
-  }
-  constructor(json) {
-    super(json,{});
-    const p=this.json;
-    check(only(p,...header,'frames','rootHz','duration','attack','modes','noise','pulses','pitched','suggestion')&&
+function checkFit(p,main=false) {
+    check(p&&only(p,...(main?[...header,'references']:[]),'frames','rootHz','duration','attack','modes','noise','pulses','pitched','suggestion')&&
       typeof p.suggestion==='string'&&Object.hasOwn(families,p.suggestion)&&typeof p.pitched==='boolean'&&within(p.rootHz,20,12000)&&
       within(p.duration,.008,3)&&within(p.attack,0,.5),'Invalid fitted profile');
     check(!Object.hasOwn(p,'frames')||validFrames(p.frames),'Invalid Fourier frames');
@@ -118,6 +111,27 @@ export class InstrumentProfile extends Record {
       within(m[3],-3.15,3.15)&&integer(m[4],0,1)),'Invalid resonance');
     check(Array.isArray(p.noise)&&p.noise.length===10&&p.noise.every(v=>within(v,0,1))&&
       Array.isArray(p.pulses)&&p.pulses.length<=48&&p.pulses.every(v=>within(v,0,3)),'Invalid texture');
+}
+export class InstrumentProfile extends Record {
+  static modelType='instrumentProfile';
+  matches(other) {
+    return Object.keys(this.json).length===Object.keys(other.json).length&&
+      Object.keys(this.json).every(key=>key==='id'||JSON.stringify(this.json[key])===JSON.stringify(other.json[key]));
+  }
+  constructor(json) {
+    super(json,{});
+    const p=this.json;
+    checkFit(p,true);
+    if(!Object.hasOwn(p,'references'))return;
+    const r=p.references;
+    check(r&&only(r,'version','takes')&&r.version===1&&r.takes&&typeof r.takes==='object'&&
+      !Array.isArray(r.takes)&&Object.keys(r.takes).length,'Invalid reference set');
+    for(const [role,take] of Object.entries(r.takes)){
+      check(Object.hasOwn(takeRoles,role)&&take&&only(take,'fit','steps')&&
+        validInterval(role,take.steps),'Invalid reference take');
+      checkFit(take.fit);
+      check(take.fit.frames,'Missing reference detail');
+    }
   }
 }
 export class SoundBoard extends Record {

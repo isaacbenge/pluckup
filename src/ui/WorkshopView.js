@@ -1,5 +1,7 @@
 import {clamp,pitchName} from '../music/definitions.js';
 import {families,sourceMix,defaultBoard,padPitch,safeText as esc} from '../music/workshop.js';
+import {takeRoles,maxInstrumentBytes,fittedSteps,detectedNote} from '../music/references.js';
+import {showReferences,takeNotes} from './WorkshopReferences.js';
 import {surface} from './Score.js';
 import {icon} from './icons.js';
 
@@ -21,13 +23,14 @@ export default class WorkshopView {
     this.theme=dialogs.theme;this.pad=0;this.serial=0;
     const {track}=this.api.getSnapshot();
     this.existing=!add&&track.board;
-    this.name='New instrument';
+    this.name='New instrument';this.main=this.latest=null;this.windows={};
     this.cleanup=55;this.channel='mix';
     dialogs.show('Instrument Workshop','<div id="workshop"></div>',true);
     this.root=dialogs.body.querySelector('#workshop');
     dialogs.dialog.addEventListener('close',()=>{
       this.serial++;this.closed=true;clearTimeout(this.timer);this.api.cancelAnalysis();
-      this.raw=this.fit=this.audio=null;
+      this.raw=this.fit=this.audio=this.main=this.latest=this.file=null;
+      this.windows={};
     },{once:true});
     if(this.existing)this.edit({format,board:track.board,profile:track.profile});
     else this.choose();
@@ -47,12 +50,12 @@ export default class WorkshopView {
     this.el(id).onclick=async()=>{try{this.el('wsError').hidden=true;await fn();}catch(e){this.error(e);}};
   }
   choose(){
-    this.linked=null;
+    this.linked=null;this.role=null;
     this.serial++;clearTimeout(this.timer);this.api.cancelAnalysis();this.audio=this.fit=null;
     this.view(`<div class="wsLead">${this.add?'Add a new staff':'Replace this staff’s instrument'} · Processed on this device</div>
       <button id="wsDrop"><img src="./assets/workshop.svg" alt=""><strong>Choose a recording</strong>
         <span>Drop audio or video here, or browse</span>
-        <small>Trim a sound to 3 seconds · PCM WAV recommended</small></button>
+        <small>Start with one sound up to 3 seconds. Add more takes later.</small></button>
       <input type="file" id="wsFile" accept="audio/*,video/*,.wav,.mp3,.ogg,.m4a,.flac,.webm,.mp4,.json" hidden>
       <div class="wsRow"><b>My instruments</b><button class="outlined" id="wsImport">Open instrument file</button></div>
       <div id="wsLibrary">Checking local library…</div>
@@ -84,30 +87,47 @@ export default class WorkshopView {
       }
     }catch{target.textContent='Storage unavailable here. Use portable instrument files.';}
   }
-  async open(file,linked=null){
+  back(){
+    this.serial++;clearTimeout(this.timer);this.api.cancelAnalysis();
+    this.fit=this.raw=this.audio=null;
+    if(this.role)showReferences(this,this.role);
+    else if(this.data)this.design();
+    else this.choose();
+  }
+  async open(file,{linked=null,role=null,window=null}={}){
     if(!file)return;
+    this.role=role;
     const token=++this.serial;
+    clearTimeout(this.timer);this.api.stopPreview();
     try{
-      if(!linked&&/\.json$/i.test(file.name)){
-        if(file.size>262144)throw Error('This instrument file is too large.');
+      if(!linked&&!role&&/\.json$/i.test(file.name)){
+        if(file.size>maxInstrumentBytes)throw Error('This instrument file is too large.');
         const data=JSON.parse(await file.text());
         if(token===this.serial)this.edit(data);
         return;
       }
+      this.file=file;
       this.name=file.name.replace(/\.[^.]+$/,'').trim().slice(0,48)||'New instrument';
       this.view('<div class="wsBusy">Reading the recording…</div><button id="wsAbort" class="outlined">Cancel</button>');
-      this.bind('wsAbort',()=>this.choose());
+      this.bind('wsAbort',()=>this.back());
       const audio=await this.api.analyze({op:'open',file});
       if(token!==this.serial)return;
       this.audio=audio;
-      this.start=audio.start;this.length=Math.min(3,audio.duration);this.channel='mix';
-      this.linked=linked;this.data=linked;this.fit=null;this.trim();
-    }catch(e){if(token===this.serial){this.choose();this.error(e);}}
+      this.start=window?.start??audio.start;this.length=window?.length??Math.min(3,audio.duration);
+      this.channel=window?.channel??'mix';this.cleanup=window?.cleanup??55;
+      this.linked=linked;this.retrim=!role&&!!window&&window===this.main;
+      this.previousInterval=role&&window&&window===this.windows[role]?this.data.profile.references.takes[role].steps:null;
+      this.fit=null;this.trim();
+    }catch(e){if(token===this.serial){this.back();this.error(e);}}
   }
   trim(){
     const {duration,channels,sampleRate}=this.audio;
-    this.view(`<div class="wsRow"><strong>${esc(this.name)}</strong><button id="wsAnother" class="outlined">Change file</button></div>
+    const role=this.role,definition=takeRoles[role];
+    const action=role?(this.data.profile.references?.takes[role]?'Replace':'Add')+' '+definition.label.toLowerCase():
+      this.linked?'Add source detail':'Shape instrument';
+    this.view(`<div class="wsRow"><strong>${role?definition.label+' · ':''}${esc(this.name)}</strong><button id="wsAnother" class="outlined">${role||this.retrim||this.linked?'Cancel':'Change file'}</button></div>
       <div class="wsLead">${time(duration)} · ${sampleRate/1000} kHz · ${channels===1?'Mono':'Stereo'} · Drag the window to choose one sound</div>
+      ${role?`<small>${definition.guide} Main note · ${pitchName(this.data.board.root)} (${this.data.profile.rootHz.toFixed(1)} Hz)</small>`:''}
       ${this.linked?'<small>Match the original sound. Your tuning, resonances and pads will stay in place.</small>':''}
       <canvas id="wsWave" aria-label="Recording overview"></canvas>
       <input type="range" id="wsPosition" aria-label="Selection position" min="0" step="0.001">
@@ -121,8 +141,11 @@ export default class WorkshopView {
       <canvas id="wsDetail" aria-label="Selected waveform"></canvas>
       <div class="wsRow" id="wsCompare">${preview('wsRaw','Original')}${preview('wsClean','Cleaned')}${preview('wsRemoved','Removed noise')}</div>
       <div id="wsAnalysis" role="status">Analyzing…</div>
-      <div class="wsFooter"><button class="accent" id="wsDesign" disabled>${this.linked?'Add source detail':'Shape instrument'} ${icon('right',14)}</button></div>`);
-    this.bind('wsAnother',()=>this.choose());
+      <div class="wsFooter">${definition?.direction?takeNotes(role,this.data.board.root):''}
+        <button class="accent" id="wsDesign" disabled>${action} ${icon('right',14)}</button></div>`);
+    this.bind('wsAnother',()=>role||this.retrim||this.linked?this.back():this.choose());
+    const interval=this.el('wsInterval');
+    if(interval)interval.onchange=()=>{this.el('wsDesign').disabled=!this.fit||!interval.value;};
     const input=this.el('wsPosition'),wave=this.el('wsWave');
     const change=(start,len)=>{
       this.length=clamp(len||.015,.015,Math.min(3,duration));
@@ -145,17 +168,31 @@ export default class WorkshopView {
       this.bind(id,()=>this.api.playClip(this.fit?.[key]??this.raw,this.raw));
     this.bind('wsDesign',()=>{
       const {profile}=this.fit;
+      const selection={file:this.file,start:this.start,length:this.length,cleanup:this.cleanup,channel:this.channel};
+      if(role){
+        this.data=this.api.changeReference(this.data,role,profile,Number(interval?.value??0));
+        this.windows[role]=this.latest=selection;
+        this.back();return;
+      }
+      this.api.cancelAnalysis();this.audio=this.raw=this.fit=null;
+      this.main=selection;
+      if(!this.retrim){this.latest=null;this.windows={};}
       if(this.linked){
         this.data={format,profile:{...this.linked.profile,frames:profile.frames},board:this.linked.board};
-        this.changed=false;this.design();return;
+        this.design();return;
       }
-      const root=clamp(Math.round(69+12*Math.log2(profile.rootHz/440)),21,108);
-      const board=this.data?.board??defaultBoard(this.name,profile.suggestion,root);
-      if(this.changed&&this.data) {board.root=root;board.family=profile.suggestion;}
-      this.data={format,profile,board};this.changed=false;this.design();
+      const root=clamp(detectedNote(profile),21,108);
+      if(this.retrim){
+        const {profile:old,board}=this.data,refs=old.references;
+        if(!refs){
+          if(board.root===clamp(detectedNote(old),21,108))board.root=root;
+          if(board.family===old.suggestion)board.family=profile.suggestion;
+        }
+        this.data={...this.data,profile:refs?{...profile,references:refs}:profile};
+      }else this.data={format,profile,board:defaultBoard(this.name,profile.suggestion,root)};
+      this.design();
     });
     change(this.start,this.length);
-    this.changed=false;
   }
   draw(canvas,signal,from,width) {
     if(!canvas)return;
@@ -182,9 +219,10 @@ export default class WorkshopView {
     }
   }
   schedule(){
-    this.changed=true;clearTimeout(this.timer);
+    clearTimeout(this.timer);
     const id=++this.serial;
     this.el('wsAnalysis').textContent='Analyzing…';this.fit=null;
+    if(this.el('wsInterval'))this.el('wsInterval').disabled=true;
     this.el('wsError').hidden=true;
     for(const el of this.root.querySelectorAll('#wsCompare button,#wsDesign'))el.disabled=true;
     this.timer=setTimeout(async()=>{
@@ -197,21 +235,41 @@ export default class WorkshopView {
         if(id!==this.serial)return;
         this.fit=result;const {profile:p,warnings}=result;
         for(const el of this.root.querySelectorAll('#wsCompare button,#wsDesign'))el.disabled=false;
-        this.el('wsAnalysis').innerHTML=`<strong>Suggested · ${families[p.suggestion].label}</strong> ${stepName[p.suggestion]}
+        const steps=this.role?fittedSteps(this.data.profile,p):0;
+        const interval=this.el('wsInterval');
+        if(interval){
+          interval.disabled=false;
+          interval.value=String(this.previousInterval??steps);
+          if(!interval.value){interval.value='';this.el('wsDesign').disabled=true;}
+        }
+        const title=interval?interval.value?'Check the detected note':'Choose the note you played':
+          this.role?'Check this take':'Suggested · '+families[p.suggestion].label;
+        if(this.role&&!interval&&this.role!=='mute'&&Math.abs(steps)>1)warnings.unshift('Pitch differs from the main note');
+        if(this.role){
+          const {profile}=this.data;
+          const duplicate=Object.entries(profile.references?.takes??{}).find(([role,t])=>role!==this.role&&t.fit.frames.data===p.frames.data);
+          if(profile.frames?.data===p.frames.data)warnings.unshift('Same audio as the main take');
+          else if(duplicate)warnings.unshift('Same audio as '+takeRoles[duplicate[0]].label);
+        }
+        this.el('wsAnalysis').innerHTML=`<strong>${title}</strong> ${this.role?'':stepName[p.suggestion]}
           <small>${p.modes.length} modes · ${p.rootHz.toFixed(1)} Hz ${warnings.length?' · '+warnings.join(' · '):''}</small>`;
       }catch(e){if(id===this.serial){this.el('wsAnalysis').textContent='Choose another region.';this.error(e);}}
     },140);
   }
   edit(data){
     const track=this.api.inspectBoard(data);
-    this.linked=null;
+    this.linked=this.main=this.latest=this.role=null;
+    this.windows={};
     this.data={format,board:{...track.board,id:data.board.id},profile:track.profile};
     this.design();
   }
   design(){
     const {board:b,profile:p}=this.data;
-    this.view(`<div class="wsRow"><button class="outlined" id="wsReturn">${icon('left',14)}${this.audio?'Trim recording':'Choose another sound'}</button>
-      <span class="wsLead">Detected ${p.rootHz.toFixed(1)} Hz · ${p.modes.length} modes</span></div>
+    this.role=null;
+    const count=Object.keys(p.references?.takes??{}).length;
+    this.view(`<div class="wsRow"><button class="outlined" id="wsReturn">${icon('left',14)}${this.main?'Trim main recording':'Choose another sound'}</button>
+      <span class="wsLead">${p.rootHz.toFixed(1)} Hz · ${p.modes.length} modes</span>
+      <button class="outlined" id="wsTakes">${icon(count?'layers':'plus',16)}${count?'Manage recordings · '+(1+count):'Add recordings'}</button></div>
       ${p.frames?`<div class="wsSource">
         ${range('wsMix','Source detail',sourceMix(p,b))}
         <div class="wsRow">${preview('wsModel','Model only')}${preview('wsCombined','My sound')}</div>
@@ -241,14 +299,15 @@ export default class WorkshopView {
       <div class="wsFooter"><button id="wsStore" class="outlined">Save to library</button>
         <button class="outlined" id="wsDownload">Save file</button>
         <button class="accent" id="wsApply">${this.add?'Add staff':this.existing?'Apply changes':'Use on staff'}</button></div>`);
-    this.bind('wsReturn',()=>this.audio?this.trim():this.choose());
+    this.bind('wsReturn',()=>this.main?this.open(this.main.file,{window:this.main}):this.choose());
+    this.bind('wsTakes',()=>showReferences(this));
     if(p.frames){
       this.el('wsMix').oninput=e=>{b.detail=+e.target.value;e.target.previousElementSibling.value=b.detail;};
       this.bind('wsModel',()=>this.api.compareBoard(this.data,true));
       this.bind('wsCombined',()=>this.api.compareBoard(this.data,false));
     }else{
       this.bind('wsRelink',()=>this.el('wsSourceFile').click());
-      this.el('wsSourceFile').onchange=e=>this.open(e.target.files[0],this.data);
+      this.el('wsSourceFile').onchange=e=>this.open(e.target.files[0],{linked:this.data});
     }
     this.el('wsName').oninput=e=>{b.name=e.target.value;};
     this.el('wsFamily').onchange=e=>{b.family=e.target.value;refresh();};
@@ -269,7 +328,10 @@ export default class WorkshopView {
       this.el('wsTexture').parentElement.firstChild.textContent=axes[1];
       const midi=[-12,-5,0,7,12].map(x=>b.root+x).filter(m=>m>=21&&m<=108);
       this.el('wsKeys').innerHTML=midi.map(m=>`<button data-listen="${m}" aria-pressed="${m===b.root}">${pitchName(m)}</button>`).join('');
-      this.el('wsRangeNote').textContent='A0 to C8 · Best near '+pitchName(b.root)+'. Distant keys are estimates.';
+      const notes=[0,...Object.values(p.references?.takes??{}).map(t=>t.steps)].sort((a,b)=>a-b)
+        .filter((n,i,list)=>!i||n!==list[i-1]).map(n=>n+b.root).filter(n=>n>=21&&n<=108);
+      this.el('wsRangeNote').textContent=notes.length>1?'Recorded keys · '+notes.map(pitchName).join(', '):
+        'A0 to C8 · Best near '+pitchName(b.root)+'. Distant keys are estimates.';
       for(const el of this.root.querySelectorAll('[data-listen]'))el.onclick=()=>this.play(+el.dataset.listen);
       this.el('wsTune').disabled=b.unpitched;
       if(b.unpitched)this.el('wsRangeNote').textContent='All keys trigger the recorded pitch.';

@@ -5,11 +5,14 @@ import {defaultBoard,families} from '../src/music/workshop.js';
 import {wavSource,overview,excerpt} from '../src/audio/clip.js';
 import {fitSound} from '../src/audio/fitSound.js';
 import {workshopSpectrum} from '../src/audio/workshopSpectrum.js';
+import {workshopResponse} from '../src/audio/workshopResponse.js';
+import {withTake,takeRoles,maxInstrumentBytes,fittedSteps} from '../src/music/references.js';
+import {audition} from '../src/audio/performance.js';
 import {captureFrames,reconstruct,sourceDots} from '../src/audio/sourceDetail.js';
 import {sourceMix} from '../src/music/workshop.js';
 import {validFrames} from '../src/music/spectralFrames.js';
 import {Fourier} from '../src/audio/Fourier.js';
-import {sequence,Renderer,RATE} from '../src/audio/synthesis.js';
+import {sequence,Renderer,RATE,voiceSpectrum} from '../src/audio/synthesis.js';
 
 const sin=(hz,t)=>Math.sin(2*Math.PI*hz*t);
 const strike=t=>t<0?0:Math.exp(-4*t)*(.065*sin(108,t)+.33*sin(216,t)+.08*sin(324,t)+.04*sin(432,t)+.062*sin(232,t));
@@ -207,4 +210,136 @@ test('pad slots survive copy and paste, one-shots cut the previous voice in thei
   assert.equal(notes.length,2);assert.equal(notes[1].pad,3);
   assert.equal(notes[0].cut,notes[1].start);
   assert.ok(notes[1].gate>2);
+});
+
+function example(hz,brightness,decay){
+  const signal=Float32Array.from({length:12480},(_,i)=>{
+    const t=i/RATE;
+    return .33*(sin(hz,t)+brightness*sin(2*hz,t)+.15*sin(319,t))*Math.exp(-decay*t);
+  });
+  return {rootHz:hz,attack:.004,duration:.26,suggestion:'pluck',pitched:true,
+    modes:[[hz,1,decay,0,1],[hz*2,brightness,decay*2,.3,1],[319,.15,9,.2,0]],
+    frames:captureFrames(signal),noise:[.2,.5,.9,1,brightness,.4,.2,0,0,0],pulses:[0]};
+}
+const main=example(220,.48,6);
+const examples={low:example(110,.28,4),high:example(440,.77,8),soft:example(220,.08,5),
+  hard:example(220,.98,8),mute:example(220,.19,42),repeat:example(220,.65,4.5)};
+const interval=role=>({low:-12,high:12})[role]??0;
+function multi(family='pluck'){
+  let profile=main;
+  for(const [role,fit] of Object.entries(examples))profile=withTake(profile,role,fit,interval(role));
+  return {format:'pluck-board-1',board:defaultBoard('More takes',family,57),profile:structuredClone(profile)};
+}
+
+test('adding, replacing and removing examples keeps the main performance and is one undoable change',()=>{
+  const api=new StudioInterface();api.newProject();
+  const old={...multi(),profile:structuredClone(main)};
+  api.applyBoard(old);
+  const before=api.save();
+  let draft=api.changeReference(old,'high',examples.high,12);
+  const replacement=api.changeReference(draft,'high',example(330,.63,7),7);
+  assert.equal(replacement.profile.references.takes.high.steps,7);
+  assert.deepEqual(api.changeReference(replacement,'high',null),old);
+  assert.deepEqual(api.save(),before);
+  api.applyBoard(draft);
+  assert.equal(api.save().profiles[0].references.takes.high.steps,12);
+  api.undo();assert.deepEqual(api.save(),before);api.redo();
+  api.applyBoard(old,true);
+  assert.equal(api.save().profiles.length,2);
+  api.applyBoard(draft,true);
+  draft.profile.references.takes.high.steps=10;
+  assert.equal(api.save().profiles.length,2);
+  assert.equal(api.getSnapshot().track.profile.references.takes.high.steps,12);
+  const file=multi();
+  for(const t of Object.values(file.profile.references.takes))t.fit.frames=recording.profile.frames;
+  file.profile.frames=recording.profile.frames;
+  assert.ok(JSON.stringify(file).length<maxInstrumentBytes);
+  api.inspectBoard(JSON.parse(JSON.stringify(file)));
+});
+
+test('malformed extra takes cannot replace an existing project or nest more takes',()=>{
+  const api=new StudioInterface();api.newProject();api.applyBoard(multi());
+  const before=api.save();
+  for(const bad of [r=>r.version=2,r=>r.takes.low.steps=1,r=>r.takes.high.steps=0,
+    r=>r.takes.soft.steps=-2,r=>r.takes.hard.fit.noise[2]=2,r=>r.takes.mute.fit.frames.levels='',
+    r=>r.takes.repeat.fit.references={version:1,takes:{}},r=>r.takes.other=r.takes.soft,
+    r=>delete r.takes.soft.fit.frames,r=>r.takes={},r=>r.takes.low.fit.samples=[]]){
+    const save=structuredClone(before);
+    bad(save.profiles[0].references);
+    assert.throws(()=>api.open(save));assert.deepEqual(api.save(),before);
+  }
+});
+
+test('pitch examples track body and string separately across keys, including Fourier detail',()=>{
+  assert.equal(fittedSteps({rootHz:107.6},{rootHz:74.2}),-7);
+  const api=new StudioInterface();api.newProject();
+  const track=api.inspectBoard(multi());track.humanize=0;
+  const model=midi=>workshopResponse(track,midi,.85).modes;
+  assert.ok(model(45)[1][1]<model(51)[1][1]&&model(51)[1][1]<model(57)[1][1]);
+  assert.ok(model(57)[1][1]<model(63)[1][1]&&model(63)[1][1]<model(69)[1][1]);
+  for(const midi of [45,50,57,64,69]){
+    const tones=workshopSpectrum(track,midi,.85);
+    const body=tones.find(t=>t.mode===3&&!t.click);
+    assert.ok(body.fixed&&Math.abs(body.hz-319)<.01);
+    assert.ok(Math.abs(tones[0].hz-220*2**((midi-57)/12))<.01);
+    const sources=tones.filter(t=>t.detail);
+    assert.ok(sources.every(t=>t.detail.pins.includes(319)));
+    if(midi===69)assert.equal(sources[0].detail.shift,1);
+  }
+  track.board.unpitched=true;
+  assert.deepEqual(model(45),model(69));
+  track.board.unpitched=false;track.board.root=69;
+  assert.ok(Math.abs(model(57)[1][1]-.28)<1e-6);
+  // Chime tones move, while the common body stays put.
+  track.board.family='chime';
+  const chime=workshopSpectrum(track,81,.85);
+  assert.ok(chime.some(t=>t.fixed&&Math.abs(t.hz-319)<.01));
+  assert.ok(chime.some(t=>!t.fixed&&Math.abs(t.hz-440)<.01));
+});
+
+test('velocity, muted technique, ramp starts and Humanize drive separate responses',()=>{
+  const api=new StudioInterface();api.newProject();const track=api.inspectBoard(multi());
+  track.humanize=0;
+  const at=(v,playing={},seed=0,ramp)=>workshopResponse(track,57,v,seed,{playing,ramp});
+  const normal=at(.85),quiet=at(.3),loud=at(1.1);
+  assert.ok(quiet.modes[1][1]<normal.modes[1][1]&&normal.modes[1][1]<loud.modes[1][1]);
+  assert.deepEqual(at(.85,{},0,{from:.3}).modes,quiet.modes);
+  assert.ok(at(.85,{touch:'chug'}).modes[0][2]>5*normal.modes[0][2]);
+  assert.deepEqual(at(.85,{},1),at(.85,{},-1));
+  track.humanize=80;
+  assert.notDeepEqual(at(.85,{},1).modes,at(.85,{},-1).modes);
+  assert.deepEqual(at(.85,{},.61).modes,at(.85,{},.61).modes);
+  const v=audition(track,[57],{touch:'dead'}).notes[0];
+  const muted=voiceSpectrum(v).find(t=>t.detail);
+  assert.equal(muted.detail.frames,track.profile.references.takes.mute.fit.frames);
+  assert.ok(muted.detail.pressure.dead);
+});
+
+test('each A/B preview audibly changes the requested example without touching the project',()=>{
+  const previews=[];
+  const player={update(){},stop(){},stopPreview(){},preview(notes,track,playing,pad,take){
+    const plan=audition(track,notes,playing,.36,take,pad);
+    previews.push(new Renderer(plan).render(0,9600)[0]);
+  }};
+  const api=new StudioInterface({player});api.newProject();const before=api.save();
+  for(const role of Object.keys(takeRoles)){
+    const d=multi();
+    api.compareReference(d,role,true);api.compareReference(d,role,false);
+    const [a,b]=previews.splice(0);
+    assert.ok(a.every(Number.isFinite)&&b.every(Number.isFinite));
+    assert.ok(rms(a.map((v,i)=>v-b[i]))>.0001,role);
+  }
+  assert.deepEqual(api.save(),before);
+});
+
+test('new profiles survive saving and random seeks for every existing Workshop family',()=>{
+  for(const family of Object.keys(families)){
+    const api=new StudioInterface();api.newProject();api.applyBoard(multi(family));
+    api.place({...note,midi:62,expression:{dynamic:'mf'}});
+    const again=new StudioInterface();again.open(JSON.parse(JSON.stringify(api.save())));
+    const full=new Renderer(sequence(api.getSnapshot())).render(0,8200)[0];
+    const seek=new Renderer(sequence(again.getSnapshot())).render(6000,2200)[0];
+    assert.ok(full.every(Number.isFinite)&&peak(full)>.0001,family);
+    assert.ok(peak(seek.map((v,i)=>v-full[6000+i]))<1e-6,family);
+  }
 });

@@ -18,6 +18,19 @@ Use Node 18 or later. Run `npm start` and open the HTTP address printed by the s
 4. Play a pad to select it. Edit its name, semitone offset, velocity, contact hardness and trigger. **One shot** uses the fitted duration and **Note length** follows the score. Use a shared choke group to stop the previous sound when another pad plays.
 5. Apply to the staff or save the instrument as a portable file. **Pads** below the staff changes the keyboard to eight pads. In this mode **1–8** trigger pads. Select mode auditions them, and the pencil enters score notes. Each note keeps its pitch and pad slot. **Instrument Settings → Edit instrument & pads** reopens the design.
 
+### Refine an instrument with extra takes
+
+Start with one clear note at normal strength. After **Shape instrument**, open **Add recordings**. Pick any of the six optional examples below. Choose a file or select **Use another section** to cut a second sound from the last file. Keep the microphone in the same place. Include one attack per selection and let it ring out. Use **Cleaned** to check the result.
+
+| Take | What to play | Where to hear it |
+| --- | --- | --- |
+| Low note / High note | A lower or higher note at normal strength. Check **Note played** and correct the estimate if needed. | Nearby keys favor that recording. Turn off **Fixed pitch** to hear the register change. |
+| Soft / Aggressive | The main note gently or firmly. Avoid clipping. | Quieter and louder note velocities, pad velocities and score dynamics. Try **p** and **fff**. |
+| Muted | Dampen the main note as you play it. | Palm mutes, dead notes, chunks and chord mutes on plucked strings. **Staccatissimo** works for all six families. |
+| Second take | Repeat the main note at normal strength. | **Humanize** varies attacks. **New take** changes the sequence. Set Humanize to zero to turn off variation. |
+
+Compare **Main only** and **With takes**. **Done** returns to the instrument. Apply to the staff or save a file when ready. **Manage recordings** lets you change a note assignment, replace a file or remove a take later. **Edit trim** is available while the source file is open in the current Workshop session. The saved instrument keeps Fourier measurements for each take. Keep the recordings for future retrimming.
+
 ### Make a drum that keeps the sound of a word
 
 Select the complete word, including its quiet ending. Listen to **Cleaned** to check that the consonants survived. Choose **Hollow hit** for a vessel or **Drumhead** for a membrane. Compare **Model only** and **My sound** at the root key. Raise **Source detail** to hear more of the word, or lower it to emphasize the strike. At zero you hear the original resonances and impact model alone. The default for a hollow hit is 78. Use **One shot** on a pad to let the whole word finish even on short notes.

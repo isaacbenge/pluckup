@@ -8,6 +8,27 @@ Start with [custom instruments](#custom-instruments-and-soundboards), [performan
 
 Follow [From a three-second sound to a playable instrument](Custom-instruments.md) for the product flow, acoustic assumptions, architecture, reference measurements and size budgets. The work below is planned unless checked. Keep the entire sound-creation workflow local and free of AI models.
 
+### Workshop priorities
+
+1. **Multiple recordings of an instrument**
+   - [x] ~~Keep one recording sufficient. Offer optional low, high, soft, aggressive, muted and second normal takes. Allow new files and separate trims of one long file.~~
+   - [x] ~~Check and correct the played note, compare Main only and With takes, replace or remove examples without rebuilding the soundboard.~~
+   - [x] ~~Blend partial strength, phase, loss, attack and Fourier detail at note onset from pitch, dynamics, mute and seeded Humanize. Share the response across preview, tone field, playback and exports.~~
+   - [x] ~~Validate versioned reference sets, support earlier projects and portable boards, test rollback, sharing, undo and repeatable seeks across all six families.~~
+   - [ ] Show confidence and supporting recordings per band. Allow users to pin a resonance or make it follow pitch. Flag unsuitable takes and test intermediate notes across string changes.
+   - [ ] Add guided microphone recording and auto-split repeating notes. Fit soft and hard performances at multiple registers, estimate variation from more than two takes and model differences between object sizes.
+2. **Interchangeable components**
+   - [ ] Separate excitation, vibrating material, body and damping into editable parts. Drive a second object's resonances with a captured strike, breath, scrape or spoken sound.
+   - [ ] Add material and mute controls for wood, glass, metal, cloth, rubber and water. Provide portable component recipes, shared fits, level-matched comparisons and an editable mug-to-piano example.
+3. **Sound changes on the score**
+   - [ ] Draw staff ranges and curves for contact, hardness, pressure, tension, body size, material, damping and effects. Support changes during held notes with continuous phase, seek, undo, repeats and offline rendering.
+4. **Continuous excitation and sustained sounds**
+   - [ ] Model attacks, stable sustain, transitions and releases. Extend short recordings into long notes with legato, pressure, register changes, gentle fluctuations and a controllable noise floor. Follow the wind, reed, brass and voice tasks below, then add bow friction and rubbed glass.
+5. **Interactive Fourier editing**
+   - [ ] Solo, move, paint, suppress and retune peaks in the tone field. Freeze one instant as a sustained sound, edit trajectories, phase, decay and pitch tracking, and keep edits reversible over the original fit.
+6. **Environment and sympathetic resonance**
+   - [ ] Add shared room and underwater responses. Couple frequencies across tracks, starting with open piano strings and snare wires. Bound energy and CPU cost and test seeks, mute, solo and export.
+
 ### Feasibility and first playable version
 
 - [x] ~~Measure the existing release, compare the profile and illustration costs and check the default itch HTML5 restrictions against the packaging script.~~
@@ -50,7 +71,7 @@ Follow [From a three-second sound to a playable instrument](Custom-instruments.m
 - [ ] Add continuous strokes, explicit path and force controls, loops and tuned resonators.
 - [x] ~~Drops and rain — detect impact clusters, synthesize rising droplet tones with a fixed surface and vary density and stereo position.~~
 - [ ] Fit shakers and wind separately. Preserve measured timing distributions and expose adjustable spread and impact hardness.
-- [ ] Offer optional additional clips for the same object or another size. Track fixed versus moving modes, preserve the first fit for comparison and allow per-band correction.
+- [x] ~~Offer optional additional clips of the same instrument. Estimate fixed versus moving modes and preserve the first fit for comparison.~~
 - [ ] Blown instruments — analyze held air columns separately from plucks and voices. Identify stable sustains, pressure onset, noisy breath bands and register changes.
 - [ ] Flutes, recorders and panpipes — separate air-jet noise from tube modes, estimate bore and end correction, and model overblowing, breath and tonguing.
 - [ ] Whistles, ocarinas and human whistling — distinguish duct, cavity and lip sources, with pressure, pitch drift, glides and air leakage.

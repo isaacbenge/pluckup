@@ -1,7 +1,9 @@
 import {clamp,frequency} from '../music/definitions.js';
 import {sourceMix} from '../music/workshop.js';
+import {detectedNote} from '../music/references.js';
 import {randomFor} from '../music/expression.js';
 import {Fourier} from './Fourier.js';
+import {headMode,workshopResponse} from './workshopResponse.js';
 
 // Cache a random-phase sum of sines per octave. Sample different sections
 // of each band per contact so a long scrape doesn't whistle or loop.
@@ -25,19 +27,20 @@ export function textureBand(index) {
 
 // A played note can change the exciter, the vibrating object or both.
 // Each returned partial uses the same renderer as the built-in instruments.
-export function workshopSpectrum(track,midi,velocity,padIndex,seed=0) {
-  const {profile:p,board:b,patch}=track;
+export function workshopSpectrum(track,midi,velocity,padIndex,seed=0,voice) {
+  const {profile,board:b,patch}=track;
+  const p=workshopResponse(track,midi,velocity,seed,voice);
   const pad=b.pads[padIndex];
   const kind=b.family,body=b.body/100,texture=b.texture/100;
   const hardness=pad?pad.hardness/100:.5;
   // Changing the root remaps the recorded key, including octave corrections.
   // Quantize only the fine tuning, leaving the chosen key assignment intact.
-  const nearest=Math.round(69+12*Math.log2(p.rootHz/440));
+  const nearest=detectedNote(p);
   const tune=b.keepTuning?1:frequency(nearest)/p.rootHz;
   const ratio=b.unpitched?1:tune*2**((midi-b.root)/12);
   const target=p.rootHz*ratio;
   const order=clamp(ratio,.125,8);
-  const detail=sourceMix(p,b)/100;
+  const detail=sourceMix(profile,b)/100;
   const strength=.153*velocity*(patch.volume/100)**1.35;
   const level=strength*(1-detail*.79);
   const base={attack:Math.max(.00012,patch.attack/1000),release:patch.release/1000,
@@ -46,10 +49,7 @@ export function workshopSpectrum(track,midi,velocity,padIndex,seed=0) {
   const tones=[],modes=p.modes;
   const energy=Math.sqrt(modes.reduce((s,m)=>s+m[1]**2,0))||1;
   const scratch=kind==='scratch',rain=kind==='drops';
-  const shells=modes.filter(m=>!m[4]).slice(0,6);
-  // Approximate modes of a tensioned circular membrane. Leave unrelated
-  // peaks attached to the shell as tension changes.
-  const headRatios=[1,1.594,2.136,2.296,2.653,2.918,3.156,3.5,3.6,4.1];
+  const shells=modes.filter(m=>m[5]===-1||!m[4]&&!m[5]).slice(0,6);
   function response(hz) {
     let boost=0;
     for(const [center,weight] of shells)boost+=weight/(1+((hz-center)/(center*.09+16))**2);
@@ -59,12 +59,12 @@ export function workshopSpectrum(track,midi,velocity,padIndex,seed=0) {
     if(layer.mute)continue;
     const mode=modes[layer.band-1];
     if(!mode)continue;
-    const [measured,weight,loss,phase,aligned]=mode;
+    const [measured,weight,loss,phase,aligned,motion]=mode;
     const n=Math.max(1,Math.round(measured/p.rootHz));
     let hz=measured*ratio,decay=loss,amount=weight/energy;
     let fixed=false;
     if(kind==='pluck'){
-      fixed=!aligned;
+      fixed=motion?motion<0:!aligned;
       if(fixed) {hz=measured;amount*=body;decay=Math.max(loss,6);}
       else {
         // Small stretch increases in the upper partials of heavier strings.
@@ -73,12 +73,13 @@ export function workshopSpectrum(track,midi,velocity,padIndex,seed=0) {
         amount*=response(hz);
       }
     }else if(kind==='skin'){
-      fixed=!headRatios.some(r=>Math.abs(measured/(r*p.rootHz)-1)<.055);
+      fixed=motion?motion<0:!headMode(measured,p.rootHz);
       if(fixed){hz=measured;amount*=body;}
       decay*=.56+texture*1.9;
     }else if(kind==='hollow'){
       // The low cavity mode and the shell move at different rates.
-      if(!aligned){
+      if(motion<0){fixed=true;hz=measured;amount*=body;}
+      else if(!aligned&&!motion){
         // Broad low modes are more sensitive to a change in air volume
         // than the higher bending modes of the container.
         const cavity=1/(1+(measured/420)**2);
@@ -88,11 +89,13 @@ export function workshopSpectrum(track,midi,velocity,padIndex,seed=0) {
       decay*=order**.32*(.6+texture*1.32);
     }else if(kind==='chime'){
       const length=1/Math.sqrt(ratio);
-      hz=measured/(length*length);
+      fixed=motion<0;
+      hz=fixed?measured:measured/(length*length);
       decay=clamp(loss,.42,12)*(.42+texture*1.35)*order**.18;
     }else if(scratch){
       fixed=true;hz=measured;amount*=body*.12;decay=18;
     }else if(rain){
+      if(motion<0){fixed=true;hz=measured;}
       amount*=.48;decay=Math.max(28,loss);
     }
     hz*=layer.ratio/layer.band*2**(layer.cents/1200);
@@ -117,10 +120,13 @@ export function workshopSpectrum(track,midi,velocity,padIndex,seed=0) {
           centers.push([t.hz,Math.min(1,Math.abs(t.gain)/level)]);
       }
     }
-    tones.push({...base,mode:1,hz:target,phase:0,decay:0,fixed:true,
-      gain:strength*detail,detail:{frames:p.frames,shift:pitched?clamp(ratio,.125,8):
-        centers.length?clamp(ratio**(kind==='skin'?.72:.83),.4,2.5):1,
-        centers,body,damping:texture,hardness}});
+    for(const source of p.sources??[{fit:p,weight:1,ratio:1}]){
+      const shift=ratio/source.ratio;
+      tones.push({...base,mode:1,hz:target,phase:0,decay:0,fixed:true,
+        gain:strength*detail*source.weight,detail:{frames:source.fit.frames,pins:source.pins,
+          shift:pitched?clamp(shift,.125,8):centers.length?clamp(shift**(kind==='skin'?.72:.83),.4,2.5):1,
+          centers,body,damping:texture,hardness}});
+    }
   }
   if(!patch.click)return tones;
   // Short windowed sine packets recreate the measured attack texture. Contact
@@ -154,7 +160,7 @@ export function workshopSpectrum(track,midi,velocity,padIndex,seed=0) {
       contact(time,.014,.45);
       for(let k=0;k<5;k++)tones.push({...base,mode:1,hz:freq*(.9+.054*k),offset:time+k*.006,
         span:.022,phase:0,gain:excitation*(1-k*.16)*.56,click:true,attack:0,pan:random()*.46});
-      if(body)tones.push({...base,mode:1,hz:modes[0][0],offset:time,phase:0,
+      if(body)tones.push({...base,mode:1,hz:modes.find(Boolean)?.[0]??p.rootHz,offset:time,phase:0,
         gain:excitation*body*.31,decay:24,click:true,span:.046});
     }
   }else{
@@ -163,7 +169,7 @@ export function workshopSpectrum(track,midi,velocity,padIndex,seed=0) {
     if(kind==='pluck'||kind==='skin') {
       // Keep body response at its absolute frequencies even on a strongly
       // harmonic clip with no clearly isolated cavity peak.
-      for(const [hz,weight] of modes.slice(0,4))tones.push({...base,click:true,hz,phase:0,
+      for(const [hz,weight] of modes.filter(Boolean).slice(0,4))tones.push({...base,click:true,hz,phase:0,
         gain:excitation*weight*body*.19,decay:34,span:.062});
     }
   }

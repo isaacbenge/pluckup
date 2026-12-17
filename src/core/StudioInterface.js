@@ -3,6 +3,7 @@ import Observer from './Observer.js';
 import ScoreWarehouse from './ScoreWarehouse.js';
 import {validateKit} from '../music/ensemble.js';
 import {validateAmp} from '../music/amplifiers.js';
+import {takeExample,withTake} from '../music/references.js';
 import {Composition,Track,Note,Rest,ExpressionMark,InstrumentProfile,SoundBoard} from '../music/models.js';
 
 export default class StudioInterface {
@@ -58,6 +59,23 @@ export default class StudioInterface {
     this.#player.stopPreview();
     const variant=modelOnly?{...data,board:{...data.board,detail:0}}:data;
     return this.previewBoard(variant,data.board.root);
+  }
+  changeReference(data,role,fit,steps) {
+    const profile=withTake(data.profile,role,fit,steps);
+    const draft={...data,profile};
+    this.inspectBoard(draft);
+    return draft;
+  }
+  compareReference(data,role,mainOnly) {
+    const take=data.profile.references.takes[role];
+    const {midi,playing}=takeExample(data.board,role,take.steps);
+    const track=this.inspectBoard(data);
+    if(mainOnly)delete track.profile.references;
+    // Match pitch, dynamics and seed between A/B. Compare the endpoints
+    // of the variation range without introducing random timing or force.
+    track.humanize=0;
+    this.#player.stopPreview();
+    return this.#player.preview([midi],track,playing,undefined,0);
   }
   previewBoard(data,midi,pad) { return this.#player.preview([midi],this.#warehouse.workshopSound(data),undefined,pad); }
   inspectBoard(data) { return this.#warehouse.workshopSound(data); }

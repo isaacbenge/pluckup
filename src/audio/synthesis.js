@@ -28,7 +28,7 @@ const anchors=Object.fromEntries(Object.entries(profiles).map(([id,bank])=>[
 export function spectrum(track, midi, velocity = .86,voice) {
   const engine=instrumentInfo[track.instrument].engine;
   if(engine&&track.patch.resonance)return engine==='air'?airSpectrum(track,midi,velocity,voice):drumSpectrum(track,midi,velocity,voice);
-  if(track.profile&&track.patch.resonance)return workshopSpectrum(track,midi,velocity);
+  if(track.profile&&track.patch.resonance)return workshopSpectrum(track,midi,velocity,voice?.pad,voice?.seed,voice);
   const bankId=track.profile||engine?'guitar':track.instrument;
   const profile = INSTRUMENTS[bankId];
   const p = track.patch;
@@ -187,8 +187,7 @@ export function channelTrim(track) {
   return engine==='air'?.54:engine==='drums'?.39:.17;
 }
 export function voiceSpectrum(v) {
-  const partials=v.track.profile&&v.track.patch.resonance?
-    workshopSpectrum(v.track,v.midi,v.velocity,v.pad,v.seed):spectrum(v.track,v.midi,v.velocity,v);
+  const partials=spectrum(v.track,v.midi,v.velocity,v);
   const tones=shapeVoice(partials,v);
   if(v.rake&&v.rank===0&&instrumentInfo[v.track.instrument].family==='plucked')
     tones.push(...rakeContacts(v,voiceSpectrum));

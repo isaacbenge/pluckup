@@ -4,6 +4,7 @@ import {pattern,adjustGate} from './gestures.js';
 import {stringContact} from './strings.js';
 import {airPitch,windTrace} from './air.js';
 import {sourceMix} from '../music/workshop.js';
+import {recordingSpan} from '../music/references.js';
 import {single,paired} from './touch-data.js';
 import {baseline,levels,humanAmount,randomFor,touchVelocity,stringed} from '../music/expression.js';
 import {clamp,instrumentInfo} from '../music/definitions.js';
@@ -35,8 +36,7 @@ function playNote(out,track,event,when,duration,index,count,chordId) {
   if(accent==='staccato')sustain=Math.min(.24,sustain);
   if(accent==='short')sustain=Math.min(.085,sustain);
   const pad=track.board?.pads[event.pad];
-  if(pad?.gate==='hit')sustain=Math.max(.12,track.profile.duration,
-    sourceMix(track.profile,track.board)?track.profile.frames.samples/48000:0);
+  if(pad?.gate==='hit')sustain=Math.max(.12,recordingSpan(track.profile,sourceMix(track.profile,track.board)));
   if(sweep&&rank<count-1)sustain=spread*.84;
   if(touch==='choke')sustain=Math.min(sustain,Math.max(.014,.111-lag));
   const [maxGate,maxTail]=stops[touch]??[Infinity,Infinity];

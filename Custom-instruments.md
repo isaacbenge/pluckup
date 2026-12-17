@@ -1,10 +1,18 @@
 # From a three-second sound to a playable instrument
 
-**Implementation status.** The first [Instrument Workshop](README.md#make-a-custom-instrument) ships with six sound families and eight editable pads per board. See [measurement notes](Technique-comparisons.md#instrument-workshop) and the [implementation checklist](Todo.md#custom-instruments-and-soundboards). The design below also covers planned behavior, including multi-clip fitting, more performance controls, blown instruments and choir.
+**Implementation status.** The [Instrument Workshop](README.md#make-a-custom-instrument) ships with six sound families, eight editable pads and up to six optional examples per instrument. See [measurement notes](Technique-comparisons.md#instrument-workshop) and the [implementation checklist](Todo.md#custom-instruments-and-soundboards). The design below also covers planned performance controls, blown instruments and choir.
 
 The current worker analyzes 15 ms to 3 s at 48 kHz. It reads long PCM recordings by range and accepts bounded browser-decoded media. It estimates noise from quiet regions, fits up to 32 modal peaks, ten excitation bands and 48 contact times, and returns preview buffers to the dialog. These temporary buffers never enter a model. Fitting, inference and synthesis all use local deterministic signal processing.
 
 `InstrumentProfile` stores the numerical fit. `SoundBoard` references it and stores the mapping and pad parameters. `ScoreWarehouse` validates and deduplicates immutable fits, resolves the active track and prunes unused profiles. A note retains the entered MIDI pitch and an optional fixed pad slot. Two pads can share a pitch, but simultaneous unison hits on the same staff still follow the existing note collision rules. Portable files use `pluck-board-1`. The optional library holds independent named copies. A project opens without library access.
+
+### Optional performances
+
+The original profile remains the main take. Its optional `references` record has version 1 and a `takes` dictionary. Each role in `src/music/references.js` accepts one bounded numerical fit and a signed semitone interval from the main recording. No nesting, file handles, PCM, derived matches or per-key sounds enter the save. Seven dense three-second fits take roughly 580 KB of JSON. The portable file reader allows 768 KiB. Adding the first take or removing the last one preserves the original measurements. File and trim handles live only in the open dialog.
+
+`src/audio/workshopResponse.js` matches peaks by frequency, testing the recorded interval and an unchanged body frequency. Coincidences can be ambiguous, especially at octaves. It caches matches per profile and family. At note onset it resolves independent pitch, force, damping and variation inputs into a transient, modal frequencies, relative power, phase, decay and weighted Fourier sources. `workshopSpectrum.js` applies the family and layer controls. Source reconstruction and the tone field use the same stationary peaks. The ordinary one-recording path bypasses reference matching.
+
+The performance resolver is the extension point for pressure, material or score automation. Keep new excitation and body controls separate from the measurements. A future sustained model will need time-varying responses within a held note. Currently hairpins choose the touch at each attack and vary gain over the held sound. A repeat take describes a range between two examples. It cannot describe the full distribution of a player's gestures.
 
 ### Source detail
 

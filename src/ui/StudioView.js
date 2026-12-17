@@ -113,7 +113,7 @@ export default class StudioView {
     $('humanizeLabel').hidden=$('newTake').hidden=!track.patch.resonance;
     $('newTake').disabled=!amount;
     $('newTake').textContent='New take';
-    $('takeSource').textContent='Take '+(track.take+1)+' · '+(stringed(track.instrument)?'Measured pluck variation':track.kit||track.board?'Strike variation':piano?'Key touch variation':'Breath variation');
+    $('takeSource').textContent='Take '+(track.take+1)+' · '+(track.profile?.references?.takes.repeat?'Your two takes':stringed(track.instrument)?'Measured pluck variation':track.kit||track.board?'Strike variation':piano?'Key touch variation':'Breath variation');
     this.updateTools();
     this.redraw(false,snapshot.focusOnly);
   }

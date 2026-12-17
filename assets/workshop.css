@@ -59,6 +59,47 @@
 #wsPadEditor{gap:9px}
 .wsPadLine{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px}
 .wsFooter{border-top:1px solid var(--line);padding-top:12px;background:var(--paper)}
+#workshop #wsTakes{background:var(--warm);border-color:transparent}
+#workshop #wsTakes:hover{border-color:var(--rust)}
+.takeIntro,.takeNav,.takeCard,.takeSummary,.takeFiles{display:grid;gap:8px;min-width:0}
+.takeIntro{gap:3px}
+.takeIntro strong,.takeCard>strong{font:610 19px Fraunces}
+.takeLayout{display:grid;grid-template-columns:minmax(215px,1fr) minmax(0,1.9fr);gap:18px}
+.takeNav{align-content:start;gap:15px;padding-top:5px}
+.takeNav>div{display:grid;gap:3px}
+.takeNav b{font-size:12px;color:var(--sub);margin:0 8px 2px}
+#workshop .takeNav button{height:41px;justify-content:start;text-align:left;padding:0 10px}
+.takeNav button svg{color:var(--blue)}
+.takeNav button small{margin-left:auto}
+.takeNav button[aria-pressed=true]{background:var(--warm);box-shadow:inset 3px 0 var(--rust)}
+.takeCard{align-content:start;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.takeCard small{line-height:1.4}
+.takeFiles,.takeListen{display:flex;flex-wrap:wrap;gap:8px}
+#workshop .takeFiles button,#workshop .takeListen button{background:var(--paper);flex:1}
+#workshop .takeFiles button:hover,#workshop .takeListen button:hover{border-color:var(--blue)}
+#workshop .takeFiles .empty{border:1.5px dashed var(--blue);flex:1 0 100%;display:grid;justify-items:center;gap:3px;height:auto;padding:12px}
+#workshop .takeFiles .empty img{height:84px;margin-bottom:3px}
+#workshop .takeFiles .empty b{font-size:15px}
+#workshop .takeFiles button.over{background:var(--warm)}
+.takeFileName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.takeGuide{border-top:1px solid var(--line);padding-top:9px}
+#wsRemoveTake{justify-self:start;color:var(--burnt)}
+.takeSummary{font-size:13px;padding-bottom:10px;border-bottom:1px solid var(--line);margin-bottom:3px}
+#wsEnvelope{width:100%;height:54px;border-radius:7px}
+.takeInterval{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:650}
+.takeInterval select{background:var(--paper);border:1px solid var(--line);border-radius:7px;height:34px;padding:0 8px;font-weight:500}
+#workshop .takeListen #wsAfter{background:var(--blue);color:var(--paper)}
+@media(max-width:640px){
+ .takeLayout{grid-template-columns:minmax(0,1fr);gap:10px}
+ .takeNav{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:0}
+ .takeNav>div{display:contents}
+ .takeNav b,.takeNav small{display:none}
+ #workshop .takeNav button{height:35px;padding:0 5px;gap:4px;border:1px solid var(--line)}
+ .takeCard{padding:12px}
+ .wsFooter small{flex:1;min-width:130px}
+ #workshop .takeFiles .empty img{height:54px}
+ .takeInterval select{max-width:125px}
+}
 .keyboard #padSwitch{height:100%;min-width:46px;color:var(--cream);font-size:12px}
 #playPads{flex:1;height:100%;grid-template-columns:repeat(8,minmax(0,1fr))}
 #playPads button{height:100%;font-size:13px}
