@@ -1,4 +1,4 @@
-import {pressureGain} from './stringResponse.js';
+import {pressureGain,stringShift} from './stringResponse.js';
 import {Fourier} from './Fourier.js';
 import {levelStep,frameCount,frameSize as N,frameStep as H,frameLines,frameRate as rate} from '../music/spectralFrames.js';
 import {clamp} from '../music/definitions.js';
@@ -63,7 +63,7 @@ export function captureFrames(sound) {
 // For pitched families, translate neighbouring bins together around each
 // local peak. Carry phase between overlapping windows, retaining the timing
 // of the strike. For drums, leave treble noise and upper formants in place.
-function shiftFrame(peaks,ratio,previous,drum,pins) {
+function shiftFrame(peaks,ratio,previous,drum,pins,moving=false) {
   const next=new Map();
   const bins=new Map(peaks.map(p=>[p.bin,p]));
   for(const p of peaks) {
@@ -87,8 +87,9 @@ function shiftFrame(peaks,ratio,previous,drum,pins) {
       const follow=stationary?0:drum?clamp((1450-position*binHz)/650,0,1):1;
       const step=(ratio-1)*position*follow;
       const change=Math.round(step);
-      const rotation=prior?prior.rotation+tau*step*H/N:0;
-      group={change,rotation:rotation%tau};
+      const advance=moving&&prior?(step+prior.step)*.5:step;
+      const rotation=prior?prior.rotation+tau*advance*H/N:0;
+      group={change,rotation:rotation%tau,step};
       next.set(center.bin,group);
     }
     p.target=p.bin+group.change;
@@ -115,28 +116,35 @@ function* spectra(frames,stride=1) {
   }
 }
 
+function atFrame(ratio,frame,bend){
+  if(!bend)return ratio;
+  const seconds=Math.max(0,(frame*H-bend.skip)/rate);
+  return ratio*2**(stringShift(bend,seconds,bend.gate)/12);
+}
+
 // The tone field shows a subset of the same Fourier lines the worker uses.
 // Skip frames closer than two pixels when zoomed out.
 export function sourceDots(detail,scale,draw) {
   const stride=Math.max(1,Math.ceil(2*rate/(scale*H)));
   for(const {peaks,frame} of spectra(detail.frames,stride)){
-    if(detail.shift!==1)shiftFrame(peaks,detail.shift,new Map(),detail.centers.length>0,detail.pins);
+    const ratio=atFrame(detail.shift,frame,detail.bend);
+    if(ratio!==1)shiftFrame(peaks,ratio,new Map(),detail.centers.length>0,detail.pins);
     for(const p of peaks){
       const strength=p.amp*4/N*(detail.pressure?pressureGain(detail.pressure,p.target*binHz,frame*H*1000/rate):1);
       if(strength>.002&&p.target>0&&p.target<=920)
-        draw(frame*H/rate,p.target*binHz,strength);
+        draw((frame*H-(detail.skip??0))/rate,p.target*binHz,strength);
     }
   }
 }
 
-export function reconstruct(frames,ratio=1,drum=false,pressure,pins){
+export function reconstruct(frames,ratio=1,drum=false,pressure,pins,bend){
   const {samples}=frames;
   const fft=new Fourier(N),result=new Float32Array(samples);
   let previous=new Map();
   for(const {peaks,frame} of spectra(frames)){
     const ms=frame*H*1000/rate;
     if(pressure&&ms*pressure.speed>490)break;
-    if(ratio!==1)previous=shiftFrame(peaks,ratio,previous,drum,pins);
+    if(ratio!==1||bend)previous=shiftFrame(peaks,atFrame(ratio,frame,bend),previous,drum,pins,!!bend);
     fft.re.fill(0);fft.im.fill(0);
     for(const {target:k,amp,phase} of peaks){
       if(k<=0||k>920)continue;
@@ -201,16 +209,16 @@ function drive(source,settings){
 // generated signals, never source PCM or per-note audio in the project.
 const cache=new WeakMap();
 export function detailSignal(detail) {
-  const {frames,shift,centers,body,damping,hardness,pressure}=detail;
+  const {frames,shift,centers,body,damping,hardness,pressure,bend}=detail;
   let bank=cache.get(frames);
   if(!bank){bank=new Map();cache.set(frames,bank);}
-  const key=JSON.stringify([shift,centers,body,damping,hardness,pressure,detail.pins]);
+  const key=JSON.stringify([shift,centers,body,damping,hardness,pressure,detail.pins,bend]);
   if(bank.has(key))return bank.get(key);
   let source;
-  if(shift===1&&!pressure){
+  if(shift===1&&!pressure&&!bend){
     if(!bank.has('excitation'))bank.set('excitation',reconstruct(frames));
     source=bank.get('excitation');
-  }else source=reconstruct(frames,shift,centers.length>0,pressure,detail.pins);
+  }else source=reconstruct(frames,shift,centers.length>0,pressure,detail.pins,bend);
   const result=centers.length?drive(source,detail):source.slice();
   let peak=.001,power=0,maxPower=0;
   for(let i=0;i<result.length;i++){

@@ -242,6 +242,7 @@ export default class StudioView {
     const m=this.mode;
     if(m.tool==='select'&&this.selected()){
       if(!this.editSelection(patch))return;
+      if(this.s.track.profile&&m.selected.size===1)this.api.previewNote(this.selected());
     }else m.tool='draw';
     Object.assign(m,patch);
     if(m.grace)m.rest=false;
@@ -422,7 +423,9 @@ export default class StudioView {
   chooseLength(length) {
     const m=this.mode;
     m.length=length;
-    if(m.tool==='select' && this.selected()) this.editSelection({length});
+    if(m.tool==='select' && this.selected()){
+      if(this.editSelection({length})&&this.s.track.profile&&m.selected.size===1)this.api.previewNote(this.selected());
+    }
     else m.tool='draw';
     this.updateTools();
   }
@@ -559,7 +562,7 @@ export default class StudioView {
           if(m.tool==='select'&&m.selected.size&&m.acc!==null) {
             this.editSelection({accidental:m.acc});
             const note=this.selected();
-            if(note?.midi) api.preview(note.midi,note.playing,note.pad);
+            api.previewNote(note);
           }
           this.updateTools();
         }
@@ -630,7 +633,7 @@ export default class StudioView {
     const origin=barStart(this.s.timeline,barIndex(this.s.timeline,start));
     const timing={start,...rhythmAt({duration:m.length,dots:m.dots,tuplet:m.tuplet},start,origin),staff:this.s.track.kit?0:defaultStaff(midi)};
     m.selected=new Set([api.place(m.rest?{...timing,type:'rest'}:{...timing,type:'note',midi,grace:m.grace,...(pad==null?{}:{pad})})]);
-    if(!m.rest) api.preview(midi,{...this.selected()?.playing,grace:m.grace},pad);
+    if(!m.rest) api.previewNote(this.selected());
     const next=start+(hold?0:noteTicks(timing));
     api.seek(next);
     if(next>=this.score.last && next<this.s.totalTicks) this.page(next);
@@ -748,14 +751,14 @@ export default class StudioView {
       } else if(hit&&!(m.tool==='draw'&&e.shiftKey)) {
         if(m.tool!=='select'||!m.selected.has(hit.id)) m.selected=new Set([hit.id]);
         if(m.tool==='select')this.readSelection();
-        if(hit.midi) api.preview(hit.midi,{...hit.playing,grace:hit.grace},hit.pad);
+        api.previewNote(hit);
         drag={x,y,hit};
       } else if(m.tool==='select') {
         drag={box:true,x,y,base:multi?new Set(m.selected):new Set()};
       } else if(m.tool==='draw'&&x>sc.left-16) {
         const item=sc.target(x,y,m);
         m.selected=new Set([api.place(item)]);
-        if(item.midi) api.preview(item.midi,{...this.selected()?.playing,grace:item.grace});
+        if(item.midi) api.previewNote(this.selected());
       } else { m.selected.clear();api.seek(sc.time(x)); }
       if(drag) sc.canvas.setPointerCapture(e.pointerId);
       this.updateTools();
@@ -773,7 +776,7 @@ export default class StudioView {
         const target=ghost(x,y),hit=drag.hit;
         if(m.selected.size>1) this.editSelection({ticks:target.start-hit.start,semitones:!hit.midi?0:this.s.track.kit?pieceFor(target.midi).line-pieceFor(hit.midi).line:target.midi-hit.midi});
         else api.place(target,hit.id);
-        if(target.midi) api.preview(target.midi,this.selected()?.playing,hit.pad);
+        if(target.midi) api.previewNote({...target,playing:this.selected()?.playing,pad:hit.pad});
       } else if(m.tool==='select') m.selected=new Set([drag.hit.id]);
       if(m.tool==='select')this.readSelection();
       finish();

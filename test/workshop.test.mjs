@@ -6,9 +6,9 @@ import {wavSource,overview,excerpt} from '../src/audio/clip.js';
 import {fitSound} from '../src/audio/fitSound.js';
 import {workshopSpectrum} from '../src/audio/workshopSpectrum.js';
 import {workshopResponse} from '../src/audio/workshopResponse.js';
-import {withTake,takeRoles,maxInstrumentBytes,fittedSteps} from '../src/music/references.js';
+import {withTake,takeRoles,maxInstrumentBytes,fittedSteps,registerFor,replaceMain} from '../src/music/references.js';
 import {audition} from '../src/audio/performance.js';
-import {captureFrames,reconstruct,sourceDots} from '../src/audio/sourceDetail.js';
+import {captureFrames,reconstruct,sourceDots,detailSignal} from '../src/audio/sourceDetail.js';
 import {sourceMix} from '../src/music/workshop.js';
 import {validFrames} from '../src/music/spectralFrames.js';
 import {Fourier} from '../src/audio/Fourier.js';
@@ -203,7 +203,7 @@ test('two imports share a fit but retain independent pad labels and settings',()
 });
 
 test('pad slots survive copy and paste, one-shots cut the previous voice in their choke group',()=>{
-  const api=apiFor('pluck');const d=data('chime');d.board.pads[3].choke=1;
+  const api=apiFor('pluck');const d=data('chime');d.board.pads[3].choke=1;d.board.pads[3].gate='hit';
   api.applyBoard(d);api.place(note);
   assert.equal(api.copy([api.save().events[0].id]),1);api.paste(960);
   const {notes}=sequence(api.getSnapshot());
@@ -342,4 +342,178 @@ test('new profiles survive saving and random seeks for every existing Workshop f
     assert.ok(full.every(Number.isFinite)&&peak(full)>.0001,family);
     assert.ok(peak(seek.map((v,i)=>v-full[6000+i]))<1e-6,family);
   }
+});
+
+test('register examples can be close together or uncertain without requiring pitch input',()=>{
+  const api=new StudioInterface();api.newProject();
+  const base={...multi(),profile:main};
+  const low=api.changeReference(base,'low',example(196,.15,5));
+  const both=api.changeReference(low,'high',example(247,.85,7));
+  const track=api.inspectBoard(both);
+  const takes=track.profile.references.takes;
+  assert.equal(takes.low.steps,-2);assert.equal(takes.high.steps,2);
+  for(const key of [21,45,56,57,58,69,108]){
+    const tones=workshopSpectrum(track,key,.85);
+    assert.ok(tones.some(t=>!t.fixed&&!t.click&&Math.abs(t.hz-220*2**((key-57)/12))<.1));
+  }
+  const unclear={...example(220,.14,9),pitched:false};
+  assert.equal(registerFor(main,'high',unclear).estimated,true);
+  const fallback=api.inspectBoard(api.changeReference(base,'high',unclear));
+  assert.ok(fallback.profile.references.takes.high.steps>0);
+  assert.ok(Math.abs(workshopSpectrum(fallback,69,.85)[0].hz-440)<.01);
+  assert.ok(workshopResponse(fallback,69,.85).modes[1][1]<.2);
+  const reversed=api.inspectBoard(api.changeReference(base,'high',example(196,.2,7)));
+  assert.ok(Math.abs(workshopSpectrum(reversed,69,.85)[0].hz-440)<.01);
+  const remap=replaceMain(withTake(both.profile,'high',examples.high,7),example(233,.48,6));
+  assert.equal(remap.references.takes.low.steps,-3);
+  assert.equal(remap.references.takes.high.steps,7);
+  assert.equal(takes.low.steps,-2);
+});
+
+test('a single recording plays held notes with or without Fourier detail, including legacy fits',()=>{
+  const api=new StudioInterface();api.newProject();
+  for(const mode of ['old','detail','model']){
+    const d={...multi(),profile:structuredClone(main)};
+    d.board.detail=mode==='model'?0:100;
+    if(mode==='old'){delete d.profile.frames;delete d.board.detail;}
+    const track=api.inspectBoard(d);track.humanize=0;
+    const score=audition(track,[57],{},7);
+    const held=new Renderer(score).render(6*RATE,2400)[0];
+    assert.ok(held.every(Number.isFinite)&&rms(held)>.0002,mode);
+    const natural=audition(track,[57],{sourceLength:true},7);
+    assert.ok(!voiceSpectrum(natural.notes[0]).some(t=>t.ring));
+    assert.ok(rms(new Renderer(natural).render(6*RATE,2400)[0])<.00001);
+    assert.deepEqual(track.profile.modes,main.modes);
+  }
+});
+
+test('paired custom plucks vary attack and decay by interval only with Humanize enabled',()=>{
+  const api=new StudioInterface();api.newProject();
+  const track=api.inspectBoard(multi());track.humanize=30;
+  const pair=()=>audition(track,[65,57],{},1.8);
+  const [low,high]=pair().notes;
+  assert.equal(low.pluck.upper,0);assert.ok(high.pluck.upper>0);
+  assert.equal(voiceSpectrum(high).find(t=>t.detail).pluck.upper,high.pluck.upper);
+  assert.equal(audition(track,[65],{},2).notes[0].pluck.upper,0);
+  track.humanize=0;
+  assert.ok(pair().notes.every(n=>!n.pluck));
+});
+
+test('written custom auditions use the score tempo, rhythm, grace and pad',()=>{
+  const calls=[];
+  const player={update(){},stop(){},stopPreview(){},preview(...args){calls.push(args);}};
+  const api=new StudioInterface({player});api.newProject(false,{bpm:120});api.applyBoard(multi());
+  api.place({...note,duration:'16th',grace:2});
+  api.place({...note,start:960,duration:'half',dots:1});
+  for(const e of api.getSnapshot().events)api.previewNote(e);
+  assert.deepEqual(calls.map(c=>c[5]),[.125,1.5]);
+  assert.equal(calls[0][3],3);
+  assert.equal(calls[0][2].grace,2);
+});
+
+test('pitch gestures move the dominant reconstructed string, including at unity tuning',()=>{
+  const api=new StudioInterface();api.newProject();
+  const d={...multi(),profile:structuredClone(main)};d.board.detail=99;d.board.keepTuning=true;
+  const track=api.inspectBoard(d);track.humanize=0;
+  const freq=(signal,time)=>{
+    const f=new Fourier(4096);f.analyze(signal,Math.round(time*RATE)-2048);
+    let j=10;
+    for(let i=11;i<28;i++)if(f.magnitude(i)>f.magnitude(j))j=i;
+    const [a,b,c]=[j-1,j,j+1].map(k=>Math.log(f.magnitude(k)));
+    return (j+.5*(a-c)/(a-2*b+c))*RATE/4096;
+  };
+  for(const [motion,hz] of [['bendDown',196],['normal',220],['bendUp',247],['slideDown',196],['bendReturn',220]]){
+    const gesture=audition(track,[57],{motion,interval:'2'},.23);
+    const detail=voiceSpectrum(gesture.notes[0]).find(t=>t.detail).detail;
+    const sound=detailSignal(detail);
+    assert.ok(Math.abs(freq(sound,.195)-hz)<5,motion+' '+freq(sound,.195));
+    if(motion==='bendReturn')assert.ok(freq(sound,.106)>235);
+    const full=new Renderer(gesture).render(0,11200)[0];
+    assert.ok(Math.abs(freq(full,.195)-hz)<6,motion);
+    const seek=new Renderer(gesture).render(8100,1500)[0];
+    assert.ok(peak(seek.map((v,i)=>v-full[i+8100]))<1e-6);
+  }
+});
+
+test('a grace note can lead a chord, then hammer or pull without replaying the pick attack',()=>{
+  const api=new StudioInterface();api.newProject(false,{bpm:120});
+  api.applyBoard(multi());api.setTone('humanize',0);
+  for(const [motion,target] of [['hammer',59],['pull',55]]){
+    const run=audition(api.getSnapshot().track,[57],{grace:-3,motion,interval:'2'},1);
+    assert.deepEqual(run.notes.map(v=>v.midi),[54,57,target]);
+    assert.ok(run.notes[0].grace&&run.notes[0].start===0);
+    for(const v of run.notes.slice(1)){
+      assert.ok(v.linked);
+      const parts=voiceSpectrum(v).filter(t=>t.detail);
+      assert.ok(parts.length>0&&parts.every(t=>t.detail.skip>0));
+    }
+    assert.ok(Math.abs(run.notes.at(-1).start+run.notes.at(-1).gate-1)<1e-7);
+  }
+  api.place({...note,start:960,midi:57,grace:-3});
+  api.place({...note,start:960,midi:45});
+  const notes=sequence(api.getSnapshot()).notes;
+  assert.equal(notes[0].midi,54);
+  assert.ok(notes[0].start<.46);
+  assert.equal(notes[1].start,.5);
+  assert.equal(notes[2].start+notes[2].gate,1);
+});
+
+test('new pads follow the written duration. One shot remains an explicit override',()=>{
+  const api=new StudioInterface();api.newProject();
+  const d=multi();
+  assert.ok(d.board.pads.every(p=>p.gate==='hold'));
+  d.board.pads[0].gate='hit';
+  api.applyBoard(d);api.setTone('humanize',0);
+  api.place({...note,pad:1,duration:'64th'});
+  api.place({...note,pad:0,duration:'64th',start:960});
+  api.place({...note,pad:2,duration:'breve',start:1920});
+  const [short,hit,long]=sequence(api.getSnapshot()).notes;
+  assert.ok(short.gate<.05&&short.release<.025&&short.follow);
+  assert.ok(hit.gate>=main.duration&&!hit.follow);
+  assert.ok(long.gate>3&&long.follow);
+});
+
+test('short contacts release quickly and long notes ring past the recording on all six families',()=>{
+  const api=new StudioInterface();api.newProject();
+  for(const family of Object.keys(families)){
+    const d=multi(family);
+    d.board.detail=99;
+    const track=api.inspectBoard(d);track.humanize=0;
+    const short=audition(track,[57],{},.03);
+    const x=new Renderer(short).render(0,6000)[0];
+    assert.ok(peak(x)>.001&&peak(x.subarray(2800))===0,family);
+    const long=audition(track,[57],{},4.2);
+    const tones=voiceSpectrum(long.notes[0]);
+    assert.ok(tones.some(t=>t.ring&&!t.ring.fade),family);
+    const end=Math.ceil(long.length*RATE);
+    const y=new Renderer(long).render(0,end+4800)[0];
+    assert.ok(y.every(Number.isFinite)&&peak(y)<1,family);
+    assert.ok(rms(y.subarray(4*RATE,4.1*RATE))>.0002,family);
+    assert.equal(peak(y.subarray(end+1)),0);
+    for(const pos of [2341,181189]){
+      const seek=new Renderer(long).render(pos,1731)[0];
+      assert.ok(peak(seek.map((v,i)=>v-y[i+pos]))<1e-6,family);
+    }
+    const held=audition(track,[57],{},120);
+    assert.equal(voiceSpectrum(held.notes[0]).length,tones.length);
+    assert.ok(rms(new Renderer(held).render(119*RATE,1920)[0])>.0001,family);
+  }
+});
+
+test('mute stops stay short, and sustained playing keeps a single contact and repeatable variation',()=>{
+  const api=new StudioInterface();api.newProject();const d=multi();d.board.detail=99;
+  const track=api.inspectBoard(d);
+  const pluck=(take,playing={})=>audition(track,[57],playing,5,take);
+  const stop=pluck(0,{touch:'chug'});
+  assert.ok(stop.notes[0].gate<.2);
+  assert.ok(!voiceSpectrum(stop.notes[0]).some(t=>t.ring));
+  const one=pluck(0),two=pluck(1);
+  const play=p=>new Renderer(p).render(3*RATE,3000)[0];
+  assert.deepEqual(play(one),play(pluck(0)));
+  assert.notDeepEqual(play(one),play(two));
+  track.humanize=0;
+  assert.deepEqual(play(pluck(0)),play(pluck(1)));
+  const a=voiceSpectrum(pluck(0).notes[0]);
+  assert.ok(a.filter(t=>t.click).every(t=>t.offset<.1));
+  assert.ok(a.every(t=>!t.detail||t.detail.frames.samples<.3*RATE));
 });

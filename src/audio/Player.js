@@ -13,6 +13,7 @@ export default class Player {
   #context;
   #output;
   #previews=new Set();
+  #previewGains=new WeakMap();
   #hats=new Map();
   #volume=DEFAULT_MONITOR;
   #snapshot;
@@ -48,7 +49,16 @@ export default class Player {
   #previewId=0;
   stopPreview() {
     this.#previewId++;
-    for(const source of this.#previews)source.stop();
+    for(const source of this.#previews){
+      const gate=this.#previewGains.get(source);
+      if(!gate)continue;
+      this.#previewGains.delete(source);
+      const now=this.#context.currentTime;
+      gate.gain.cancelScheduledValues(now);
+      gate.gain.setValueAtTime(gate.gain.value,now);
+      gate.gain.linearRampToValueAtTime(0,now+.009);
+      source.stop(now+.009);
+    }
   }
   async clip(samples,reference=samples) {
     this.stopPreview();
@@ -62,11 +72,11 @@ export default class Player {
     const mono=samples.map(x=>x*gain);
     this.#receive({op:'preview',id:this.#generation,previewId,channels:[mono,mono]});
   }
-  async preview(midi,track,playing,pad,take=this.#audition++) {
+  async preview(midi,track,playing,pad,take=this.#audition++,seconds) {
     const previewId=this.#previewId;
     await this.#unlock();
     if(previewId!==this.#previewId)return;
-    this.#worker.postMessage({op:'preview',previewId,midi,track,playing,pad,take,id:this.#generation});
+    this.#worker.postMessage({op:'preview',previewId,midi,track,playing,pad,take,seconds,id:this.#generation});
   }
   #receive({op,id,previewId,hat,frame,channels}) {
     if (id !== this.#generation || op==='preview'&&previewId!==this.#previewId) return;
@@ -86,10 +96,13 @@ export default class Player {
         prior.gate.gain.linearRampToValueAtTime(0,end);
         prior.source.stop(end);
       }
+    }
+    if(op==='preview'){
       gate=ctx.createGain();
       source.connect(gate).connect(this.#output.previews);
-      this.#hats.set(hat,{source,gate});
-    }else source.connect(op==='preview'?this.#output.previews:this.#output.input);
+      this.#previewGains.set(source,gate);
+      if(hat)this.#hats.set(hat,{source,gate});
+    }else source.connect(this.#output.input);
     source.onended = () => {
       this.#sources.delete(source);
       if(this.#previews.delete(source)) this.#output.setPreviewCount(this.#previews.size);

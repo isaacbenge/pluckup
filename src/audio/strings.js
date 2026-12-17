@@ -2,6 +2,7 @@ import {randomFor} from '../music/expression.js';
 import {textureBand} from './workshopSpectrum.js';
 import {clamp,frequency,tuningFor} from '../music/definitions.js';
 import {pressureFor,pressureGain,dampMode} from './stringResponse.js';
+import {frameRate} from '../music/spectralFrames.js';
 
 // A rake is a series of independent muted string attacks. The notes stay
 // virtual, so playback, exports and the tone field share the same gesture.
@@ -41,6 +42,17 @@ export function stringContact(tones,v){
   const seed='contact'+v.seed+'-'+v.midi;
   const pressure=dead||palm?pressureFor(v,tones.find(t=>t.detail)?.hz??frequency(v.midi)):null;
   for(const t of tones){
+    if(t.detail&&!v.crossing){
+      const {motion,interval}=v.playing;
+      // A fretting hand keeps the string alive. Enter the new pitch
+      // after the original pick noise and let the two releases overlap.
+      if(v.linked&&!pressure){
+        t.detail.skip=Math.max(t.detail.skip??0,Math.round(t.detail.contact*frameRate));
+        t.attack=Math.min(v.gate*.3,motion==='pull'?.007:.012);
+      }
+      if(!['normal','hammer','pull','trill'].includes(motion))
+        t.detail.bend={motion,interval,gate:v.gate,skip:t.detail.skip??0};
+    }
     if(v.pick){
       if(t.detail)t.pickFilter=v.pick;
       if(t.click)t.gain*=v.pick<0?1.47:.81;

@@ -90,6 +90,10 @@ export default class ScoreWarehouse {
     return {...track,board,profile:profiles.get(board.profileId).getJson()};
   }
   getTrack() { return this.#resolve(this.#state.tracks.get(this.#state.activeId).getJson()); }
+  noteSeconds(e) {
+    const map=this.#state.song.timeline;
+    return secondsAt(map,e.start+noteTicks(e))-secondsAt(map,e.start);
+  }
   // Preview and commit use exactly the same model validation. A portable board
   // receives a fresh board ID, so editing one staff never changes another.
   workshopSound(data,apply=false,add=false) {

@@ -22,6 +22,20 @@ The isolated [Salamander piano notes](https://github.com/Tonejs/audio/tree/maste
 
 ## Instrument Workshop
 
+### Note length and paired plucks
+
+The supplied Ovation instrument had a 1.09 s main fit, six extra takes, 99% source detail and eight one-shot pads. Switching the pads to Follow score preserves the fitted sound. A local test held the main pitch for 12 s and checked the tail near 11.9 s. Automatic tests also render the end of a 120 s hold and compare seeks with uninterrupted playback.
+
+Two live attacks around 1.24 and 4.135 s and a separate earlier Pluck Up export had strong peaks near 165 and 263 Hz. With 8,192-sample analysis windows at 48 kHz, the upper peak relative to the lower one was −1.3 and +2.5 dB at 105 ms in the live pair. By 720 ms those ratios were −13.8 and −11.3 dB. The earlier export measured −7.6 then −1.8 dB. These are comparisons of separate performances.
+
+Humanize now varies the initial contact and decay of custom plucks, and allows the upper string in a simultaneous pair to recede. In the local E3 / C4 demonstration at 30% Humanize the two ratios at 105 ms were about −2 and +0.4 dB. At 720 ms they were approximately −6.5 and −4.6 dB. The higher string still rings more strongly than in the live examples. Two gestures give limited evidence for other players and instruments. The personal recordings, instrument and demonstration stay outside the build.
+
+### Plucked-string gestures
+
+The supplied guitar and flute score and its 48 kHz reference WAV each ran 65.729 s including repeats. In the reference, the strong components of two downward bends at 4.41 and 6.24 s stayed near 783 and 698 Hz. Only the oscillator layer followed the gesture. The Workshop source detail was 99%. With the same pitch curve applied to the moving Fourier peaks, the packaged WAV reaches 698 and 622 Hz respectively. This checks the requested two-semitone travel. The source's pinned resonances remain stationary.
+
+The first F♯3 grace note shared its start with two other attacks. On simultaneous custom plucks a grace note can lead the chord by up to 67 ms, retaining the end of the written note. Hammer-ons and pull-offs enter the next take past the pick transient. The supplied score uses octave pull-offs at 30.39 s. Separate two-semitone tests cover both directions, with and without a preceding grace note.
+
 ### Extra recordings
 
 Run `node tools/compareWorkshop.mjs` with the existing acoustic and nylon guitar recordings from `npm run references`. Each study uses a D3 main note, adds F♯2 and A3, and separately compares seven intermediate keys excluded from the fit. The measure is mean cosine similarity of square-root spectral magnitudes at 60, 140, 350 and 650 ms, with Humanize off and default plucked-string settings. A value of 1 means matching spectral shape at those instants.

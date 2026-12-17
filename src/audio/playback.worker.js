@@ -13,8 +13,10 @@ self.onmessage = ({data}) => {
   }
   let channels,hat;
   if (op === 'preview') {
-    const gate=Array.isArray(midi)?Math.max(.95,track.profile?recordingSpan(track.profile,true):0):.42;
-    const plan=audition(track,Array.isArray(midi)?midi:[midi],data.playing,gate,data.take,data.pad);
+    const natural=track.profile&&Array.isArray(midi)&&!data.seconds;
+    const gate=data.seconds??(Array.isArray(midi)?Math.max(.95,track.profile?recordingSpan(track.profile,true):0):.42);
+    const playing=natural?{...data.playing,sourceLength:true}:data.playing;
+    const plan=audition(track,Array.isArray(midi)?midi:[midi],playing,gate,data.take,data.pad);
     if(track.kit&&plan.notes.some(n=>n.choke===5))hat=track.id;
     channels=new Renderer(plan).render(0,Math.ceil(plan.length*RATE));
     new LiveLevel().apply(channels,track.patch.volume);

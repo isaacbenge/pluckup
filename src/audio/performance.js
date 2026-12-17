@@ -2,6 +2,7 @@ import {gracePitch} from '../music/rhythm.js';
 import {ampTail} from '../music/amplifiers.js';
 import {pattern,adjustGate} from './gestures.js';
 import {stringContact} from './strings.js';
+import {stringShift} from './stringResponse.js';
 import {airPitch,windTrace} from './air.js';
 import {sourceMix} from '../music/workshop.js';
 import {recordingSpan} from '../music/references.js';
@@ -24,7 +25,7 @@ function measured(bank,random) {
   const w=(1+random())*.125;
   return a.map((x,i)=>x*(1-w)+b[i]*w);
 }
-function playNote(out,track,event,when,duration,index,count,chordId) {
+function playNote(out,track,event,when,duration,index,count,lowest) {
   const playing={...baseline,...event.playing};
   const {accent,touch,stroke,motion,interval}=playing;
   const distance=Number(interval);
@@ -36,6 +37,7 @@ function playNote(out,track,event,when,duration,index,count,chordId) {
   if(accent==='staccato')sustain=Math.min(.24,sustain);
   if(accent==='short')sustain=Math.min(.085,sustain);
   const pad=track.board?.pads[event.pad];
+  const follow=!!track.profile&&track.patch.resonance&&pad?.gate!=='hit'&&!playing.sourceLength;
   if(pad?.gate==='hit')sustain=Math.max(.12,recordingSpan(track.profile,sourceMix(track.profile,track.board)));
   if(sweep&&rank<count-1)sustain=spread*.84;
   if(touch==='choke')sustain=Math.min(sustain,Math.max(.014,.111-lag));
@@ -46,16 +48,30 @@ function playNote(out,track,event,when,duration,index,count,chordId) {
   const random=randomFor(`${track.take}.${event.id}.${event.midi}`);
   const finger=strength>0&&stringed(track.instrument);
   const together=finger&&count>1&&!spread;
-  const shared=together?randomFor(track.take+'-hand-'+chordId):null;
+  const shared=together?randomFor(track.take+'-hand-'+lowest.id):null;
   const direction=strokes[stroke]??(stroke==='alternate'?(event.upstroke?-1:1):0);
   const rake=['rake','reverseRake'].includes(stroke)?Math.min(.083,sustain*.34,maxGate*.45):0;
   const legato=motion==='hammer'||motion==='pull';
   const trill=motion==='trill';
   const repeat=stroke==='tremolo'||trill;
   const grace=event.grace||playing.grace;
-  const graceTime=Math.min(.19,.076/sustain);
-  const gesture=grace?[[gracePitch({...event,grace})-event.midi,0,graceTime,.67],
-    [0,graceTime,1-graceTime,1]]:pattern(playing,sustain,event.midi);
+  const plucked=track.profile&&track.patch.resonance&&stringed(track.instrument);
+  // A grace pluck can disappear under several simultaneous attacks.
+  // Borrow a little lead time in a chord, keeping the end beat intact.
+  if(grace&&plucked&&count>1&&!spread){
+    const lead=Math.min(when,.067,sustain*.15);
+    when-=lead;
+    sustain+=lead;
+  }
+  const graceTime=plucked?Math.min(.26,.096/sustain):Math.min(.19,.076/sustain);
+  let gesture;
+  if(grace){
+    const rest=1-graceTime;
+    gesture=[[gracePitch({...event,grace})-event.midi,0,graceTime,plucked?.94:.67]];
+    if(legato)gesture.push([0,graceTime,rest*.38,1],
+      [distance*(motion==='pull'?-1:1),graceTime+rest*.38,rest*.62,1]);
+    else gesture.push([0,graceTime,rest,1]);
+  }else gesture=pattern(playing,sustain,event.midi);
   const attacks=gesture?gesture.length:repeat?Math.max(legato?2:1,Math.round(sustain/(trill?.112:.1))):legato?2:1;
   // Keep the grid anchored, including the end of the last note. Jitter
   // lives inside that window and cannot reorder a fast sweep.
@@ -64,12 +80,13 @@ function playNote(out,track,event,when,duration,index,count,chordId) {
     const at=step?step[1]*sustain:legato&&!repeat&&i?sustain*.38:sustain*i/attacks;
     const span=step?step[2]*sustain:legato&&!repeat&&!i?sustain*.38:sustain*(i+1)/attacks-at;
     const target=legato&&i>=Math.max(1,Math.round(attacks*.38));
-    const linked=(trill&&i>0)||(target&&!repeat)||Boolean(event.connected&&!i);
+    const linked=(trill&&i>0)||(target&&!repeat)||Boolean(event.connected&&!i||grace&&plucked&&i);
     const change=step?step[0]:target||(trill&&i%2)?distance*(motion==='pull'?-1:1):0;
     const pick=stroke==='tremolo'?(i%2?-1:1):direction;
     const start=when+lag+at;
     const gate=Math.min(maxGate,span);
-    const release=Math.min(tail,i<attacks-1?.038:Infinity);
+    // A short key release should never swamp the following few notes.
+    const release=Math.min(tail,i<attacks-1?.038:Infinity,follow?.008+gate*.27:Infinity);
     let jitter=(random()+1)*strength*Math.min(.009,gate*.1,spread?spread*.3:Infinity);
     let force=random()*strength,detune=0,color=0,contact=0;
     if(finger) {
@@ -97,7 +114,18 @@ function playNote(out,track,event,when,duration,index,count,chordId) {
     const voice={track,midi:event.midi+change,start,gate,velocity,rank,string:event.string,
       air:instrumentInfo[track.instrument].engine==='air',
       connected:Boolean(event.connected||i&&gesture&&(grace||playing.ornament!=='normal')),sympathy:event.sympathy,pedalLeft:event.pedalLeft,
-      pad:event.pad,choke:pad?.choke,playing,pick,linked,release,jitter,detune,color,contact,seed,rake:i===0?rake:0};
+      pad:event.pad,choke:pad?.choke,playing,pick,linked,release,jitter,detune,color,contact,seed,follow,rake:i===0?rake:0};
+    if(grace&&!i)voice.grace=true;
+    // A louder initial string need not stay dominant as a chord rings.
+    // Vary each contact independently and keep the variation on Fourier
+    // detail too, even when the oscillator layer has been turned down.
+    if(finger&&track.profile){
+      // In the paired plucks the higher string led some attacks, then
+      // receded. Scale by interval, independent of the chosen root key.
+      const upper=together&&count===2?Math.min(1,(event.midi-lowest.midi)/8)*Math.sqrt(strength):0;
+      voice.pluck={attack:clamp(contact+seed*strength*.17,-.32,.32),
+        loss:strength*.3*(1+seed),upper};
+    }
     if(curve){
       const from=levels[curve.from],to=levels[curve.to];
       const a=curve.a+(curve.b-curve.a)*at/sustain;
@@ -125,7 +153,7 @@ export function playChord(out,track,events,start,gateFor) {
   const singleStop=events.length===1&&events[0].playing?.stroke==='double';
   const sorted=singleStop?[events[0],{...events[0],midi:events[0].midi+7}]:
     events.length>1?[...events].sort((a,b)=>a.midi-b.midi):events;
-  sorted.forEach((e,i)=>playNote(out,track,e,start,gateFor(e),i,sorted.length,sorted[0].id));
+  sorted.forEach((e,i)=>playNote(out,track,e,start,gateFor(e),i,sorted.length,sorted[0]));
 }
 export function audition(track,pitches,playing=baseline,gate=.85,take=0,pad) {
   const notes=[];
@@ -139,24 +167,8 @@ export function audition(track,pitches,playing=baseline,gate=.85,take=0,pad) {
   return {notes,level:track.patch.volume,length:notes.reduce((max,n)=>Math.max(max,n.end+ampTail(track)),gate)};
 }
 
-const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
 export function pitchRatio(voice,t) {
-  const {motion,interval}=voice.playing;
-  const n=Number(interval);
-  const x=t/voice.gate;
-  let shift=0;
-  switch(motion) {
-    case 'bendUp': shift=n*smooth((x-.14)*2);break;
-    case 'bendDown': shift=-n*smooth((x-.14)*2);break;
-    case 'bendReturn': shift=n*(smooth((x-.08)*3)-smooth((x-.5)*2.6));break;
-    case 'vibrato':case 'wide':
-      shift=(motion==='wide'?.48:.14)*smooth(t*7)*Math.sin(t*2*Math.PI*5.45);break;
-    case 'slideUp':case 'slideDown':{
-      const slide=n*smooth((x-.12)*1.9);
-      shift=(slide*.32+Math.round(slide)*.68)*(motion==='slideUp'?1:-1);break;
-    }
-    case 'bottle':shift=n*(smooth(x*1.65)-1)+.1*Math.sin(t*31)*smooth(x*2);break;
-  }
+  let shift=stringShift(voice.playing,t,voice.gate);
   if(voice.playing.pianoTouch==='twist')shift+=1.3*Math.sin(9*t)*Math.exp(-1.5*t);
   if(voice.playing.preparation==='water')shift-=.18+.38*Math.sin(t*12)*Math.exp(-1.7*t);
   if(voice.air)shift+=airPitch(voice,t);
@@ -197,6 +209,7 @@ export function shapeVoice(tones,v) {
     t.gain*=scale;
     if(dynamic==='fp'||dynamic==='sfp')t.drop=dynamic==='fp'?.38:.29;
     if(t.click){t.gain*=excitation;continue;}
+    if(v.pluck)t.pluck=v.pluck;
     if(!t.fixed)t.hz*=2**(v.detune/1200);
     t.attack*=clamp(1-v.contact*.8,.6,1.4);
     const n=t.mode;

@@ -67,8 +67,8 @@ export default class StudioInterface {
     return draft;
   }
   compareReference(data,role,mainOnly) {
-    const take=data.profile.references.takes[role];
-    const {midi,playing}=takeExample(data.board,role,take.steps);
+    const {midi,playing}=role==='main'?{midi:data.board.root,playing:{}}:
+      takeExample(data.board,role,data.profile.references.takes[role].steps);
     const track=this.inspectBoard(data);
     if(mainOnly)delete track.profile.references;
     // Match pitch, dynamics and seed between A/B. Compare the endpoints
@@ -78,6 +78,13 @@ export default class StudioInterface {
     return this.#player.preview([midi],track,playing,undefined,0);
   }
   previewBoard(data,midi,pad) { return this.#player.preview([midi],this.#warehouse.workshopSound(data),undefined,pad); }
+  previewLength(data,seconds){
+    if(!Number.isFinite(seconds)||seconds<=0||seconds>8)throw Error('Choose a preview length up to eight seconds.');
+    const track=this.inspectBoard(data);
+    track.humanize=0;
+    this.#player.stopPreview();
+    return this.#player.preview([track.board.root],track,undefined,undefined,0,seconds);
+  }
   inspectBoard(data) { return this.#warehouse.workshopSound(data); }
   applyBoard(data,add=false) { return this.#warehouse.workshopSound(data,true,add); }
   onTransport(fn) { return this.#player.subscribe(fn); }
@@ -99,6 +106,17 @@ export default class StudioInterface {
     return this.#player.preview([midi],{...this.#warehouse.getTrack(),kit});
   }
   preview(midi,playing,pad) { return this.#player.preview(midi,this.#warehouse.getTrack(),playing,pad); }
+  previewNote(e) {
+    if(!e?.midi)return;
+    const track=this.#warehouse.getTrack();
+    const playing={...e.playing,grace:e.grace};
+    if(!track.profile)return this.#player.preview(e.midi,track,playing,e.pad);
+    // Editor auditions are buffered in one pass. Whole-score playback
+    // and exports stream every beat, including longer notes and ties.
+    const seconds=Math.min(8,this.#warehouse.noteSeconds(e));
+    this.#player.stopPreview();
+    return this.#player.preview(e.midi,track,playing,e.pad,undefined,seconds);
+  }
   export(format,theme,onProgress) { return this.#exporter.render(this.getSnapshot(),format,theme,onProgress); }
   cancelExport() { this.#exporter.cancel(); }
   dispose() { this.cancelAnalysis();this.#player.dispose(); this.cancelExport(); }

@@ -7,10 +7,13 @@
 #workshop img{object-fit:contain}
 #workshop strong,#workshop b{font-weight:690}
 #workshop button{font-size:13px}
-#wsDrop{display:flex;flex-direction:column;padding:18px;height:auto;background:var(--panel);border:1.5px dashed var(--blue);gap:6px;white-space:normal}
-#wsDrop img{width:min(210px,80%)}
-#wsDrop strong{font:620 23px Fraunces}
-#wsDrop.over,#wsDrop:hover{background:var(--warm)}
+.wsChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.wsChoices button{display:flex;flex-direction:column;padding:20px 14px;height:auto;background:var(--panel);border:1.5px dashed var(--blue);gap:6px;white-space:normal;justify-content:start}
+.wsChoices img,.takeStack{height:96px;width:min(195px,80%);margin:0 0 4px}
+.takeStack{display:grid;place-items:center;background:radial-gradient(circle,var(--blue) 43px,transparent 44px);color:var(--paper)}
+.wsChoices strong{font:620 21px Fraunces}
+.wsChoices button.over,.wsChoices button:hover{background:var(--warm)}
+.wsChoices small{max-width:265px;line-height:1.4}
 #wsLibrary{display:flex;gap:8px;flex-wrap:wrap;max-height:145px;overflow:auto}
 #wsLibrary>div{display:flex;max-width:100%}
 #wsLibrary .outlined{white-space:normal;overflow-wrap:anywhere;height:auto}
@@ -47,6 +50,10 @@
 #workshop .wsRoot label:not(:first-child){display:flex;gap:4px;align-items:center;min-height:38px;white-space:nowrap;font-size:12px}
 #dialogBody #workshop input[type=checkbox]{height:16px;width:16px;margin:0;accent-color:var(--rust)}
 #wsKeys{display:flex;gap:4px}
+#workshop .wsLengths{gap:6px}
+.wsLengths b{font-size:13px;margin-right:auto}
+#workshop .wsLengths .outlined{margin:0;padding-inline:10px;height:30px}
+#workshop #wsAllHold{height:27px;color:var(--blue);font-size:12px;background:var(--paper)}
 #wsKeys button{flex:1;height:50px;border:1px solid var(--line);border-bottom-width:4px;background:var(--panel)}
 #wsKeys button[aria-pressed=true],#wsPads button[aria-pressed=true],#playPads button:active{background:var(--rust);color:var(--paper)}
 #wsBoard{background:var(--panel);padding:16px;border-radius:12px;border:1px solid var(--line);gap:10px}
@@ -62,13 +69,20 @@
 #workshop #wsTakes{background:var(--warm);border-color:transparent}
 #workshop #wsTakes:hover{border-color:var(--rust)}
 .takeIntro,.takeNav,.takeCard,.takeSummary,.takeFiles{display:grid;gap:8px;min-width:0}
-.takeIntro{gap:3px}
+.takeIntro{gap:3px;flex:1}
+.takeIntro small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.takeInbox{display:grid;gap:4px;font-size:13px;max-height:121px;overflow:auto;grid-template-columns:minmax(0,1fr);padding:2px}
+.takeInbox button{background:var(--paper);justify-content:start;color:var(--blue)}
+.takeInbox button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.takeMapping{color:var(--blue);font-size:13px}
+.takeMapping summary{cursor:pointer}
+.takeMapping label{margin-top:6px;color:var(--ink)}
 .takeIntro strong,.takeCard>strong{font:610 19px Fraunces}
 .takeLayout{display:grid;grid-template-columns:minmax(215px,1fr) minmax(0,1.9fr);gap:18px}
-.takeNav{align-content:start;gap:15px;padding-top:5px}
+.takeNav{align-content:start;gap:10px}
 .takeNav>div{display:grid;gap:3px}
 .takeNav b{font-size:12px;color:var(--sub);margin:0 8px 2px}
-#workshop .takeNav button{height:41px;justify-content:start;text-align:left;padding:0 10px}
+#workshop .takeNav button{height:37px;justify-content:start;text-align:left;padding:0 10px}
 .takeNav button svg{color:var(--blue)}
 .takeNav button small{margin-left:auto}
 .takeNav button[aria-pressed=true]{background:var(--warm);box-shadow:inset 3px 0 var(--rust)}
@@ -90,7 +104,14 @@
 .takeInterval select{background:var(--paper);border:1px solid var(--line);border-radius:7px;height:34px;padding:0 8px;font-weight:500}
 #workshop .takeListen #wsAfter{background:var(--blue);color:var(--paper)}
 @media(max-width:640px){
+ .wsChoices{grid-template-columns:1fr;gap:10px}
+ .wsChoices button{display:grid;grid-template-columns:68px 1fr;gap:4px 8px;justify-items:start;padding:14px 8px;text-align:left}
+ .wsChoices strong{font-size:17px}
+ .wsChoices img,.takeStack{width:68px;height:65px;grid-row:1/4;align-self:center;margin:0}
+ .takeStack{background:radial-gradient(circle,var(--blue) 28px,transparent 29px)}
+ .takeStack svg{width:32px}
  .takeLayout{grid-template-columns:minmax(0,1fr);gap:10px}
+ .takeNav button[data-take=main]{grid-column:1/-1}
  .takeNav{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:0}
  .takeNav>div{display:contents}
  .takeNav b,.takeNav small{display:none}

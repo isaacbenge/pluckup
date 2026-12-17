@@ -12,12 +12,19 @@ Follow [From a three-second sound to a playable instrument](Custom-instruments.m
 
 1. **Multiple recordings of an instrument**
    - [x] ~~Keep one recording sufficient. Offer optional low, high, soft, aggressive, muted and second normal takes. Allow new files and separate trims of one long file.~~
+   - [x] ~~Offer single and multiple recording paths on entry. Begin with Main take, queue files for assignment, infer small pitch intervals and keep keyboard corrections optional.~~
+   - [x] ~~Make new pads follow the score, preserve older one-shots, offer a board-wide switch and compare short and long root notes. Sustain measured modes beyond the trim without repeating the attack. Test short releases, long holds and seeking in six families.~~
+   - [x] ~~Vary the attack and decay of paired custom plucks with Humanize, including the Fourier detail. Compare against two live Ovation plucks.~~
+   - [x] ~~Preview staff notes at score tempo. Move the reconstructed string peaks during bends, slides and vibrato. Reduce repeated attacks on hammer-ons and pull-offs, and give grace plucks space in chords. Verify pitch travel against a saved song and its WAV.~~
+   - [ ] Validate the extended decay against held toy piano, guitar and struck metal recordings. Measure string balance across players, intervals, dynamics and larger chords.
    - [x] ~~Check and correct the played note, compare Main only and With takes, replace or remove examples without rebuilding the soundboard.~~
    - [x] ~~Blend partial strength, phase, loss, attack and Fourier detail at note onset from pitch, dynamics, mute and seeded Humanize. Share the response across preview, tone field, playback and exports.~~
    - [x] ~~Validate versioned reference sets, support earlier projects and portable boards, test rollback, sharing, undo and repeatable seeks across all six families.~~
    - [ ] Show confidence and supporting recordings per band. Allow users to pin a resonance or make it follow pitch. Flag unsuitable takes and test intermediate notes across string changes.
    - [ ] Add guided microphone recording and auto-split repeating notes. Fit soft and hard performances at multiple registers, estimate variation from more than two takes and model differences between object sizes.
 2. **Interchangeable components**
+   - [ ] Compare a pen tap with a pen drag and a zipper. Separate pitched resonance from moving contact speed, tooth spacing, pressure and roughness. Compare isolated droplets, rain and ringing chimes with a common resonator and separate exciters.
+   - [ ] Add sustained friction for bowed tin and strings. Separate a kazoo's buzzing membrane from the driving voice, then test the analyzer with wind and reed examples.
    - [ ] Separate excitation, vibrating material, body and damping into editable parts. Drive a second object's resonances with a captured strike, breath, scrape or spoken sound.
    - [ ] Add material and mute controls for wood, glass, metal, cloth, rubber and water. Provide portable component recipes, shared fits, level-matched comparisons and an editable mug-to-piano example.
 3. **Sound changes on the score**

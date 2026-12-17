@@ -12,24 +12,25 @@ Use Node 18 or later. Run `npm start` and open the HTTP address printed by the s
 
 ## Make a custom instrument
 
-1. Open **Add staff → Instrument Workshop** or **Instrument Settings → Instrument Workshop**. Select or drop a recording. The file stays on your device.
+1. Open **Add staff → Instrument Workshop** or **Instrument Settings → Instrument Workshop**. Choose **Choose a recording** for one sound or **Multiple recordings** to start with a main take and add examples. Files stay on your device.
 2. Drag the selection across the waveform or enter a start and length. Choose **15 ms to 3 seconds** with a single clean attack and as much decay as possible. For background hiss, include a little quiet room tone. Compare **Original**, **Cleaned** and **Removed noise**. Lower Cleanup if it removes the sound you want. For a stereo clip try one side if the mix sounds hollow.
 3. Click **Shape instrument**. The suggested family is a starting point. Pick plucked strings, a hollow hit, a drumhead, a windchime, a scratch or brush, or drops and rain. Set the root key and listen to nearby notes. **Keep tuning** preserves the measured detuning. **Fixed pitch** triggers the same nominal pitch on every key.
-4. Play a pad to select it. Edit its name, semitone offset, velocity, contact hardness and trigger. **One shot** uses the fitted duration and **Note length** follows the score. Use a shared choke group to stop the previous sound when another pad plays.
-5. Apply to the staff or save the instrument as a portable file. **Pads** below the staff changes the keyboard to eight pads. In this mode **1–8** trigger pads. Select mode auditions them, and the pencil enters score notes. Each note keeps its pitch and pad slot. **Instrument Settings → Edit instrument & pads** reopens the design.
+4. Compare **Short** (⅛ second) and **Long** (4 seconds) on the root key. Short notes release quickly. Long notes keep the initial strike and continue the ringing frequencies beyond the recording. The three-second limit applies only to the source selection. Clicking a Workshop note on the staff previews its written duration at the local tempo, up to eight seconds. Use Play to hear full ties and longer holds.
+5. Play a pad to edit its name, semitone offset, velocity, hardness and trigger. New pads **Follow score**. **One shot** plays the recorded span even on a short note. For an older instrument, click **All pads follow score** to switch the whole board. Use a shared choke group to stop the previous sound when another pad plays.
+6. Apply to the staff or save the instrument as a portable file. **Pads** below the staff changes the keyboard to eight pads. In this mode **1–8** trigger pads. Select mode auditions them, and the pencil enters score notes. Each note keeps its pitch and pad slot. **Instrument Settings → Edit instrument & pads** reopens the design.
 
 ### Refine an instrument with extra takes
 
-Start with one clear note at normal strength. After **Shape instrument**, open **Add recordings**. Pick any of the six optional examples below. Choose a file or select **Use another section** to cut a second sound from the last file. Keep the microphone in the same place. Include one attack per selection and let it ring out. Use **Cleaned** to check the result.
+In **Multiple recordings**, choose up to seven files together or add them individually. The first file opens as **Main take**. Trim one clear note at normal strength and click **Use main take**. Select a role below, then choose a waiting file, browse or select **Use another section** from the last recording. Only accepted takes are saved. Keep the microphone in the same place. Include one attack per selection and let it ring out. You can also start with one sound and click **Add recordings** later.
 
 | Take | What to play | Where to hear it |
 | --- | --- | --- |
-| Low note / High note | A lower or higher note at normal strength. Check **Note played** and correct the estimate if needed. | Nearby keys favor that recording. Turn off **Fixed pitch** to hear the register change. |
+| Low note / High note | Play a little lower or higher at normal strength. Even a whole step helps. Pitch mapping is automatic. | Keys in that register favor the example. The full keyboard stays available. Turn off **Fixed pitch** to hear pitch changes. |
 | Soft / Aggressive | The main note gently or firmly. Avoid clipping. | Quieter and louder note velocities, pad velocities and score dynamics. Try **p** and **fff**. |
 | Muted | Dampen the main note as you play it. | Palm mutes, dead notes, chunks and chord mutes on plucked strings. **Staccatissimo** works for all six families. |
 | Second take | Repeat the main note at normal strength. | **Humanize** varies attacks. **New take** changes the sequence. Set Humanize to zero to turn off variation. |
 
-Compare **Main only** and **With takes**. **Done** returns to the instrument. Apply to the staff or save a file when ready. **Manage recordings** lets you change a note assignment, replace a file or remove a take later. **Edit trim** is available while the source file is open in the current Workshop session. The saved instrument keeps Fourier measurements for each take. Keep the recordings for future retrimming.
+Compare **Main only** and **With takes**. If the pitches are too close to distinguish, the chosen role still guides tone color. **Adjust pitch mapping** lets you correct an estimate. Click **Shape instrument** to continue. **Manage recordings** lets you replace or remove a take later. **Edit trim** is available while the source file is open in the current Workshop session. The saved instrument keeps Fourier measurements for each take. Keep the recordings for future retrimming.
 
 ### Make a drum that keeps the sound of a word
 

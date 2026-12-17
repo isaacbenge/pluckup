@@ -20,7 +20,7 @@ export function defaultPads(root) {
   const offsets=root>96?[-17,-15,-12,-10,-7,-5,-3,0]:root<33?[0,2,4,5,7,9,11,12]:[-12,-7,-5,0,2,4,7,12];
   const names={'-12':'Low','-7':'Low fourth','-5':'Low fifth',0:'Root',2:'Second',4:'Third',7:'Fifth',12:'Octave'};
   return offsets.map((steps,i)=>({
-    label:names[steps]??'Pad '+(i+1),steps,hardness:30+(i%4)*15,velocity:85,gate:'hit',choke:0
+    label:names[steps]??'Pad '+(i+1),steps,hardness:30+(i%4)*15,velocity:85,gate:'hold',choke:0
   }));
 }
 export function defaultBoard(name,family,root) {

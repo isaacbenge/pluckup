@@ -4,6 +4,7 @@ import {detectedNote} from '../music/references.js';
 import {randomFor} from '../music/expression.js';
 import {Fourier} from './Fourier.js';
 import {headMode,workshopResponse} from './workshopResponse.js';
+import {shapeDuration} from './workshopDuration.js';
 
 // Cache a random-phase sum of sines per octave. Sample different sections
 // of each band per contact so a long scrape doesn't whistle or loop.
@@ -93,7 +94,11 @@ export function workshopSpectrum(track,midi,velocity,padIndex,seed=0,voice) {
       hz=fixed?measured:measured/(length*length);
       decay=clamp(loss,.42,12)*(.42+texture*1.35)*order**.18;
     }else if(scratch){
-      fixed=true;hz=measured;amount*=body*.12;decay=18;
+      // Retain the surface at the contact. A held stroke also needs a
+      // pitched core to carry a written melody after those contacts end.
+      fixed=!voice?.follow;
+      hz=fixed?measured:measured*ratio;
+      amount*=fixed?body*.12:.32+body*.35;decay=18;
     }else if(rain){
       if(motion<0){fixed=true;hz=measured;}
       amount*=.48;decay=Math.max(28,loss);
@@ -103,7 +108,7 @@ export function workshopSpectrum(track,midi,velocity,padIndex,seed=0,voice) {
     const color=(patch.brightness/100-.5)*1.3+(hardness-.5)*.86+(velocity-.85)*.4;
     const gain=level*amount*10**(layer.db/20)*(layer.invert?-1:1)*
       clamp((measured/p.rootHz)**color,.13,3);
-    const tone={...base,mode:layer.band,hz,gain,decay,phase:phase+layer.phase*Math.PI/180,
+    const tone={...base,mode:layer.band,hz,gain,decay,phase:phase+layer.phase*Math.PI/180,phaseEdit:layer.phase*Math.PI/180,
       offset:layer.delay/1000,fixed};
     tones.push(tone);
     if(kind==='chime'&&layer.band<=6&&body>0) {
@@ -111,7 +116,7 @@ export function workshopSpectrum(track,midi,velocity,padIndex,seed=0,voice) {
     }
   }
   if(detail&&tones.length&&level>0) {
-    const pitched=kind==='pluck'||kind==='chime';
+    const pitched=kind==='pluck'||kind==='chime'||voice?.follow&&(scratch||rain);
     const centers=[];
     if(kind==='hollow'||kind==='skin'){
       for(const t of tones){
@@ -125,9 +130,11 @@ export function workshopSpectrum(track,midi,velocity,padIndex,seed=0,voice) {
       tones.push({...base,mode:1,hz:target,phase:0,decay:0,fixed:true,
         gain:strength*detail*source.weight,detail:{frames:source.fit.frames,pins:source.pins,
           shift:pitched?clamp(shift,.125,8):centers.length?clamp(shift**(kind==='skin'?.72:.83),.4,2.5):1,
-          centers,body,damping:texture,hardness}});
+          centers,body,damping:texture,hardness,
+          contact:Math.min(.09,source.fit.duration*.31,source.fit.attack+.033)}});
     }
   }
+  shapeDuration(tones,p,voice,detail,kind);
   if(!patch.click)return tones;
   // Short windowed sine packets recreate the measured attack texture. Contact
   // speed affects packet spacing, independent of the fixed surface modes.

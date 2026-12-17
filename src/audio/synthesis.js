@@ -11,6 +11,7 @@ import {INSTRUMENTS,instrumentInfo,frequency,clamp} from '../music/definitions.j
 import {playChord,shapeVoice,pitchCurve,STRIDE} from './performance.js';
 import {detailSignal} from './sourceDetail.js';
 import {workshopSpectrum} from './workshopSpectrum.js';
+import {alignedPhase,ringGain} from './workshopDuration.js';
 import {profiles,times,units} from './profiles.js';
 import {secondsAt} from '../music/timeline.js';
 
@@ -92,6 +93,11 @@ function segment(band,frame,hold) {
   return {a:a+da*offset,b:b+db*offset,da,db,end:knots[i+1]};
 }
 
+// Bound the change in string balance, including on very long ties.
+function pluckGain(p,t){
+  const upper=p.upper?1.6*Math.exp(-Math.max(0,t-.1)/.35)-1.12:0;
+  return (1+p.attack*Math.exp(-t/.046))*Math.exp(p.upper*upper-p.loss*t/(1+t*.8));
+}
 export function component(tone,age,gate,signal=false) {
   gate-=tone.gateTrim??0;
   const t = age-tone.offset;
@@ -99,7 +105,8 @@ export function component(tone,age,gate,signal=false) {
   const local=tone.span?age:t;
   const rise = tone.attack ? Math.min(1,local/Math.min(tone.attack,gate)) : 1;
   const fade = local <= gate ? 1 : (1-(local-gate)/tone.release)**3;
-  const gain = tone.gain * rise * fade * (tone.damp?Math.exp(-tone.damp*t):1)*dropGain(tone,local*RATE);
+  const gain = tone.gain * rise * fade * (tone.damp?Math.exp(-tone.damp*t):1)*dropGain(tone,local*RATE)*
+    (tone.ring?ringGain(tone.ring,t):1)*(tone.pluck?pluckGain(tone.pluck,t):1);
   if(tone.drum){
     const index=Math.floor(t*RATE*tone.drum.step);
     if(index>=tone.drum.samples)return 0;
@@ -108,11 +115,12 @@ export function component(tone,age,gate,signal=false) {
     return gain*(left[index]+right[index])*.5;
   }
   if(tone.detail) {
-    if(t*RATE>=tone.detail.frames.samples)return 0;
+    const index=t*RATE+(tone.detail.skip??0);
+    if(index>=tone.detail.frames.samples)return 0;
     if(!signal)return gain;
-    return gain*(detailSignal(tone.detail)[Math.round(t*RATE)]??0);
+    return gain*(detailSignal(tone.detail)[Math.round(index)]??0);
   }
-  const phase = tone.phase+TAU*tone.hz*t;
+  const phase = (signal?alignedPhase(tone):tone.phase)+TAU*tone.hz*t;
   if (tone.band) {
     const s=segment(tone.band,t*RATE,tone.hold);
     if(!s) return 0;
@@ -205,7 +213,8 @@ function dropGain(tone,frame) {
 function mixTone(left,right,frame,voice,tone) {
   // Lift tone properties out of the sample loop. Partial layouts differ
   // between banks, but each block uses one fixed shape and carrier.
-  const {span,phase,band,grain,from,hold,drop,hz,pickFilter}=tone;
+  const {span,band,grain,from,hold,drop,hz,pickFilter}=tone;
+  const skip=tone.detail?.skip??0;
   const windowRate=span?Math.PI/(span*RATE):0;
   const origin = Math.round(voice.start*RATE);
   const start = origin + Math.round(tone.offset*RATE);
@@ -215,7 +224,7 @@ function mixTone(left,right,frame,voice,tone) {
   const base = tone.span ? origin : start;
   const cut=voice.cut===undefined?Infinity:Math.round(voice.cut*RATE)-frame;
   const last = Math.min(left.length,cut+576,Math.ceil(base+gate+release-frame),
-    tone.detail ? start+tone.detail.frames.samples-frame : tone.span ? Math.ceil(start+tone.span*RATE-frame) : Infinity);
+    tone.detail ? start+tone.detail.frames.samples-skip-frame : tone.span ? Math.ceil(start+tone.span*RATE-frame) : Infinity);
   if (first >= last) return;
   if(tone.drum){
     const {drum}=tone,[a,b]=drumWave(drum);
@@ -242,11 +251,12 @@ function mixTone(left,right,frame,voice,tone) {
     return;
   }
   const detail=tone.detail?detailSignal(tone.detail):null;
+  const phase=alignedPhase(tone);
   const omega = TAU*tone.hz/RATE;
   const curve=tone.click||tone.fixed?null:voice.curve;
   let cos = Math.cos(omega), sin = Math.sin(omega);
   let j = first+frame-start;
-  let x = Math.cos(tone.phase+omega*j), y = Math.sin(tone.phase+omega*j);
+  let x = Math.cos(phase+omega*j), y = Math.sin(phase+omega*j);
   const attack = Math.min(tone.attack*RATE,gate);
   const l = Math.sqrt(1-tone.pan)*tone.gain, r = Math.sqrt(1+tone.pan)*tone.gain;
   const decay=(tone.damp??0)+(tone.band||tone.span?0:tone.decay);
@@ -258,12 +268,14 @@ function mixTone(left,right,frame,voice,tone) {
   const modulation=at=>{
     const t=at/RATE;
     let a=shape?airGain(tone,t,voice.gate):1;
+    if(tone.ring)a*=ringGain(tone.ring,t);
+    if(tone.pluck)a*=pluckGain(tone.pluck,t);
     if(tone.repedal)a*=1-.55*Math.exp(-(((t-.161)/.034)**2));
     if(tone.flutterPedal)a*=.67+.33*Math.cos(38*t);
     if(voice.ramp)a*=rampGain(voice,t+tone.offset);
     return a;
   };
-  const animated=shape||tone.repedal||tone.flutterPedal||voice.ramp;
+  const animated=shape||tone.ring||tone.pluck||tone.repedal||tone.flutterPedal||voice.ramp;
   let part;
   for (let i=first;i<last;i++,j++) {
     if(curve&&j>=knot){
@@ -286,8 +298,8 @@ function mixTone(left,right,frame,voice,tone) {
     if(amp<1e-8)break;
     let sample;
     if(detail){
-      const sampleNow=detail[j];
-      const edge=pickFilter?(sampleNow-(detail[Math.max(0,j-3)]??0))*.77*pickFilter:0;
+      const sampleNow=detail[j+skip];
+      const edge=pickFilter?(sampleNow-(detail[Math.max(0,j+skip-3)]??0))*.77*pickFilter:0;
       sample=(sampleNow-edge)*gateLevel;
     }
     else if(band) {

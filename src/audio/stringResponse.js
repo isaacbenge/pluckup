@@ -3,6 +3,26 @@ import {contours} from './stringTouchData.js';
 import {clamp} from '../music/definitions.js';
 import {randomFor} from '../music/expression.js';
 
+// Semitones at the same elapsed time for both free oscillators and
+// moving Fourier peaks. Hammer-ons and pull-offs use separate contacts.
+const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
+export function stringShift({motion,interval},t,gate){
+  const n=Number(interval),x=t/gate;
+  switch(motion){
+    case 'bendUp':return n*smooth((x-.14)*2);
+    case 'bendDown':return -n*smooth((x-.14)*2);
+    case 'bendReturn':return n*(smooth((x-.08)*3)-smooth((x-.5)*2.6));
+    case 'vibrato':case 'wide':
+      return (motion==='wide'?.48:.14)*smooth(t*7)*Math.sin(t*2*Math.PI*5.45);
+    case 'slideUp':case 'slideDown':{
+      const slide=n*smooth((x-.12)*1.9);
+      return (slide*.32+Math.round(slide)*.68)*(motion==='slideUp'?1:-1);
+    }
+    case 'bottle':return n*(smooth(x*1.65)-1)+.1*Math.sin(t*31)*smooth(x*2);
+    default:return 0;
+  }
+}
+
 // The calibration curves describe the hand. The actual vibrating modes,
 // their phases and the attack all belong to the selected instrument.
 export function pressureFor(voice,root) {

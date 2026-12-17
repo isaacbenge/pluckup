@@ -1,5 +1,6 @@
 import {clamp} from '../music/definitions.js';
 import {humanAmount} from '../music/expression.js';
+import {registerFor} from '../music/references.js';
 
 // Resolve measurements once per immutable profile. The renderer only needs
 // an excitation, resonances, damping and Fourier layers for the current note.
@@ -19,9 +20,12 @@ function prepare(profile,family) {
   for(const [key,{fit,steps}] of Object.entries(takes)){
     const expected=2**(steps/12),observed=fit.rootHz/profile.rootHz;
     // Honour a manually corrected octave or an unpitched muted contact.
-    const ratio=Math.abs(12*Math.log2(observed/expected))<.85?observed:expected;
+    const anchor=registerFor(profile,key,fit);
+    const relative=anchor.relative&&anchor.steps===steps;
+    const ratio=relative?(fit.pitched&&profile.pitched||Math.abs(Math.log2(observed))<.1?observed:1):
+      Math.abs(12*Math.log2(observed/expected))<.85?observed:expected;
     sources[key]={fit,ratio,steps};
-    if(!steps)continue;
+    if(!steps||relative)continue;
     profile.modes.forEach(([hz],i)=>{
       const present=target=>fit.modes.some(m=>close(m[0],target));
       // An octave can place a different harmonic at the original frequency.
@@ -71,7 +75,7 @@ function prepare(profile,family) {
 
 // The axes are independent. A soft low note keeps evidence from both
 // performances. No reference imports microphone gain into score dynamics.
-function weights(sources,steps,force,playing,variation){
+function weights(sources,steps,force,playing,variation,short){
   const pitch=steps<0?'low':'high';
   // A distant fret can be on a different string. Increase its influence
   // progressively in its own register, retaining the main sound near root.
@@ -79,7 +83,7 @@ function weights(sources,steps,force,playing,variation){
   const strike=force<.85?'soft':'hard';
   const intensity=sources[strike]?fraction((force-.85)/(strike==='soft'?-.54:.19)):0;
   const mute=sources.mute?(playing.touch==='light'?.5:
-    ['dead','chunk','chug','choke'].includes(playing.touch)||playing.accent==='short'?1:0):0;
+    ['dead','chunk','chug','choke'].includes(playing.touch)||playing.accent==='short'?1:short):0;
   const attack=intensity*(1-mute);
   const normal=(1-attack-mute);
   const blend=region*(1-.45*attack-.78*mute);
@@ -121,8 +125,9 @@ export function workshopResponse(track,midi,velocity,seed=0,voice){
   const cached=banks.get(profile);
   const bank=cached?.family===board.family?cached.sources:prepare(profile,board.family);
   const variation=bank.repeat?voice?.playing?.repeatMix??fraction(humanAmount(track)/100*1.65*(seed+1)/2):0;
+  const short=voice?.follow&&!voice.grace&&!voice.linked?fraction(1-voice.gate/Math.min(.24,profile.duration*.36))*.32:0;
   const parts=weights(bank,board.unpitched?0:midi-board.root,velocity*(voice?.ramp?.from??1),
-    voice?.playing??{},variation);
+    voice?.playing??{},variation,short);
   const average=fn=>parts.reduce((sum,s)=>sum+s.weight*fn(s.fit),0);
   const dominant=parts.reduce((a,b)=>a.weight>=b.weight?a:b);
   return {rootHz:profile.rootHz,modes:combineModes(parts),

@@ -12,7 +12,15 @@ The original profile remains the main take. Its optional `references` record has
 
 `src/audio/workshopResponse.js` matches peaks by frequency, testing the recorded interval and an unchanged body frequency. Coincidences can be ambiguous, especially at octaves. It caches matches per profile and family. At note onset it resolves independent pitch, force, damping and variation inputs into a transient, modal frequencies, relative power, phase, decay and weighted Fourier sources. `workshopSpectrum.js` applies the family and layer controls. Source reconstruction and the tone field use the same stationary peaks. The ordinary one-recording path bypasses reference matching.
 
-The performance resolver is the extension point for pressure, material or score automation. Keep new excitation and body controls separate from the measurements. A future sustained model will need time-varying responses within a held note. Currently hairpins choose the touch at each attack and vary gain over the held sound. A repeat take describes a range between two examples. It cannot describe the full distribution of a player's gestures.
+Low and high takes map to the nearest signed semitone distance between fitted roots. A small interval works. When the roots coincide or contradict the requested direction, a provisional four-semitone interval blends in the color on the chosen side. Such examples do not vote on which resonances stay fixed. The keyboard extends beyond the measured pitches. A user can override the mapping after listening. Replacing the main take recalculates default intervals and carries forward non-default corrections.
+
+### Written note length
+
+New pads and ordinary notes follow the score. Existing **One shot** pads and source comparisons retain the captured timing. The **Short** and **Long** checks use the same root at 125 ms and four seconds with Humanize off. The performance resolver shortens the release on quick stops, and a muted take can contribute to a short attack. Deliberate chokes and damped strokes keep their own limits.
+
+`src/audio/workshopDuration.js` reads the selected takes' duration, attack, pulse spacing, level trace and individual decay rates. For a very short note it skips quiet pre-roll. For an extended note it blends the freely decaying modes into a slower envelope while the strongest mode still rings. A short projection onto the reconstructed waveform estimates carrier phases. Upper partials can recede faster. Scratch and drop sounds retain moving pitched components during a hold. No selection is looped. The number of oscillators stays independent of the written duration and a seek can start directly in the extended portion.
+
+Beyond the recorded decay the sound is an estimate. Pressure, material, renewed bow motion and continuing droplet contacts need separate controls. Hairpins choose the touch at each attack and vary gain over the held sound. A repeat take describes a range between two examples. It cannot describe the full distribution of a player's gestures.
 
 ### Source detail
 
