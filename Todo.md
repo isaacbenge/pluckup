@@ -16,6 +16,7 @@ Follow [From a three-second sound to a playable instrument](Custom-instruments.m
    - [x] ~~Make new pads follow the score, preserve older one-shots, offer a board-wide switch and compare short and long root notes. Sustain measured modes beyond the trim without repeating the attack. Test short releases, long holds and seeking in six families.~~
    - [x] ~~Vary the attack and decay of paired custom plucks with Humanize, including the Fourier detail. Compare against two live Ovation plucks.~~
    - [x] ~~Preview staff notes at score tempo. Move the reconstructed string peaks during bends, slides and vibrato. Reduce repeated attacks on hammer-ons and pull-offs, and give grace plucks space in chords. Verify pitch travel against a saved song and its WAV.~~
+   - [x] ~~Separate the string and stationary body during custom vibrato, preserve pick attacks, vary tension across a chord and check gentle and wide motion at high source detail.~~
    - [ ] Validate the extended decay against held toy piano, guitar and struck metal recordings. Measure string balance across players, intervals, dynamics and larger chords.
    - [x] ~~Check and correct the played note, compare Main only and With takes, replace or remove examples without rebuilding the soundboard.~~
    - [x] ~~Blend partial strength, phase, loss, attack and Fourier detail at note onset from pitch, dynamics, mute and seeded Humanize. Share the response across preview, tone field, playback and exports.~~
@@ -315,6 +316,8 @@ Follow [From a three-second sound to a playable instrument](Custom-instruments.m
 - [ ] Scale dense overlap with bounded worker queues, voice stealing based on audibility, silence culling, cached transforms, streaming render, seek checkpoints and an optional WASM backend.
 
 ## Score editing and playback
+
+- [x] ~~Edit the transport timer in seconds or minutes and seconds. Jump to later passes while playing or paused. Keep score shortcuts out of the time input and retain the current repeat on score edits.~~
 
 This audit follows the [MuseScore Studio handbook](https://handbook.musescore.org/) and its [topic index](https://handbook.musescore.org/llms.txt). The handbook is a moving target. These are implementation tasks for a browser studio, including some extensions. Compare behavior and import fixtures again at each major release. The list does not establish complete MuseScore compatibility.
 

@@ -1,4 +1,5 @@
 import {pressureGain,stringShift} from './stringResponse.js';
+import {vibrateDetail,vibratoShift} from './stringVibrato.js';
 import {Fourier} from './Fourier.js';
 import {levelStep,frameCount,frameSize as N,frameStep as H,frameLines,frameRate as rate} from '../music/spectralFrames.js';
 import {clamp} from '../music/definitions.js';
@@ -63,7 +64,7 @@ export function captureFrames(sound) {
 // For pitched families, translate neighbouring bins together around each
 // local peak. Carry phase between overlapping windows, retaining the timing
 // of the strike. For drums, leave treble noise and upper formants in place.
-function shiftFrame(peaks,ratio,previous,drum,pins,moving=false) {
+function shiftFrame(peaks,ratio,previous,drum,pins,moving=false,root=0) {
   const next=new Map();
   const bins=new Map(peaks.map(p=>[p.bin,p]));
   for(const p of peaks) {
@@ -90,9 +91,18 @@ function shiftFrame(peaks,ratio,previous,drum,pins,moving=false) {
       const advance=moving&&prior?(step+prior.step)*.5:step;
       const rotation=prior?prior.rotation+tau*advance*H/N:0;
       group={change,rotation:rotation%tau,step};
+      if(root){
+        // Keep neighbouring bins of one peak together. Off-harmonic
+        // energy and the body peaks found across takes stay stationary.
+        const hz=position*binHz;
+        const distance=Math.abs(hz-Math.max(1,Math.round(hz/root))*root);
+        const width=Math.max(binHz*.7,hz*.015);
+        group.string=stationary?0:clamp(2-distance/width,0,1);
+      }
       next.set(center.bin,group);
     }
     p.target=p.bin+group.change;
+    if(root)p.string=group.string;
     p.phase+=group.rotation-group.change*Math.PI;
   }
   return next;
@@ -128,36 +138,49 @@ export function sourceDots(detail,scale,draw) {
   const stride=Math.max(1,Math.ceil(2*rate/(scale*H)));
   for(const {peaks,frame} of spectra(detail.frames,stride)){
     const ratio=atFrame(detail.shift,frame,detail.bend);
-    if(ratio!==1)shiftFrame(peaks,ratio,new Map(),detail.centers.length>0,detail.pins);
+    if(ratio!==1||detail.vibrato)shiftFrame(peaks,ratio,new Map(),detail.centers.length>0,detail.pins,false,detail.vibrato?detail.root:0);
+    const time=(frame*H-(detail.skip??0))/rate;
+    const shift=detail.vibrato?vibratoShift(detail.vibrato,time):0;
     for(const p of peaks){
       const strength=p.amp*4/N*(detail.pressure?pressureGain(detail.pressure,p.target*binHz,frame*H*1000/rate):1);
       if(strength>.002&&p.target>0&&p.target<=920)
-        draw((frame*H-(detail.skip??0))/rate,p.target*binHz,strength);
+        draw(time,p.target*binHz*(shift?2**(shift*p.string/12):1),strength);
     }
   }
 }
 
-export function reconstruct(frames,ratio=1,drum=false,pressure,pins,bend){
+function overlap(fft,result,offset){
+  const signal=fft.inverse();
+  for(let j=Math.max(0,-offset);j<Math.min(N,result.length-offset);j++){
+    result[offset+j]+=signal[j]*fft.window[j]/1.5;
+  }
+}
+
+export function reconstruct(frames,ratio=1,drum=false,pressure,pins,bend,split){
   const {samples}=frames;
   const fft=new Fourier(N),result=new Float32Array(samples);
+  const strings=split?new Fourier(N):null;
   let previous=new Map();
   for(const {peaks,frame} of spectra(frames)){
     const ms=frame*H*1000/rate;
     if(pressure&&ms*pressure.speed>490)break;
-    if(ratio!==1||bend)previous=shiftFrame(peaks,atFrame(ratio,frame,bend),previous,drum,pins,!!bend);
+    if(ratio!==1||bend||split)previous=shiftFrame(peaks,atFrame(ratio,frame,bend),previous,drum,pins,!!bend,split?.root);
     fft.re.fill(0);fft.im.fill(0);
-    for(const {target:k,amp,phase} of peaks){
+    if(strings){strings.re.fill(0);strings.im.fill(0);}
+    for(const {target:k,amp,phase,string} of peaks){
       if(k<=0||k>920)continue;
       const weight=pressure?amp*pressureGain(pressure,k*binHz,ms):amp;
       const a=weight*Math.cos(phase),b=weight*Math.sin(phase);
       fft.re[k]+=a;fft.im[k]+=b;
       fft.re[N-k]+=a;fft.im[N-k]-=b;
+      if(strings&&string){
+        strings.re[k]+=a*string;strings.im[k]+=b*string;
+        strings.re[N-k]+=a*string;strings.im[N-k]-=b*string;
+      }
     }
-    const offset=frame*H-N/2,signal=fft.inverse();
-    for(let j=Math.max(0,-offset);j<Math.min(N,samples-offset);j++){
-      const i=offset+j;
-      result[i]+=signal[j]*fft.window[j]/1.5;
-    }
+    const offset=frame*H-N/2;
+    overlap(fft,result,offset);
+    if(strings)overlap(strings,split.signal,offset);
   }
   const levels=atob(frames.levels),gains=[];
   for(let i=0;i<levels.length;i++){
@@ -169,13 +192,16 @@ export function reconstruct(frames,ratio=1,drum=false,pressure,pins,bend){
   }
   for(let i=0;i<result.length;i++){
     const pos=i/levelStep-.5,j=Math.floor(pos),fraction=pos-j;
-    result[i]*=(gains[j]??gains[0])*(1-fraction)+(gains[j+1]??gains.at(-1))*fraction;
+    const gain=(gains[j]??gains[0])*(1-fraction)+(gains[j+1]??gains.at(-1))*fraction;
+    result[i]*=gain;
+    if(split)split.signal[i]*=gain;
   }
   // Taper only the selection boundaries. A long fade would erase the attack.
   const fade=Math.min(90,samples>>2);
   for(let i=0;i<fade;i++){
     result[i]*=i/fade;
     result[samples-1-i]*=i/fade;
+    if(split){split.signal[i]*=i/fade;split.signal[samples-1-i]*=i/fade;}
   }
   return result;
 }
@@ -207,18 +233,20 @@ function drive(source,settings){
 
 // Synthesis stays in the playback/export worker. Cache a bounded number of
 // generated signals, never source PCM or per-note audio in the project.
-const cache=new WeakMap();
-export function detailSignal(detail) {
+const cache=new WeakMap(),gestures=new WeakMap();
+function layers(detail) {
   const {frames,shift,centers,body,damping,hardness,pressure,bend}=detail;
   let bank=cache.get(frames);
   if(!bank){bank=new Map();cache.set(frames,bank);}
-  const key=JSON.stringify([shift,centers,body,damping,hardness,pressure,detail.pins,bend]);
+  const root=detail.vibrato?detail.root:0;
+  const key=JSON.stringify([shift,centers,body,damping,hardness,pressure,detail.pins,bend,root]);
   if(bank.has(key))return bank.get(key);
+  const split=root?{root,signal:new Float32Array(frames.samples)}:null;
   let source;
-  if(shift===1&&!pressure&&!bend){
+  if(shift===1&&!pressure&&!bend&&!split){
     if(!bank.has('excitation'))bank.set('excitation',reconstruct(frames));
     source=bank.get('excitation');
-  }else source=reconstruct(frames,shift,centers.length>0,pressure,detail.pins,bend);
+  }else source=reconstruct(frames,shift,centers.length>0,pressure,detail.pins,bend,split);
   const result=centers.length?drive(source,detail):source.slice();
   let peak=.001,power=0,maxPower=0;
   for(let i=0;i<result.length;i++){
@@ -229,7 +257,22 @@ export function detailSignal(detail) {
   }
   const gain=Math.min(2.5/peak,.77/Math.sqrt(maxPower/960+1e-12));
   for(let i=0;i<result.length;i++)result[i]*=gain;
+  if(split)for(let i=0;i<split.signal.length;i++)split.signal[i]*=gain;
   if(bank.size>=7)bank.delete([...bank.keys()].find(k=>k!=='excitation'));
-  bank.set(key,result);
-  return result;
+  const parts={dry:result,string:split?.signal};
+  bank.set(key,parts);
+  return parts;
+}
+
+export const unmodulatedSignal=detail=>layers(detail).dry;
+
+export function detailSignal(detail){
+  if(!detail.vibrato)return unmodulatedSignal(detail);
+  // Velocity and timing may differ by note. Share the static decomposition
+  // and release the moving signal with this voice, outside the profile cache.
+  if(!gestures.has(detail)){
+    const {dry,string}=layers(detail);
+    gestures.set(detail,vibrateDetail(dry,string,detail.vibrato,detail.skip??0));
+  }
+  return gestures.get(detail);
 }

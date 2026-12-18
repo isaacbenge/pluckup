@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import StudioInterface from '../src/core/StudioInterface.js';
 import {KEYS,atBar,barStart,barIndex,secondsAt,tickAt,spell,adjustment} from '../src/music/timeline.js';
 import {noteTicks,rhythmAt,snapTime,defaultSpace} from '../src/music/rhythm.js';
-import {writtenTick,runTime} from '../src/music/navigation.js';
+import {writtenTick,runTime,passAt,playbackLength} from '../src/music/navigation.js';
+import {displayTime,parseTime} from '../src/ui/playbackTime.js';
 import {DURATIONS,PPQ,makePatch,tabPositions,INSTRUMENTS,METERS,stepMidi} from '../src/music/definitions.js';
 import {Note,Rest,Track} from '../src/music/models.js';
 import {Renderer,RATE,sequence,spectrum,channelTrim} from '../src/audio/synthesis.js';
@@ -71,6 +72,34 @@ test('ties cross bar lines without retrigger, slurs soften the next attack and g
   assert.deepEqual(sequence(b.getSnapshot()).notes.map(n=>n.midi),[58,60,64]);
   a.remove(two);
   assert.equal(plan().at(-1).connected,false);
+});
+
+test('the transport clock accepts seconds and timestamps without losing hundredths',()=>{
+  assert.equal(parseTime('1:02.5'),62.5);
+  assert.equal(parseTime(' 62,50 '),62.5);
+  assert.equal(parseTime('1:20:03.125'),4803.125);
+  assert.equal(parseTime('0'),0);
+  for(const n of [.29,10.54,3599.99,9061.17])assert.equal(parseTime(displayTime(n)),n);
+  for(const s of ['','1:60','1:00:60','7:','-4','1:2:3:4','1..3','NaN','1e2','1.23.4'])
+    assert.equal(parseTime(s),null,s);
+});
+
+test('a time jump keeps the second visit through a note edit and a tempo change',()=>{
+  const a=empty();a.configure({bpm:120});
+  a.setBar(0,{},false,{left:true});
+  a.setBar(1,{},false,{right:true});
+  const s=a.getSnapshot(),elapsed=5.25,tick=writtenTick(s,elapsed);
+  assert.equal(playbackLength(s),12);
+  assert.equal(tick,2.5*PPQ);
+  const pass=passAt(s,elapsed,tick);
+  assert.equal(pass,1);
+  assert.equal(passAt(s,4,0),1);
+  assert.equal(passAt(s,1.25,tick),0);
+  a.place(note);
+  assert.equal(runTime(a.getSnapshot(),tick,pass),elapsed);
+  a.setBar(1,{bpm:60},true,{right:true});
+  assert.equal(runTime(a.getSnapshot(),tick,pass),7.25);
+  assert.equal(writtenTick(a.getSnapshot(),7.25),tick);
 });
 
 test('repeats and endings share tempo-aware transport, playback and export, without modifying written notes',()=>{

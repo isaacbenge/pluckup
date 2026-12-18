@@ -19,7 +19,7 @@ export function rakeContacts(v,excite){
     const midi=clamp(v.midi+shift,21,108);
     const at=v.jitter+gap*[0,.37,.7][i];
     const playing={...v.playing,touch:'dead',stroke:reverse?'up':'down',motion:'normal'};
-    const cross={...v,midi,playing,rake:0,crossing:true,jitter:0,pick:reverse?-1:1,linked:false};
+    const cross={...v,midi,playing,rake:0,crossing:true,vibrato:null,jitter:0,pick:reverse?-1:1,linked:false};
     for(const t of excite(cross)){
       // Negative-offset analysis windows mustn't pre-echo the previous string.
       if(t.offset<0)continue;
@@ -50,9 +50,11 @@ export function stringContact(tones,v){
         t.detail.skip=Math.max(t.detail.skip??0,Math.round(t.detail.contact*frameRate));
         t.attack=Math.min(v.gate*.3,motion==='pull'?.007:.012);
       }
-      if(!['normal','hammer','pull','trill'].includes(motion))
+      if(v.vibrato)t.detail.vibrato=v.vibrato;
+      else if(!['normal','hammer','pull','trill'].includes(motion))
         t.detail.bend={motion,interval,gate:v.gate,skip:t.detail.skip??0};
     }
+    if(v.vibrato&&!t.click&&!t.detail)t.vibrato=v.vibrato;
     if(v.pick){
       if(t.detail)t.pickFilter=v.pick;
       if(t.click)t.gain*=v.pick<0?1.47:.81;

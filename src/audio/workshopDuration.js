@@ -1,6 +1,6 @@
 import {clamp} from '../music/definitions.js';
 import {frameRate as rate,levelStep} from '../music/spectralFrames.js';
-import {detailSignal} from './sourceDetail.js';
+import {unmodulatedSignal} from './sourceDetail.js';
 
 // Find a ringing part of a take, after the contact but before silence or
 // another hit. Work only on the compact level trace, including on old saves.
@@ -107,7 +107,8 @@ export function alignedPhase(tone){
   const p=tone.projection;
   if(!p)return tone.phase;
   if(p.phase!==undefined)return p.phase;
-  const wave=detailSignal(p.source);
+  // The oscillator will apply its own pitch curve from this same phase.
+  const wave=unmodulatedSignal(p.source);
   const skip=p.source.skip??0;
   const w=2*Math.PI*tone.hz/rate,center=Math.floor(p.at*rate);
   const radius=Math.min(2100,center,wave.length-center-skip);

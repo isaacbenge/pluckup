@@ -12,6 +12,7 @@ import {playChord,shapeVoice,pitchCurve,STRIDE} from './performance.js';
 import {detailSignal} from './sourceDetail.js';
 import {workshopSpectrum} from './workshopSpectrum.js';
 import {alignedPhase,ringGain} from './workshopDuration.js';
+import {bodyGain} from './stringVibrato.js';
 import {profiles,times,units} from './profiles.js';
 import {secondsAt} from '../music/timeline.js';
 
@@ -106,7 +107,8 @@ export function component(tone,age,gate,signal=false) {
   const rise = tone.attack ? Math.min(1,local/Math.min(tone.attack,gate)) : 1;
   const fade = local <= gate ? 1 : (1-(local-gate)/tone.release)**3;
   const gain = tone.gain * rise * fade * (tone.damp?Math.exp(-tone.damp*t):1)*dropGain(tone,local*RATE)*
-    (tone.ring?ringGain(tone.ring,t):1)*(tone.pluck?pluckGain(tone.pluck,t):1);
+    (tone.ring?ringGain(tone.ring,t):1)*(tone.pluck?pluckGain(tone.pluck,t):1)*
+    (tone.vibrato?bodyGain(tone.vibrato,tone.hz,tone.fixed,t):1);
   if(tone.drum){
     const index=Math.floor(t*RATE*tone.drum.step);
     if(index>=tone.drum.samples)return 0;
@@ -270,12 +272,13 @@ function mixTone(left,right,frame,voice,tone) {
     let a=shape?airGain(tone,t,voice.gate):1;
     if(tone.ring)a*=ringGain(tone.ring,t);
     if(tone.pluck)a*=pluckGain(tone.pluck,t);
+    if(tone.vibrato)a*=bodyGain(tone.vibrato,hz,tone.fixed,t);
     if(tone.repedal)a*=1-.55*Math.exp(-(((t-.161)/.034)**2));
     if(tone.flutterPedal)a*=.67+.33*Math.cos(38*t);
     if(voice.ramp)a*=rampGain(voice,t+tone.offset);
     return a;
   };
-  const animated=shape||tone.ring||tone.pluck||tone.repedal||tone.flutterPedal||voice.ramp;
+  const animated=shape||tone.ring||tone.pluck||tone.vibrato||tone.repedal||tone.flutterPedal||voice.ramp;
   let part;
   for (let i=first;i<last;i++,j++) {
     if(curve&&j>=knot){

@@ -7,7 +7,7 @@ import {fitSound} from '../src/audio/fitSound.js';
 import {workshopSpectrum} from '../src/audio/workshopSpectrum.js';
 import {workshopResponse} from '../src/audio/workshopResponse.js';
 import {withTake,takeRoles,maxInstrumentBytes,fittedSteps,registerFor,replaceMain} from '../src/music/references.js';
-import {audition} from '../src/audio/performance.js';
+import {audition,pitchRatio} from '../src/audio/performance.js';
 import {captureFrames,reconstruct,sourceDots,detailSignal} from '../src/audio/sourceDetail.js';
 import {sourceMix} from '../src/music/workshop.js';
 import {validFrames} from '../src/music/spectralFrames.js';
@@ -433,6 +433,74 @@ test('pitch gestures move the dominant reconstructed string, including at unity 
     const seek=new Renderer(gesture).render(8100,1500)[0];
     assert.ok(peak(seek.map((v,i)=>v-full[i+8100]))<1e-6);
   }
+});
+
+test('custom vibrato leaves the attack intact and the body in tune while the string moves',()=>{
+  const api=new StudioInterface();api.newProject();
+  const fit=example(220,.2,1.2);
+  fit.duration=1.2;
+  const signal=Float32Array.from({length:RATE*fit.duration},(_,i)=>{
+    const t=i/RATE;
+    return (.32*sin(220,t)+.24*sin(319,t)+.12*sin(880,t))*Math.exp(-1.2*t);
+  });
+  fit.frames=captureFrames(signal);
+  const d={...multi(),profile:fit};d.board.detail=99;d.board.keepTuning=true;
+  const track=api.inspectBoard(d);track.humanize=0;
+  const listen=motion=>{
+    const plan=audition(track,[57],{motion},1.2);
+    const tone=voiceSpectrum(plan.notes[0]).find(t=>t.detail);
+    return detailSignal(tone.detail);
+  };
+  const dry=listen('normal'),gentle=listen('vibrato'),wide=listen('wide');
+  assert.deepEqual(gentle.subarray(0,3800),dry.subarray(0,3800));
+  assert.deepEqual(wide.subarray(0,3000),dry.subarray(0,3000));
+  assert.deepEqual(dry,listen('normal'));
+  assert.deepEqual(gentle,listen('vibrato'));
+  const fft=new Fourier(4096);
+  function scan(sound,hz){
+    const pitch=[],amp=[];
+    for(let j=RATE*.3;j<RATE*.94;j+=960){
+      fft.analyze(sound,j-2048);
+      let k=Math.round(hz*4096/RATE);
+      while(fft.magnitude(k+1)>fft.magnitude(k))k++;
+      while(fft.magnitude(k-1)>fft.magnitude(k))k--;
+      const [a,b,c]=[k-1,k,k+1].map(x=>Math.log(fft.magnitude(x)));
+      const measured=(k+.5*(a-c)/(a-2*b+c))*RATE/4096;
+      pitch.push(1200*Math.log2(measured/hz));
+      amp.push(Math.exp(b+1.2*j/RATE));
+    }
+    return {range:Math.max(...pitch)-Math.min(...pitch),swing:Math.max(...amp)/Math.min(...amp)};
+  }
+  const body=scan(gentle,319),fine=scan(gentle,220),shake=scan(wide,220);
+  assert.ok(body.range<1&&body.swing>1.05,JSON.stringify(body));
+  assert.ok(fine.range>8&&fine.range<18,JSON.stringify(fine));
+  assert.ok(shake.range>fine.range*3&&shake.range<70,JSON.stringify(shake));
+});
+
+test('strummed vibrato shares a gesture without bending the entire chord in lockstep',()=>{
+  const api=new StudioInterface();api.newProject();const d=multi();
+  d.board.detail=99;
+  const track=api.inspectBoard(d);track.humanize=0;
+  const gesture={motion:'vibrato',stroke:'strumUp'};
+  const chord=audition(track,[57,60,62],gesture,3);
+  const [high,mid,low]=chord.notes;
+  const solo=audition(track,[62],gesture,3).notes[0];
+  assert.ok(high.vibrato.depth<solo.vibrato.depth);
+  assert.ok(low.vibrato.depth<mid.vibrato.depth&&mid.vibrato.depth<high.vibrato.depth);
+  assert.equal(pitchRatio(solo,.06),1);
+  assert.equal(pitchRatio(solo,3.2),1);
+  const full=new Renderer(chord).render(0,3*RATE)[0];
+  assert.ok(full.every(Number.isFinite)&&peak(full)<1);
+  for(const at of [4117,8801,17487,115090]){
+    const seek=new Renderer(chord).render(at,1009)[0];
+    assert.ok(peak(seek.map((x,i)=>x-full[at+i]))<1e-6);
+  }
+  const off=audition(track,[57],gesture,1,1).notes[0].vibrato;
+  assert.deepEqual(off,audition(track,[57],gesture,1,2).notes[0].vibrato);
+  track.humanize=40;
+  const played=id=>audition(track,[57],gesture,1,id).notes[0].vibrato;
+  assert.deepEqual(played(1),played(1));
+  assert.notDeepEqual(played(1),played(2));
 });
 
 test('a grace note can lead a chord, then hammer or pull without replaying the pick attack',()=>{

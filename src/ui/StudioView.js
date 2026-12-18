@@ -11,6 +11,7 @@ import WorkshopView from './WorkshopView.js';
 import {padPitch,safeText,labelFor} from '../music/workshop.js';
 import StaffList from './StaffList.js';
 import {symbol} from '../music/navigation.js';
+import {displayTime,parseTime} from './playbackTime.js';
 import {noteTicks,rhythmAt,defaultSpace,ratioLabel} from '../music/rhythm.js';
 import {zooms,beatPixels} from './Score.js';
 import {colors,keyboard,Monitor} from './Monitor.js';
@@ -22,7 +23,6 @@ const $=id=>document.getElementById(id);
 const all=selector=>document.querySelectorAll(selector);
 const press=(b,value)=>b.setAttribute('aria-pressed',String(value));
 const narrow=matchMedia('(max-width:940px),(max-height:590px)');
-const two=n=>String(n).padStart(2,'0');
 
 export default class StudioView {
   mode={dots:0,tuplet:null,grace:0,graceStep:2,tool:'draw',length:'quarter',tab:false,acc:null,rest:false,fret:0,selected:new Set()};
@@ -348,8 +348,48 @@ export default class StudioView {
       $('plotHead').hidden=x<0||x>1;
       $('plotHead').style.left=(monitor.left+x*(monitor.right-monitor.left))+'px';
     }
-    const cs=Math.floor((this.transport.elapsed??time(tick))*100);
-    $('time').innerHTML=two(Math.floor(cs/6000))+':'+two(Math.floor(cs/100)%60)+'<span>.'+two(cs%100)+'</span>';
+    if(!this.editingTime)$('time').value=displayTime(this.transport.elapsed??time(tick));
+  }
+  timeInput(){
+    const input=$('time'),tip=$('timeTip');
+    let changed=false,firstClick=false;
+    const hint=()=>{
+      input.removeAttribute('aria-invalid');
+      tip.textContent='Type 0:15 or 15 seconds · Enter to jump';
+    };
+    this.on(input,'focus',()=>{
+      this.editingTime=true;changed=false;firstClick=true;
+      $('timeRange').textContent='Playback time · End '+displayTime(this.api.playbackDuration());
+      hint();input.select();
+    });
+    this.on(input,'click',()=>{if(firstClick)input.select();firstClick=false;});
+    this.on(input,'input',()=>{changed=true;firstClick=false;hint();});
+    const apply=()=>{
+      if(!changed)return true;
+      const seconds=parseTime(input.value);
+      const end=this.api.playbackDuration();
+      if(seconds===null||seconds>end){
+        input.setAttribute('aria-invalid','true');
+        tip.textContent=seconds===null?'Use minutes:seconds or total seconds.':'Enter a time up to '+displayTime(end)+'.';
+        return false;
+      }
+      this.holdView=0;
+      this.api.seekTime(seconds);
+      const tick=this.transport.tick,sc=this.score;
+      if(tick<sc.first||tick>=sc.last)this.page(tick-.18*sc.span);
+      changed=false;
+      return true;
+    };
+    this.on(input,'keydown',e=>{
+      e.stopPropagation();
+      if(e.isComposing)return;
+      if(e.key==='Escape'){e.preventDefault();changed=false;input.blur();}
+      if(e.key==='Enter'){e.preventDefault();if(apply())input.blur();else input.select();}
+    });
+    this.on(input,'blur',()=>{
+      if(!apply())this.toast(tip.textContent);
+      this.editingTime=false;this.heads();
+    });
   }
   volume(value) {
     $('master').value=value;
@@ -536,6 +576,7 @@ export default class StudioView {
   }
   events() {
     const {api,mode:m}=this;
+    this.timeInput();
     this.on($('staffList'),'change',e=>{
       if(e.target.matches('.staffChoice select')) this.assignInstrument(e.target.value,e.target.closest('.staffRow').dataset.track);
     });

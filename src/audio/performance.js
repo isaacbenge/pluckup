@@ -3,6 +3,7 @@ import {ampTail} from '../music/amplifiers.js';
 import {pattern,adjustGate} from './gestures.js';
 import {stringContact} from './strings.js';
 import {stringShift} from './stringResponse.js';
+import {STRIDE,vibratoFor,vibratoShift} from './stringVibrato.js';
 import {airPitch,windTrace} from './air.js';
 import {sourceMix} from '../music/workshop.js';
 import {recordingSpan} from '../music/references.js';
@@ -139,6 +140,8 @@ function playNote(out,track,event,when,duration,index,count,lowest) {
       voice.gate+=Math.min(.042,span*.14);
       voice.release=Math.min(.065,voice.release);
     }
+    if(plucked&&(motion==='vibrato'||motion==='wide'))
+      voice.vibrato=vibratoFor(voice,count,index,strength);
     voice.end=start+voice.gate+voice.release+delay;
     out.push(voice);
   }
@@ -168,7 +171,7 @@ export function audition(track,pitches,playing=baseline,gate=.85,take=0,pad) {
 }
 
 export function pitchRatio(voice,t) {
-  let shift=stringShift(voice.playing,t,voice.gate);
+  let shift=voice.vibrato?vibratoShift(voice.vibrato,t):stringShift(voice.playing,t,voice.gate);
   if(voice.playing.pianoTouch==='twist')shift+=1.3*Math.sin(9*t)*Math.exp(-1.5*t);
   if(voice.playing.preparation==='water')shift-=.18+.38*Math.sin(t*12)*Math.exp(-1.7*t);
   if(voice.air)shift+=airPitch(voice,t);
@@ -177,7 +180,7 @@ export function pitchRatio(voice,t) {
 
 // Cumulative cycles at fixed knots allow independent blocks, seeks and
 // export passes to begin at precisely the same phase.
-export const STRIDE=96;
+export {STRIDE};
 export function pitchCurve(voice,rate) {
   if(!voice.playing||!voice.air&&voice.playing.preparation!=='water'&&voice.playing.pianoTouch!=='twist'&&['normal','hammer','pull','trill'].includes(voice.playing.motion))return;
   const count=Math.ceil((voice.end-voice.start)*rate/STRIDE)+2;

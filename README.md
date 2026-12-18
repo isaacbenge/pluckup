@@ -72,6 +72,8 @@ Each quarter note occupies 62 pixels at 100% zoom. A 4/4 bar therefore stays 248
 
 ### Repeats and jumps
 
+Click the clock beside Play, type a time such as **0:48.25** or **48.25**, then press **Enter**. **Escape** cancels. The clock follows the recording, including repeated sections and jumps, so you can go straight to a later pass. Playback continues if it was running. While you edit the time, the clock holds your entry and score shortcuts are inactive.
+
 Right-click the ruler, open a bar’s **⋯ → Repeats & jumps**, or use the bottom bar menu at the playhead. Changes affect every staff. Check the order preview before applying. The editor retains one written copy of each note. Playback, loop, WAV, MP3 and MP4 use the expanded order. Clicking the ruler seeks to the first visit to a bar.
 
 - Start repeat acts before the bar. End repeat acts after it and returns once. Without a start marker the repeat begins at the beginning or after the preceding repeat. Nested repeat pairs are supported.
@@ -89,6 +91,7 @@ Right-click a note in Score or TAB. On a touch screen choose Select, tap the not
 - Choose a dynamic from pppp through ffff or select niente, sfz, fp or sfp. Choose articulation separately. The same menu on plucked instruments adds string sound, pick or chord stroke, pitch motion and interval. Try combining a light mute with alternate picking, or a sustained chord with a slow arpeggio.
 - Write simultaneous pitches for strumming, sweeping or arpeggios. Choosing one of these on a chord targets the whole chord by default. A downstroke runs from low to high pitch. Double stop adds a fifth to an isolated note. Write a pair for another interval. Hammer-ons, pull-offs, bends and slides play within a note’s duration. They use the interval control and leave other written notes untouched.
 - Under **Instrument Settings**, **Humanize** defaults to 28% on modeled plucked instruments, 16% on drums and 0% on keyboards. Set 0% for mechanical repeats or choose **New take** to vary a performance. Undo restores the previous take. The project saves the take number. The single-sine mode disables variation. Playback and exports resolve the same musical gestures. Quick auditions can vary each time.
+- On a Workshop plucked string, **Vibrato · gentle** lets the pick land first. A small change in string tension accompanies a shift in the balance of the soundboard and strings. **Vibrato · wide shake** gives solo notes more pitch travel. Adjust **Body resonance** in the Workshop to change the strength of the body response.
 - See [performance measurements and limits](Technique-comparisons.md) and the [development checklist](Todo.md). The 16-second project in `output/previews/Humanize comparison.pluck.json` alternates fixed and 85% variation every four seconds, first on a single note and then on two. `Pick and Bloom.pluck.json` in the same folder demonstrates three interacting staves.
 
 ### Shape a phrase

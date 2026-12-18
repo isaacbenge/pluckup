@@ -91,6 +91,8 @@ export default class StudioInterface {
   playPause() { return this.#player.toggle(this.getSnapshot()); }
   stop() { this.#player?.stop(); }
   seek(tick) { this.#player.seek(tick,this.getSnapshot()); }
+  playbackDuration() { return this.#player.duration(this.getSnapshot()); }
+  seekTime(seconds) { this.#player.seekTime(seconds,this.getSnapshot()); }
   loop() { this.#player.loop(); }
   setVolume(percent) { this.#player.setVolume(percent); }
   stopPreview() { this.#player?.stopPreview?.(); }

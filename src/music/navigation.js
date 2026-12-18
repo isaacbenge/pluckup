@@ -110,15 +110,33 @@ function lowerBound(arr,target,key=x=>x){
   }
   return lo;
 }
+export const playbackLength=s=>s.route?.at(-1).stop??s.seconds;
 export function writtenTick(s,time){
   if(!s.route)return tickAt(s.timeline,time);
   const r=s.route.find(r=>time<r.stop)??s.route.at(-1);
   return Math.min(r.to,tickAt(s.timeline,r.origin+Math.max(0,time-r.time)));
 }
-export function runTime(s,tick){
+export function runTime(s,tick,pass=0){
   if(!s.route)return secondsAt(s.timeline,tick);
-  const r=s.route.find(r=>tick>=r.from&&tick<r.to);
+  let r;
+  for(const run of s.route){
+    if(tick<run.from||tick>=run.to)continue;
+    r=run;
+    if(pass--<=0)break;
+  }
   return r?r.time+secondsAt(s.timeline,tick)-r.origin:s.route.at(-1).stop;
+}
+
+// A written tick can be heard several times. Keep the same visit when
+// the score changes, even if a tempo edit shifts that visit in seconds.
+export function passAt(s,elapsed,tick){
+  if(!s?.route||elapsed==null)return 0;
+  let pass=0;
+  for(const r of s.route){
+    if(elapsed<r.stop)break;
+    if(tick>=r.from&&tick<r.to)pass++;
+  }
+  return pass;
 }
 
 // Expand just the written events and tempo boundaries for the audio path.

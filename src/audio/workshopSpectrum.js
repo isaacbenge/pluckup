@@ -128,7 +128,7 @@ export function workshopSpectrum(track,midi,velocity,padIndex,seed=0,voice) {
     for(const source of p.sources??[{fit:p,weight:1,ratio:1}]){
       const shift=ratio/source.ratio;
       tones.push({...base,mode:1,hz:target,phase:0,decay:0,fixed:true,
-        gain:strength*detail*source.weight,detail:{frames:source.fit.frames,pins:source.pins,
+        gain:strength*detail*source.weight,detail:{frames:source.fit.frames,pins:source.pins,root:source.fit.rootHz,
           shift:pitched?clamp(shift,.125,8):centers.length?clamp(shift**(kind==='skin'?.72:.83),.4,2.5):1,
           centers,body,damping:texture,hardness,
           contact:Math.min(.09,source.fit.duration*.31,source.fit.attack+.033)}});

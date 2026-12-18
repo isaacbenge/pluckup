@@ -32,6 +32,10 @@ Humanize now varies the initial contact and decay of custom plucks, and allows t
 
 ### Plucked-string gestures
 
+**Workshop vibrato.** The two slow and two fast guitar references in the table below have a settled attack before the pitch excursion. Their depths vary substantially. They guided the timing of the movement. The gentle setting is intentionally shallower. A single pluck cannot establish the exact motion of a particular player's hand or how their instrument radiates as it moves.
+
+For a custom pluck, the worker separates harmonic energy from stationary peaks during reconstruction. A continuous fractional read follows the string tension. The lower and upper bands and the fixed body receive different gain changes as the gesture develops. The oscillator continuation uses the same pitch and body controls. The initial 70 ms of the first seven affected notes in the supplied Ovation arrangement matched the plain attacks. Tests check pitch excursion, body stability, repeatable seeks and variation across strings. Compare with Humanize off, and check the same passage with the user's setting. Adjacent semitones in a chord can still beat against one another.
+
 The supplied guitar and flute score and its 48 kHz reference WAV each ran 65.729 s including repeats. In the reference, the strong components of two downward bends at 4.41 and 6.24 s stayed near 783 and 698 Hz. Only the oscillator layer followed the gesture. The Workshop source detail was 99%. With the same pitch curve applied to the moving Fourier peaks, the packaged WAV reaches 698 and 622 Hz respectively. This checks the requested two-semitone travel. The source's pinned resonances remain stationary.
 
 The first F♯3 grace note shared its start with two other attacks. On simultaneous custom plucks a grace note can lead the chord by up to 67 ms, retaining the end of the written note. Hammer-ons and pull-offs enter the next take past the pick transient. The supplied score uses octave pull-offs at 30.39 s. Separate two-semitone tests cover both directions, with and without a preceding grace note.

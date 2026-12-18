@@ -50,8 +50,15 @@ header .split{background:color-mix(in srgb,var(--cream) 25%,transparent);margin:
 #play{border-radius:50%;background:var(--rust);width:42px;height:42px;margin:0 6px;color:var(--paper)}
 #play svg{width:23px;height:23px}
 #loop[aria-pressed=true]{color:var(--glow);background:color-mix(in srgb,var(--rust) 20%,transparent)}
-#time{font:600 16px var(--mono);padding:8px 12px;border-radius:6px;background:color-mix(in srgb,var(--night) 56%,var(--ink));margin-left:11px;letter-spacing:.3px}
-#time span{color:var(--light);font-size:14px}
+.playbackTime{position:relative;margin-left:11px}
+#time{font:600 16px var(--mono);padding:8px 4px;width:calc(8.5ch + 20px);text-align:center;border-radius:6px;background:color-mix(in srgb,var(--night) 56%,var(--ink));letter-spacing:.3px;cursor:text}
+#time:hover{box-shadow:inset 0 -2px var(--glow)}
+#time:focus{outline:2px solid var(--glow);outline-offset:1px;color:var(--cream)}
+#time::selection{background:var(--blue);color:var(--paper)}
+#timeHelp{display:none;position:absolute;top:calc(100% + 9px);left:50%;transform:translateX(-50%);background:var(--night);color:var(--light);padding:11px 14px;border-radius:8px;white-space:nowrap;font-size:12px;line-height:1.6;pointer-events:none;box-shadow:0 6px 20px #3a312831}
+#timeHelp b{color:var(--paper);font-size:13px}
+#time:focus+#timeHelp{display:grid}
+#time[aria-invalid=true]+#timeHelp span{color:var(--glow)}
 .master{display:flex;align-items:center;margin-left:10px;gap:7px;--tint:var(--glow);--track:var(--sub)}
 .master #master{width:clamp(60px,6vw,104px);height:4px}
 .master #mute{min-width:24px;width:24px;padding:0}
@@ -365,7 +372,7 @@ td button svg{width:15px}
  .identity .split{margin:0 6px 0 14px}
  #title{max-width:13vw}
  #export{margin-left:6px}
- #time{margin-left:6px}
+ .playbackTime{margin-left:6px}
 }
 @media(max-width:850px){
  #addStaff span{display:none}
@@ -428,14 +435,16 @@ td button svg{width:15px}
  .toolbar .glyph{font-size:25px}
  .toolbar [data-duration] .glyph{transform:translateY(8px)}
  .toolbar [data-duration="breve"] .glyph,.toolbar [data-duration="whole"] .glyph,.resting .toolbar [data-duration] .glyph{transform:none}
- .actions #undo,.actions #redo,#time span,.segments svg,#addBar span,.scoreActions .split,.brand span{display:none}
+ .actions #undo,.actions #redo,.segments svg,#addBar span,.scoreActions .split,.brand span{display:none}
  #project{gap:3px;font-size:12px;padding:0 4px}
  .brand img{width:23px}
  #title{max-width:18vw}
  header{padding:0 6px}
  .transport button{width:29px;min-width:29px;padding:0}
  #play{margin:0 3px;width:34px;height:34px}
- #time{font-size:12px;padding:6px;margin-left:2px}
+ .playbackTime{margin-left:2px}
+ #time{font-size:12px;width:calc(8.5ch + 10px);padding:7px 2px}
+ #timeHelp{left:auto;right:-24px;transform:none}
  #export{padding:0 8px;margin-left:0;height:32px}
  .segments button,.plotModes button{font-size:11px;padding:0 7px;height:26px}
  .scoreActions button{font-size:11px;padding:0 3px;min-width:24px}
@@ -530,4 +539,8 @@ td button svg{width:15px}
 }
 @media(max-width:1120px){
  .scroll-tools{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+}
+@media(max-width:350px){
+ .brand img{display:none}
+ #title{max-width:13vw}
 }

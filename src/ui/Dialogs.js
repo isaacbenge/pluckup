@@ -140,6 +140,7 @@ export class Dialogs {
   }
   guide() {
     this.show('Quick guide',`<p><b>Staves.</b> Add staff creates another row in the same song. Click the instrument name to switch sounds or Instrument Settings to shape it. M mutes a row. S solos one or more rows. Both affect playback and exports. Click Tone field to see the mix.</p>
+    <p><b>Playback time.</b> Click the timer and type minutes and seconds or total seconds. For example, 1:02.5 and 62.5 reach the same spot. Enter jumps to that point, counting repeats and jumps in playback order. Escape cancels.</p>
     <p><b>Instrument Workshop.</b> Under Add staff or Instrument Settings, select a sound, trim up to 3 seconds and compare the cleanup. Shape the suggested family, listen to the keys or pads, then apply. Pads enter notes in Draw mode. Select mode lets you audition them. Save a portable instrument for other projects.</p>
     <p><b>Multiple recordings.</b> Start with the main take, then choose a role for each extra file or another section of the same recording. Low and high notes map automatically. Compare Main only and With takes, then choose Shape instrument.</p>
     <p><b>Note length.</b> Listen to Short and Long on the root key. New pads follow the score. One shot keeps the original timing. Use All pads follow score to update an older board.</p>

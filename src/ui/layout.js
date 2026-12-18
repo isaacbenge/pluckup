@@ -42,7 +42,12 @@ export function layout() {
       ${button('play','Play (Space)','play')}
       ${button('stop','Stop','stop')}
       ${button('loop','Loop song','loop')}
-      <time id="time">00:00<span>.00</span></time>
+      <div class="playbackTime">
+        <input id="time" aria-label="Playback time" aria-describedby="timeHelp" value="00:00.00"
+          title="Jump to a time in minutes and seconds, or total seconds" type="text"
+          maxlength="18" autocomplete="off" spellcheck="false" enterkeyhint="go">
+        <div id="timeHelp"><b id="timeRange"></b><span id="timeTip" role="status"></span></div>
+      </div>
       <div class="master" title="Master volume · Playback and previews only">
         ${button('mute','Mute playback','volume')}
         <input id="master" aria-label="Master volume" type="range" min="0" max="100">
