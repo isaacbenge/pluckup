@@ -89,7 +89,8 @@ export default class StudioView {
     amp.hidden=!supportsAmp(track.instrument);
     amp.classList.toggle('engaged',ampActive(track));
     amp.querySelector('small').textContent=ampActive(track)?heads[track.amp.head]:track.amp?.enabled?'Dry':'Off';
-    $('workshopSettings').textContent=track.board?'Edit instrument & pads':'Instrument Workshop';
+    $('workshopSettings').textContent=track.board?'Edit instrument & pads':
+      instrumentInfo[track.instrument].capture?'Edit a Workshop copy':'Instrument Workshop';
     if(changed||!track.board)this.padsVisible=false;
     this.showPads();
     if ($('illustration').getAttribute('src')!==path) $('illustration').src=path;

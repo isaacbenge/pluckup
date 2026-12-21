@@ -97,7 +97,7 @@ export function workshopSpectrum(track,midi,velocity,padIndex,seed=0,voice) {
     }else if(scratch){
       // Retain the surface at the contact. A held stroke also needs a
       // pitched core to carry a written melody after those contacts end.
-      fixed=!voice?.follow;
+      fixed=b.tracking?.[layer.band-1]?motion<0:!voice?.follow;
       hz=fixed?measured:measured*ratio;
       amount*=fixed?body*.12:.32+body*.35;decay=18;
     }else if(rain){

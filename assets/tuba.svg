@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 150">
+<defs><pattern id="grain" width="3" height="3" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".6" fill="#f2e5d1" opacity=".45"/></pattern></defs>
+<circle cx="150" cy="75" r="64" fill="#c86d3f"/><circle cx="150" cy="75" r="64" fill="url(#grain)"/>
+<g stroke="#3a3128" stroke-width="2" fill="#f2e5d1" stroke-linejoin="round" stroke-linecap="round">
+<path stroke-width="1" opacity=".5" d="M22 93h34m-23 4h14m164-38h52m-32 4h41M47 132h213m-172 4h137"/>
+<g transform="rotate(-10 150 75)">
+<path fill="#e3b359" d="M129 31q2 30-24 52q-28 39 12 52h63q37-3 36-36V64q-1-27-27-27h-17v13h16q14 0 14 16v33q0 22-22 22h-57q-18-2-5-21q32-32 79-53z"/>
+<g transform="rotate(12 152 53)"><path fill="#e3b359" d="M81 23q22 12 29 51l5 20h23q3-51 49-71z"/>
+<ellipse cx="134" cy="23" rx="54" ry="10"/><ellipse cx="134" cy="23" rx="47" ry="6" fill="#914a31"/>
+<path d="M102 37q16 15 20 38" stroke="#fff4d9" stroke-width="4" fill="none"/></g>
+<path fill="#e3b359" d="M227 59h-36v39q0 17-18 17h-36q-18-1-18-17V77q1-13 15-13h40v10h-38q-7 0-7 6v17q1 8 9 8h35q8 0 8-9V59q0-8 10-8h36z"/>
+<path d="M225 47h5v16h-5z"/>
+<path d="M139 58v11m-5-12h10v3h-10zM134 67h10v34h-10z"/><path d="M154 58v11m-5-12h10v3h-10zM149 67h10v34h-10z"/><path d="M169 58v11m-5-12h10v3h-10zM164 67h10v34h-10z"/>
+<path d="M112 112q-2 15 22 15h31" stroke="#fff4d9" fill="none"/></g>
+</g></svg>

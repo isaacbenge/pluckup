@@ -92,5 +92,11 @@ Includes Virtuosity Jazz and Virtuosity Percussion.
 Pluck Up stores fitted sinusoidal amplitudes and phases, spectral band
 energy, stereo width and timing. Original recordings are excluded.
 
+Piccolo, oboe, trumpet and tuba
+Four Breaths Workshop measurements from Versilian Studios Chamber Orchestra
+2 Community Edition (CC0), Sam Gossner and contributors.
+https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e
+Uses low, middle and high notes plus a strong oboe and soft trumpet take.
+
 Typography
 Bravura, DM Sans and Fraunces. See their license files in this folder.

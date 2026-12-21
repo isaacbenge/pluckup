@@ -1,3 +1,4 @@
+import {capturedWinds} from '../music/capturedWindData.js';
 import {workshopWind,workshopTrace} from './workshopWind.js';
 import {attackFrames} from './sourceDetail.js';
 import {windMotion} from './windData.js';
@@ -15,8 +16,13 @@ function fingering(id,playing){
   return {mode,ratio};
 }
 
+function withCapture(track){
+  const capture=capturedWinds[track.instrument];
+  return capture?{...track,board:capture.board,profile:capture.profile}:track;
+}
 export function windTrace(v){
-  if(v.track.profile)return workshopTrace(v);
+  const track=withCapture(v.track);
+  if(track.profile)return workshopTrace({...v,track});
   const id=v.track.instrument;
   const {ratio,mode}=fingering(id,v.playing);
   if(mode==='jet'||mode==='slap'||v.playing.tonguing==='key')return;
@@ -86,6 +92,7 @@ function preset(id,sounding,velocity){
   return {rise:lerp(ref.attack,upper.attack,fraction),tail:ref.tail,strengths};
 }
 export function airSpectrum(track,midi,velocity,voice) {
+  track=withCapture(track);
   const {patch:p}=track,playing=voice?.playing??baseline;
   const custom=track.profile&&workshopWind(track,midi,velocity,voice);
   // Family controls determine fingering, never the source of the timbre.

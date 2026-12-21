@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 150">
+<defs><pattern id="grain" width="3" height="3" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".6" fill="#f2e5d1" opacity=".45"/></pattern></defs>
+<circle cx="150" cy="75" r="64" fill="#c86d3f"/><circle cx="150" cy="75" r="64" fill="url(#grain)"/>
+<g stroke="#3a3128" stroke-width="2" fill="#f2e5d1" stroke-linejoin="round" stroke-linecap="round">
+<path stroke-width="1" opacity=".5" d="M22 93h34m-23 4h14m164-38h52m-32 4h41M47 132h213m-172 4h137"/>
+<g transform="rotate(-23 150 75)">
+<path d="M52 68h190v14H52zM54 66h6v18h-6zM103 66h8v18h-8z"/>
+<path d="M111 68h132v14H111z" fill="#3a3128"/>
+<ellipse cx="79" cy="73" rx="14" ry="10"/><ellipse cx="79" cy="74" rx="6" ry="4" fill="#3a3128"/>
+<path d="M119 64H227m-93-5h60m-55 0v11m42-11v11m41-6v8" fill="none"/>
+<circle cx="122" cy="74" r="6"/><circle cx="122" cy="74" r="2" stroke-width="1"/><circle cx="137" cy="74" r="6"/><circle cx="137" cy="74" r="2" stroke-width="1"/><circle cx="152" cy="74" r="6"/><circle cx="152" cy="74" r="2" stroke-width="1"/><circle cx="167" cy="74" r="6"/><circle cx="167" cy="74" r="2" stroke-width="1"/><circle cx="189" cy="74" r="6"/><circle cx="189" cy="74" r="2" stroke-width="1"/><circle cx="204" cy="74" r="6"/><circle cx="204" cy="74" r="2" stroke-width="1"/><circle cx="219" cy="74" r="6"/><circle cx="219" cy="74" r="2" stroke-width="1"/>
+<path d="M235 67h8v16h-8z"/></g>
+</g></svg>

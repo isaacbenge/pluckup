@@ -37,6 +37,8 @@ export default class Workshop {
         delete data.file;
       }
       if(signal.aborted)throw Error('Cancelled');
+    }
+    if(data.op==='open'||(data.op==='check'&&!this.#worker)){
       const worker=this.#worker=new Worker(new URL('./workshop.worker.js',import.meta.url),{type:'module'});
       worker.onmessage=({data})=>{
         if(this.#id!==data.id||!this.#pending)return;

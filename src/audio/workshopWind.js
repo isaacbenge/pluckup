@@ -1,4 +1,5 @@
 import {clamp,frequency} from '../music/definitions.js';
+import {harmonicsOf} from '../music/resonances.js';
 import {detectedNote} from '../music/references.js';
 import {sourceMix} from '../music/workshop.js';
 import {workshopResponse} from './workshopResponse.js';
@@ -6,11 +7,7 @@ import {workshopResponse} from './workshopResponse.js';
 // A short or old fit may have no sustained segment. Map the measured
 // resonances to harmonics of the pipe rather than substituting a preset.
 function fromModes(fit){
-  const row=Array(36).fill(0);
-  for(const [hz,level] of fit.modes){
-    const index=Math.round(hz/fit.rootHz)-1;
-    if(index>=0&&index<36)row[index]=Math.max(row[index],1000*level);
-  }
+  const row=harmonicsOf(fit);
   if(!row.some(Boolean))row[0]=1000;
   return {attack:clamp(fit.attack*1000,12,95),harmonic:Array(5).fill(row),fringe:row.map(()=>0)};
 }

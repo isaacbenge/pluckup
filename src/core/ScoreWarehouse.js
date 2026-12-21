@@ -2,7 +2,7 @@ import {editNavigation,routeFor} from '../music/navigation.js';
 import {noteTicks,connections} from '../music/rhythm.js';
 import {pieceFor,drumOnLine,validateKit} from '../music/ensemble.js';
 import {workshopType} from '../music/workshop.js';
-import {makePatch} from '../music/definitions.js';
+import {makePatch,instrumentInfo} from '../music/definitions.js';
 import {resolveRow,expressionPatch} from '../music/expression.js';
 import {Composition, Track, ScoreEvent,ExpressionMark,InstrumentProfile,SoundBoard} from '../music/models.js';
 import {tabPositions, defaultStaff, stepMidi, tuningFor, canFret} from '../music/definitions.js';
@@ -67,6 +67,7 @@ export default class ScoreWarehouse {
       throw new Error('Invalid instrument library');
     const profiles=new Map(rawProfiles.map(p=>[p.id,hydrate(p,InstrumentProfile)]));
     const boards=new Map(rawBoards.map(b=>[b.id,hydrate(b,SoundBoard)]));
+    for(const b of boards.values())b.checkProfile(profiles.get(b.json.profileId));
     for(const t of tracks.values())checkDrums(t.json,boards,profiles);
     for(const t of tracks.values())if(t.json.boardId){
       const board=boards.get(t.json.boardId)?.json;
@@ -122,9 +123,11 @@ export default class ScoreWarehouse {
     // pad settings, mix and effects, even when a file is imported twice.
     const profile=apply?[...this.#state.profiles.values()].find(p=>p.matches(draft))??draft:draft;
     const board=this.factory.create('soundBoard',{...data.board,id:null,profileId:profile.json.id});
+    board.checkProfile(profile);
     const instrument=workshopType(board.json.family);
     const old=add?null:tracks.get(activeId).getJson();
-    const keep=old?.boardId&&old.instrument===instrument&&data.board.id===old.boardId;
+    const keep=old?.boardId?old.instrument===instrument&&data.board.id===old.boardId:
+      old&&instrumentInfo[old.instrument].capture&&instrumentInfo[old.instrument].family===board.json.family;
     const track=this.factory.create('track',{...old,instrument,kit:null,amp:keep?old.amp:null,boardId:board.json.id,
       patch:keep?old.patch:makePatch(instrument)});
     const result={...track.getJson(),profile:profile.getJson(),board:board.getJson()};

@@ -38,7 +38,7 @@ function playNote(out,track,event,when,duration,index,count,lowest) {
   if(accent==='staccato')sustain=Math.min(.24,sustain);
   if(accent==='short')sustain=Math.min(.085,sustain);
   const pad=track.board?.pads[event.pad];
-  const follow=!!track.profile&&track.patch.resonance&&pad?.gate!=='hit'&&!playing.sourceLength;
+  const follow=!!(track.profile||instrumentInfo[track.instrument].capture)&&track.patch.resonance&&pad?.gate!=='hit'&&!playing.sourceLength;
   if(pad?.gate==='hit')sustain=Math.max(.12,recordingSpan(track.profile,sourceMix(track.profile,track.board)));
   if(sweep&&rank<count-1)sustain=spread*.84;
   if(touch==='choke')sustain=Math.min(sustain,Math.max(.014,.111-lag));

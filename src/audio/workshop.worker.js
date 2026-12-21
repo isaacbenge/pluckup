@@ -5,7 +5,11 @@ let source;
 self.onmessage=async({data})=>{
   const {op,id}=data;
   try{
-    if(op==='open'){
+    if(op==='check'){
+      const {soundCheck}=await import('./soundCheck.js');
+      const result=soundCheck(data);
+      postMessage({id,result},Object.values(result).map(c=>c.signal.buffer));
+    }else if(op==='open'){
       source=data.arrays?decodedSource(data.arrays):await wavSource(data.file);
       const result=await overview(source);
       postMessage({id,result},[result.peaks.buffer]);

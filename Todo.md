@@ -21,7 +21,9 @@ Follow [From a three-second sound to a playable instrument](Custom-instruments.m
    - [x] ~~Check and correct the played note, compare Main only and With takes, replace or remove examples without rebuilding the soundboard.~~
    - [x] ~~Blend partial strength, phase, loss, attack and Fourier detail at note onset from pitch, dynamics, mute and seeded Humanize. Share the response across preview, tone field, playback and exports.~~
    - [x] ~~Validate versioned reference sets, support earlier projects and portable boards, test rollback, sharing, undo and repeatable seeks across all six families.~~
-   - [ ] Show confidence and supporting recordings per band. Allow users to pin a resonance or make it follow pitch. Flag unsuitable takes and test intermediate notes across string changes.
+   - [x] ~~Show the takes supporting each resonance and flag mixed or missing evidence. Show matching harmonic orders for blown instruments. Pin a main resonance or make it follow pitch on the six other families. Validate edits and preserve them through import, undo and export.~~
+   - [x] ~~Flag duplicated takes, unclear direction, missing steady breath and overlapping test windows. Check fourteen intermediate notes on steel and nylon guitar.~~
+   - [ ] Measure pairs on known adjacent strings at the same pitch, then check the transition across a string change. Improve the level 200 ms after plucking and repeat with a second player. Test quiet and forceful winds on both sides of a register break, especially the high piccolo.
    - [ ] Add guided microphone recording and auto-split repeating notes. Fit soft and hard performances at multiple registers, estimate variation from more than two takes and model differences between object sizes.
 2. **Interchangeable components**
    - [ ] Compare a pen tap with a pen drag and a zipper. Separate pitched resonance from moving contact speed, tooth spacing, pressure and roughness. Compare isolated droplets, rain and ringing chimes with a common resonator and separate exciters.
@@ -43,7 +45,8 @@ Follow [From a three-second sound to a playable instrument](Custom-instruments.m
 - [x] ~~Check the supplied recording with a three-second window. Confirm the strong 216 Hz line could cause an octave error and identify the weaker harmonic series near 108 Hz.~~
 - [x] ~~Document the family-specific keyboard and pad proposal with a 1,000-instrument capacity estimate.~~
 - [x] ~~Prototype moving string harmonics, stationary body resonances and independent impact timing on the supplied pluck.~~
-- [ ] Compare with plain resampling and two held-out pitches of the same instrument. Measure listener preference, onset, pitch error, decay and spectral differences.
+- [x] ~~Compare with plain resampling on at least two unused notes of six instruments. Measure pitch, attack rise, level after 200 ms and spectral distance. Add optional level-matched blind listening to Sound check.~~
+- [ ] Run a listener study on held-out performances. Measure preference, longer decay and release shape, and repeat with unfamiliar instruments and players.
 - [x] ~~Check [real recordings and performance videos](Technique-comparisons.md#instrument-workshop) across all six families, including bucket hits and steel tongue drums.~~
 - [ ] Record controlled pairs of different tub sizes and chime lengths. Compare physical size changes against the single-hit estimates.
 - [x] ~~Open local mono and stereo PCM WAV recordings, including files longer than three minutes. Check the header, select a channel, trim to 15 ms–3 s, cancel or retry. Keep audio local.~~
@@ -262,7 +265,8 @@ Follow [From a three-second sound to a playable instrument](Custom-instruments.m
 - [ ] Model breath and embouchure pressure, bore length, finger tone holes, reed stiffness and moisture, air leakage, register vents, overblowing, breath time and key noise.
 - [ ] Refine continuous air release, note-to-note slurring and key transitions using measured attacks from multiple players.
 - [ ] Add bends, scoop, portamento, fall, shakes, half-holing, alternate fingerings, bisbigliando, timbre trills, microtones, harmonics, growl, slap tongue, multiphonics and circular breathing.
-- [ ] Add flute singing while playing and headjoint-only effects. Extend all flute performance controls to piccolo.
+- [x] ~~Offer piccolo with the flute performance controls and the Workshop measurements.~~
+- [ ] Add flute singing while playing and headjoint-only effects. Calibrate piccolo-specific techniques and range transitions.
 - [ ] Recorders, whistles, ocarinas and end-blown flutes need breath bends, windway noise, chiff, cuts, taps, rolls, crans, finger slides, glottal stops and overblown registers.
 - [ ] Clarinet and sax need subtone, throat tones, chalumeau and clarion crossing, register pops, altissimo, reed bite, lip fall, split tones, pads, subtone glissandi and mouthpiece effects.
 - [ ] Oboe, cor anglais, bassoon and contrabassoon need double-reed crow, delicate attacks, half-hole and vent keys, reed-only squeals, fragile high notes and low resonance.
@@ -398,7 +402,7 @@ The following entries cover the 646 unique instrument IDs in [MuseScore Studio 4
 - [ ] Winds · `winds`
 - [ ] Piccolo · `eb-piccolo`
 - [ ] Piccolo · `db-piccolo`
-- [ ] Piccolo · `piccolo`
+- [x] ~~Piccolo · `piccolo`~~
 - [ ] Treble Flute · `treble-flute`
 - [ ] Danso · `danso`
 - [ ] Daegeum · `daegeum`
@@ -463,7 +467,7 @@ The following entries cover the 646 unique instrument IDs in [MuseScore Studio 4
 - [ ] Piccolo Heckelphone · `piccolo-heckelphone`
 - [ ] Piccolo Oboe · `piccolo-oboe`
 - [ ] Baroque Oboe · `baroque-oboe`
-- [ ] Oboe · `oboe`
+- [x] ~~Oboe · `oboe`~~
 - [ ] Oboe d’amore · `oboe-d'amore`
 - [ ] Oboe da caccia · `oboe-da-caccia`
 - [ ] English Horn · `english-horn`
@@ -636,7 +640,7 @@ The following entries cover the 646 unique instrument IDs in [MuseScore Studio 4
 - [ ] Trumpet · `eb-trumpet`
 - [ ] Trumpet · `d-trumpet`
 - [ ] Trumpet · `c-trumpet`
-- [ ] trumpet · `trumpet`
+- [x] ~~Trumpet · `trumpet`~~
 - [ ] Trumpet · `bb-trumpet`
 - [ ] Trumpet · `a-trumpet`
 - [ ] Pocket Trumpet · `pocket-trumpet`
@@ -688,7 +692,7 @@ The following entries cover the 646 unique instrument IDs in [MuseScore Studio 4
 - [ ] Bass Sackbut · `bass-sackbut`
 - [ ] Euphonium · `euphonium`
 - [ ] Euphonium (treble clef) · `euphonium-treble`
-- [ ] Tuba (unspecified) · `tuba`
+- [x] ~~Tuba (unspecified) · `tuba`~~
 - [ ] f-tuba · `f-tuba`
 - [ ] eb-tuba · `eb-tuba`
 - [ ] Bass Tuba · `bass-eb-tuba`

@@ -1,8 +1,10 @@
+import {evidence} from '../music/resonances.js';
+import {capturedWinds} from '../music/capturedWindData.js';
 import ModelFactory from './ModelFactory.js';
 import Observer from './Observer.js';
 import ScoreWarehouse from './ScoreWarehouse.js';
 import {validateAmp} from '../music/amplifiers.js';
-import {takeExample,withTake} from '../music/references.js';
+import {takeExample,withTake,registerFor} from '../music/references.js';
 import {Composition,Track,Note,Rest,ExpressionMark,InstrumentProfile,SoundBoard} from '../music/models.js';
 
 export default class StudioInterface {
@@ -48,12 +50,40 @@ export default class StudioInterface {
   remove(id) { this.#warehouse.remove(id); }
   duplicateBar(index) { this.#warehouse.duplicateBar(index); }
 
+  presetBoard(id) { return Object.hasOwn(capturedWinds,id)?structuredClone(capturedWinds[id]):null; }
   listBoards() { return this.#library.list(); }
   removeBoard(name) { return this.#library.remove(name); }
   storeBoard(data) { this.inspectBoard(data);return this.#library.save(data); }
   analyze(request) { return this.#workshop.analyze(request); }
   cancelAnalysis() { this.#workshop?.cancel();this.#player?.stopPreview?.(); }
   playClip(samples,reference) { return this.#player.clip(samples,reference); }
+  checkRange({board,profile},key){
+    const steps=key-board.root;
+    const side=steps<0?'low':'high';
+    const take=profile.references?.takes[side];
+    const edge=board.root+(take?.steps??0);
+    const auto=take&&registerFor(profile,side,take.fit);
+    const estimated=!!(steps&&auto?.estimated&&auto.steps===take.steps);
+    const outside=Math.abs(steps)>Math.abs(edge-board.root);
+    return {edge,estimated,side:outside?side:null,exact:!steps||key===edge};
+  }
+  bandEvidence(data) { return evidence(data.profile,data.board); }
+  trackResonance(data,index,mode){
+    const tracking={...data.board.tracking};
+    if(mode==='auto')delete tracking[index];
+    else tracking[index]=mode;
+    const board={...data.board,tracking};
+    if(!Object.keys(tracking).length)delete board.tracking;
+    const result={...data,board};
+    this.inspectBoard(result);
+    return result;
+  }
+  checkSound(data,reference,midi,main) {
+    if(!Number.isInteger(midi)||midi<21||midi>108)throw Error('Choose a key on the piano.');
+    const track=this.inspectBoard(data);
+    this.#player?.stopPreview?.();
+    return this.analyze({op:'check',track,reference,midi,main});
+  }
   compareBoard(data,modelOnly) {
     this.#player.stopPreview();
     const variant=modelOnly?{...data,board:{...data.board,detail:0}}:data;

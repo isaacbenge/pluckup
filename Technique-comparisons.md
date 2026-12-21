@@ -126,9 +126,31 @@ The original ensemble study collected 172 MP3 files. One high tom file was silen
 - **Ensemble** — The [Philharmonia samples](https://philharmonia.co.uk/resources/sound-samples/) supply measured attacks, release estimates, noise and five spectra of up to 36 harmonics per normal note. The synthesizer interpolates across pitches and available dynamics. Room reflections, fingering colors, mutes and preparations are approximations.
 - **Dynamics** — Four repeated quarter notes on MIDI 60 at 120 BPM, Humanize off, pre-monitor live playback measured over two seconds. The f to fff change previously measured about 0.02 LU on acoustic guitar. It now measures about 3.83 LU on guitar and 4.52 LU on grand piano. Calibration attenuates each bank before the existing meter. Very dense or heavily boosted passages may still hit the safety limits.
 
+## Sound check
+
+The [Four Breaths score](examples/Four-Breaths.pluck.json) plays piccolo, oboe, trumpet and tuba separately for two bars each before combining them. The four presets use the fitted [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e) performances from the Workshop study. Each has a low, middle and high note. Oboe adds a stronger take, trumpet a softer one. The new score contains only built-in IDs and settings. The full 108-note browser export matched the prior custom-instrument WAV byte for byte at 48 kHz and 24 bits. Its integrated level was −30.73 LUFS with a −17.71 dBTP peak. The four presets share family techniques. Register breaks, alternate fingerings and extended techniques still need instrument-specific recordings.
+
+[The diagnostic](tools/checkWorkshop.mjs) tested 22 pitches omitted from the fits. It used two VSCO examples per built-in and seven intermediate notes per guitar. The names below use the library's octave numbering. The guitar and nylon tests used main MIDI 50, low 42 and high 57, then played 44, 45, 47, 49, 52, 54 and 55. The references do not specify the player's string choice. Example pitch and family are known or detected. These are same-library checks of interpolation, with the test note providing gate duration. They cannot establish generalization to unfamiliar instruments, rooms or players.
+
+| Instrument | First test file | Second test file | Spectrum gap, modeled / speed change, in order |
+| --- | --- | --- | --- |
+| Piccolo | `piccolo_C5_sustain1.wav` | `piccolo_C6_sustain1.wav` | .086 / .118 and .348 / .241 |
+| Oboe | `Oboe_Sus_D3_v1_Main.wav` | `Oboe_Sus_F4_v1_Main.wav` | .276 / .443 and .246 / .307 |
+| Trumpet | `Sum_SHTrumpet_sus_C3_v3_rr1.wav` | `Sum_SHTrumpet_sus_F4_v3_rr1.wav` | .093 / .145 and .130 / .443 |
+| Tuba | `Tuba3_sus_F1_v1_rr1_Mid.wav` | `Tuba3_sus_D2_v1_rr1_Mid.wav` | .023 / .075 and .121 / .186 |
+
+| Mean absolute difference from the cleaned test take | Instrument | Plain speed change of cleaned main take |
+| --- | ---: | ---: |
+| Estimated pitch | 3.31 cents | 3.49 cents |
+| Rise from 10% to 80% of maximum 5 ms RMS | 57 ms | 134 ms |
+| Level in the 180–220 ms window relative to peak | 2.10 dB | 1.82 dB |
+| Mean spectral cosine distance | .144 | .181 |
+
+The spectrum measure compares the magnitudes of the first 1,500 non-DC bins of a 4,096-sample Hann transform at 3%, 15%, 38% and 72% of the audible span. Lower means closer. The model had a smaller gap on 16 of 22 notes. The simple speed change won on the upper piccolo test and had lower average level error at 200 ms. A late swell can lengthen rise time substantially. The 200 ms reading samples just one point in the decay. Loudness matching uses the integrated meter with a common true-peak ceiling of −20 dBTP for comparisons. Blind A/B randomizes the choices locally. No listener study has been run.
+
 ## Workshop wind recordings
 
-The study uses 107 [Philharmonia](https://philharmonia.co.uk/resources/sound-samples/) notes plus 59 sustained [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) notes from version `4403009`. The audio and fitted examples remain in the local development folder. The Workshop derives each instrument’s tonal data from its own recordings. Tonguing, articulation and playing controls share the existing wind engine.
+The study uses 107 [Philharmonia](https://philharmonia.co.uk/resources/sound-samples/) notes plus 59 sustained [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) notes from version `4403009`. The original audio stays in the local development folder. The four built-in Workshop instruments include their portable measurements. The Workshop derives each instrument’s tonal data from its own recordings. Tonguing, articulation and playing controls share the existing wind engine.
 
 The [comparison](tools/compareWorkshopWinds.mjs) builds each instrument from the middle take, then adds the low and high takes in the same dynamic group. It holds out the other pitches in that group. The table reports mean cosine similarity between the recorded and generated harmonic amplitudes over the first 18 harmonics, measured at four times from 230 to 620 ms. A score near 1 means similar relative harmonic energy. It does not measure pitch accuracy, the initial attack, room sound, musical phrasing or perceived realism. The comparisons use the detected pitch and the intended family. These recordings informed the design, so they do not constitute an independent test of the classifier.
 

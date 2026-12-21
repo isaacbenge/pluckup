@@ -146,14 +146,24 @@ export class SoundBoard extends Record {
   constructor(json) {
     super(json,{});
     const b=this.json;
-    check(only(b,...header,'detail','name','profileId','family','root','body','texture','keepTuning','unpitched','pads')&&
+    check(only(b,...header,'tracking','detail','name','profileId','family','root','body','texture','keepTuning','unpitched','pads')&&
       typeof b.profileId==='string'&&!!b.profileId&&nameOK(b.name,48)&&typeof b.family==='string'&&Object.hasOwn(families,b.family)&&
       (!Object.hasOwn(b,'detail')||integer(b.detail,0,100))&&
       integer(b.root,21,108)&&integer(b.body,0,100)&&integer(b.texture,0,100)&&
       typeof b.keepTuning==='boolean'&&typeof b.unpitched==='boolean','Invalid instrument settings');
+    if(Object.hasOwn(b,'tracking')){
+      const t=b.tracking;
+      check(!families[b.family].engine&&t&&typeof t==='object'&&!Array.isArray(t)&&
+        Object.entries(t).every(([k,v])=>String(+k)===k&&integer(+k,0,31)&&['fixed','follow'].includes(v)),
+        'Invalid resonance tracking');
+    }
     check(Array.isArray(b.pads)&&b.pads.length===8&&b.pads.every(p=>p&&only(p,'label','steps','hardness','velocity','gate','choke')&&
       nameOK(p.label,18)&&integer(p.steps,-48,48)&&integer(p.velocity,1,100)&&integer(p.hardness,0,100)&&
       ['hit','hold'].includes(p.gate)&&integer(p.choke,0,4)),'Invalid pad settings');
+  }
+  checkProfile(profile){
+    check(profile&&Object.keys(this.json.tracking??{}).every(i=>i<profile.json.modes.length),
+      'Missing instrument or resonance');
   }
 }
 

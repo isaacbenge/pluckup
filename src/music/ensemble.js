@@ -1,12 +1,26 @@
+import {capturedWinds} from './capturedWindData.js';
+import {workshopTypes} from './workshop.js';
+
 // Shared by the staff, patch editor, validation and synthesizers. Pitches are
 // concert pitches. Percussion slots use General MIDI note numbers.
 const wind=(label,family,preview,low,high)=>({label,family,preview,low,high,spread:.18,engine:'air',
   defaults:{volume:90,harmonics:36,attack:4,release:220,brightness:50,click:45}});
+// Keep fitted instruments in the catalog. Scores only store their IDs.
+function captured(id,label){
+  const {board:{root,family},profile:{references:{takes}}}=capturedWinds[id];
+  const {engine,defaults,spread}=workshopTypes['workshop-'+family];
+  return {family,engine,defaults,spread,label,capture:true,preview:root,
+    low:root+takes.low.steps,high:root+takes.high.steps};
+}
 export const ensemble={
   flute:wind('Concert Flute','wind',74,60,96),
+  piccolo:captured('piccolo','Piccolo'),
   clarinet:wind('Clarinet','reed',62,50,90),
+  oboe:captured('oboe','Oboe'),
+  trumpet:captured('trumpet','Trumpet'),
   horn:wind('French Horn','brass',53,35,75),
   trombone:wind('Trombone','brass',50,40,70),
+  tuba:captured('tuba','Tuba'),
   drums:{label:'Drum Kit',family:'kit',preview:38,engine:'drums',spread:.4,
     defaults:{volume:90,harmonics:24,attack:0,release:180,brightness:50,click:50}},
 };

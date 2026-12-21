@@ -1,6 +1,7 @@
 import {clamp,pitchName} from '../music/definitions.js';
 import {families,sourceMix,defaultBoard,padPitch,safeText as esc} from '../music/workshop.js';
 import {takeRoles,maxInstrumentBytes,fittedSteps,detectedNote,registerFor,replaceMain} from '../music/references.js';
+import {showCheck,checkTake} from './WorkshopCheck.js';
 import {showReferences,mainTake} from './WorkshopReferences.js';
 import {pieces,makeKit} from '../music/ensemble.js';
 import {surface} from './Score.js';
@@ -33,10 +34,12 @@ export default class WorkshopView {
     this.root=dialogs.body.querySelector('#workshop');
     dialogs.dialog.addEventListener('close',()=>{
       this.serial++;this.closed=true;clearTimeout(this.timer);this.api.cancelAnalysis();
-      this.raw=this.fit=this.audio=this.main=this.latest=this.file=this.prior=null;
+      this.check=this.raw=this.fit=this.audio=this.main=this.latest=this.file=this.prior=null;
       this.windows={};this.inbox=[];
     },{once:true});
-    if(this.existing)this.edit({format,board:track.board,profile:track.profile});
+    const copy=!add&&!track.board&&this.api.presetBoard(track.instrument);
+    if(copy)this.edit(copy);
+    else if(this.existing)this.edit({format,board:track.board,profile:track.profile});
     else this.choose();
   }
   el(id){return this.root.querySelector('#'+id);}
@@ -118,7 +121,8 @@ export default class WorkshopView {
   back(){
     this.serial++;clearTimeout(this.timer);this.api.cancelAnalysis();
     this.fit=this.raw=this.audio=null;
-    if(this.role)showReferences(this,this.role);
+    if(this.role==='check')showCheck(this);
+    else if(this.role)showReferences(this,this.role);
     else if(this.data)this.design();
     else this.choose();
   }
@@ -154,8 +158,8 @@ export default class WorkshopView {
   }
   trim(){
     const {duration,channels,sampleRate}=this.audio;
-    const role=this.role,main=role==='main',definition=main?mainTake:takeRoles[role];
-    const action=main?'Use main take':role?(this.data.profile.references?.takes[role]?'Replace':'Add')+' '+definition.label.toLowerCase():
+    const role=this.role,main=role==='main',definition=main?mainTake:role==='check'?checkTake:takeRoles[role];
+    const action=role==='check'?'Compare note':main?'Use main take':role?(this.data.profile.references?.takes[role]?'Replace':'Add')+' '+definition.label.toLowerCase():
       this.linked?'Add source detail':'Shape instrument';
     this.view(`<div class="wsRow"><strong>${role?definition.label+' · ':''}${esc(this.name)}</strong><button id="wsAnother" class="outlined">${role||this.retrim||this.linked?'Cancel':'Change file'}</button></div>
       <div class="wsLead">${time(duration)} · ${sampleRate/1000} kHz · ${channels===1?'Mono':'Stereo'} · Drag the window to choose one sound</div>
@@ -199,12 +203,19 @@ export default class WorkshopView {
     this.bind('wsDesign',()=>{
       const {profile}=this.fit;
       const selection={file:this.file,start:this.start,length:this.length,cleanup:this.cleanup,channel:this.channel};
+      if(role==='check'){
+        const {clean,warnings}=this.fit;
+        this.check={clean,profile,warnings,name:this.name};
+        this.back();return;
+      }
       if(role&&!main){
         this.data=this.api.changeReference(this.data,role,profile,this.previousInterval);
         this.windows[role]=this.latest=selection;
         this.inbox=this.inbox.filter(f=>f!==this.file);
         this.back();return;
       }
+      selection.clean=this.fit.clean;
+      this.check=null;
       this.api.cancelAnalysis();this.audio=this.raw=this.fit=null;
       this.main=selection;
       if(!this.retrim&&!main){this.latest=null;this.windows={};}
@@ -215,6 +226,7 @@ export default class WorkshopView {
       const root=clamp(detectedNote(profile),21,108);
       if(this.retrim||main&&this.data){
         const {profile:old,board}=this.data;
+        delete board.tracking;
         if(board.root===clamp(detectedNote(old),21,108))board.root=root;
         if(!old.references&&board.family===old.suggestion)board.family=profile.suggestion;
         this.data={...this.data,profile:replaceMain(old,profile)};
@@ -270,13 +282,22 @@ export default class WorkshopView {
         let title=extra?'Check this take':'Suggested · '+families[p.suggestion].label;
         if(extra){
           const {profile}=this.data;
-          if(takeRoles[this.role].direction){
-            const estimated=registerFor(profile,this.role,p).estimated;
+          if(this.role==='check'){
+            title=p.pitched?'Test note · '+pitchName(clamp(detectedNote(p),21,108)):'Test note · check the key';
+          }else if(takeRoles[this.role].direction){
+            const {estimated,relative}=registerFor(profile,this.role,p);
+            if(relative&&profile.pitched&&p.pitched)warnings.unshift('No clear change in the chosen direction. Try a different note');
             title=estimated?'Using the '+takeRoles[this.role].label.toLowerCase()+' as a tone reference':'Pitch range detected automatically';
           }else if(this.role!=='mute'&&Math.abs(fittedSteps(profile,p))>1)warnings.unshift('Pitch differs from the main note');
+          if(families[this.data.board.family].engine==='air'&&!p.bore)warnings.unshift('No steady tone. Try holding a note for 1–2 seconds');
           const duplicate=Object.entries(profile.references?.takes??{}).find(([role,t])=>role!==this.role&&t.fit.frames.data===p.frames.data);
           if(profile.frames?.data===p.frames.data)warnings.unshift('Same audio as the main take');
           else if(duplicate)warnings.unshift('Same audio as '+takeRoles[duplicate[0]].label);
+          else if(this.role==='check'&&[this.main,...Object.values(this.windows)].some(w=>
+            w&&w.file.name===this.file.name&&w.file.size===this.file.size&&w.file.lastModified===this.file.lastModified&&
+            Math.min(w.start+w.length,this.start+this.length)-Math.max(w.start,this.start)>.01)){
+            warnings.unshift('This section overlaps a recording used to build the sound. Try another note');
+          }
         }
         this.el('wsAnalysis').innerHTML=`<strong>${title}</strong> ${extra?'':stepName[p.suggestion]}
           <small>${p.modes.length} modes · ${p.rootHz.toFixed(1)} Hz ${warnings.length?' · '+warnings.join(' · '):''}</small>`;
@@ -285,7 +306,7 @@ export default class WorkshopView {
   }
   edit(data){
     const track=this.api.inspectBoard(data);
-    this.linked=this.main=this.latest=this.role=null;
+    this.check=this.linked=this.main=this.latest=this.role=null;
     this.windows={};this.inbox=[];
     this.data={format,board:{...track.board,id:data.board.id},profile:track.profile};
     this.design();
@@ -295,7 +316,7 @@ export default class WorkshopView {
     this.role=this.prior=null;
     const count=Object.keys(p.references?.takes??{}).length;
     this.view(`<div class="wsRow"><button class="outlined" id="wsReturn">${icon('left',14)}${this.main?'Trim main recording':'Choose another sound'}</button>
-      <span class="wsLead">${p.rootHz.toFixed(1)} Hz · ${p.modes.length} modes</span>
+      <button class="outlined" id="wsCheck">${icon('wave',16)}Sound check</button>
       <button class="outlined" id="wsTakes">${icon(count?'layers':'plus',16)}${count?'Manage recordings · '+(1+count):'Add recordings'}</button></div>
       ${p.frames?`<div class="wsSource">
         ${range('wsMix','Source detail',sourceMix(p,b))}
@@ -336,6 +357,7 @@ export default class WorkshopView {
         <button class="outlined" id="wsDownload">Save file</button>
         <button class="accent" id="wsApply">${this.add?'Add staff':this.existing?'Apply changes':'Use on staff'}</button></div>`);
     this.bind('wsReturn',()=>this.main?this.open(this.main.file,{window:this.main}):this.choose());
+    this.bind('wsCheck',()=>{this.api.stopPreview();showCheck(this);});
     this.bind('wsTakes',()=>showReferences(this));
     this.bind('wsShort',()=>this.api.previewLength(this.data,.125));
     this.bind('wsScale',()=>this.api.previewScale(this.data));
@@ -350,7 +372,11 @@ export default class WorkshopView {
       this.el('wsSourceFile').onchange=e=>this.open(e.target.files[0],{linked:this.data});
     }
     this.el('wsName').oninput=e=>{b.name=e.target.value;};
-    this.el('wsFamily').onchange=e=>{b.family=e.target.value;refresh();};
+    this.el('wsFamily').onchange=e=>{
+      b.family=e.target.value;
+      if(families[b.family].engine)delete b.tracking;
+      refresh();
+    };
     this.el('wsRoot').onchange=e=>{b.root=+e.target.value;refresh();};
     this.el('wsTune').onchange=e=>{b.keepTuning=e.target.checked;};
     this.el('wsFixed').onchange=e=>{b.unpitched=e.target.checked;refresh();};

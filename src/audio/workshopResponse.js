@@ -1,41 +1,21 @@
 import {clamp} from '../music/definitions.js';
 import {humanAmount} from '../music/expression.js';
-import {registerFor} from '../music/references.js';
+import {resonancePlan,close,harmonic} from '../music/resonances.js';
 
 // Resolve measurements once per immutable profile. The renderer only needs
 // an excitation, resonances, damping and Fourier layers for the current note.
 // A future pressure or material control can drive this same response.
 const banks=new WeakMap();
-const close=(hz,target)=>Math.abs(hz-target)<Math.max(5,target*.014);
-const harmonic=(hz,root)=>close(hz,Math.max(1,Math.round(hz/root))*root);
 const fraction=x=>clamp(x,0,1);
 
 export const headRatios=[1,1.594,2.136,2.296,2.653,2.918,3.156,3.5,3.6,4.1];
 export const headMode=(hz,root)=>headRatios.some(r=>Math.abs(hz/(r*root)-1)<.055);
 
-function prepare(profile,family) {
-  const takes=profile.references.takes;
-  const sources={main:{fit:profile,ratio:1}};
-  const motion=profile.modes.map(()=>0);
-  for(const [key,{fit,steps}] of Object.entries(takes)){
-    const expected=2**(steps/12),observed=fit.rootHz/profile.rootHz;
-    // Honour a manually corrected octave or an unpitched muted contact.
-    const anchor=registerFor(profile,key,fit);
-    const relative=anchor.relative&&anchor.steps===steps;
-    const ratio=relative?(fit.pitched&&profile.pitched||Math.abs(Math.log2(observed))<.1?observed:1):
-      Math.abs(12*Math.log2(observed/expected))<.85?observed:expected;
-    sources[key]={fit,ratio,steps};
-    if(!steps||relative)continue;
-    profile.modes.forEach(([hz],i)=>{
-      const present=target=>fit.modes.some(m=>close(m[0],target));
-      // An octave can place a different harmonic at the original frequency.
-      // Ambiguous matches leave the family model in charge.
-      if(!close(hz,profile.rootHz)){
-        const stationary=present(hz)&&!harmonic(hz,profile.rootHz*ratio);
-        motion[i]+=Number(present(hz*ratio))-Number(stationary);
-      }
-    });
-  }
+function prepare(profile,family,tracking,key) {
+  const {sources,bands}=resonancePlan(profile);
+  const motion=bands.map(({index,follow,fixed,hz})=>tracking?.[index]==='fixed'?-1:
+    tracking?.[index]==='follow'?1:close(hz,profile.rootHz)?0:follow.length-fixed.length);
+  const forced=bands.filter(b=>tracking?.[b.index]==='fixed').map(b=>b.hz);
   const pins=profile.modes.filter((m,i)=>motion[i]<0).map(m=>m[0]);
   for(const source of Object.values(sources)){
     const {fit,ratio}=source;
@@ -45,10 +25,25 @@ function prepare(profile,family) {
     const fundamental=profile.rootHz*ratio;
     // Keep nearby fundamentals and upper partials free to move even
     // when the shorter Fourier window cannot resolve two nearby peaks.
-    source.pins=pins.filter(hz=>!fit.modes.some(m=>harmonic(m[0],fundamental)&&
+    source.pins=pins.filter(hz=>forced.includes(hz)||!fit.modes.some(m=>harmonic(m[0],fundamental)&&
       Math.abs(m[0]-hz)<Math.max(21,.018*hz)));
     source.modes=[];
+    // Prefer the measured frequency requested by the user. If an extra
+    // take has only the moving counterpart of a pinned peak (or vice versa),
+    // keep its amplitude and damping, but honor the edited tuning.
+    const assigned=new Set();
+    for(const [k,rule] of Object.entries(tracking??{})){
+      const i=Number(k),hz=profile.modes[i][0],fixed=rule==='fixed';
+      const nearest=target=>fit.modes.filter(m=>!assigned.has(m)&&close(m[0],target))
+        .sort((a,b)=>Math.abs(a[0]-target)-Math.abs(b[0]-target))[0];
+      const m=fit===profile?profile.modes[i]:
+        nearest(fixed?hz:hz*ratio)??nearest(fixed?hz*ratio:hz);
+      if(!m)continue;
+      assigned.add(m);used.add(i);
+      source.modes[i]=[hz,m[1],m[2],m[3],profile.modes[i][4],fixed?-1:1];
+    }
     for(const m of fit.modes){
+      if(assigned.has(m))continue;
       const aligned=fit===profile?m[4]:Number(harmonic(m[0],fundamental));
       const follows=profile.modes.some(([hz],i)=>motion[i]>0&&close(hz*ratio,m[0]));
       const pinned=pins.some(hz=>close(hz,m[0]))&&!harmonic(m[0],fundamental);
@@ -58,7 +53,7 @@ function prepare(profile,family) {
       let index=-1,distance=Infinity;
       profile.modes.forEach(([f],i)=>{
         const d=Math.abs(f-hz);
-        if(!used.has(i)&&close(hz,f)&&d<distance){index=i;distance=d;}
+        if(!used.has(i)&&!tracking?.[i]&&close(hz,f)&&d<distance){index=i;distance=d;}
       });
       const follow=fixed?-1:follows?1:0;
       const row=[hz,m[1],m[2],m[3],aligned,follow];
@@ -67,9 +62,9 @@ function prepare(profile,family) {
     }
     // Strong new partials can replace missing ones in dense spectra.
     for(let i=profile.modes.length;i<32&&extra.length;i++)source.modes[i]=extra.shift();
-    for(let i=31;i>=0&&extra.length;i--)if(!used.has(i)&&i<profile.modes.length)source.modes[i]=extra.shift();
+    for(let i=31;i>=0&&extra.length;i--)if(!used.has(i)&&!tracking?.[i]&&i<profile.modes.length)source.modes[i]=extra.shift();
   }
-  banks.set(profile,{family,sources});
+  banks.set(profile,{key,sources});
   return sources;
 }
 
@@ -121,9 +116,11 @@ function combineModes(parts){
 
 export function workshopResponse(track,midi,velocity,seed=0,voice){
   const {profile,board}=track;
-  if(!profile.references)return profile;
+  const tracking=board.tracking;
+  if(!profile.references&&!tracking)return profile;
+  const key=board.family+(tracking?JSON.stringify(tracking):'');
   const cached=banks.get(profile);
-  const bank=cached?.family===board.family?cached.sources:prepare(profile,board.family);
+  const bank=cached?.key===key?cached.sources:prepare(profile,board.family,tracking,key);
   const variation=bank.repeat?voice?.playing?.repeatMix??fraction(humanAmount(track)/100*1.65*(seed+1)/2):0;
   const short=voice?.follow&&!voice.grace&&!voice.linked?fraction(1-voice.gate/Math.min(.24,profile.duration*.36))*.32:0;
   const parts=weights(bank,board.unpitched?0:midi-board.root,velocity*(voice?.ramp?.from??1),
