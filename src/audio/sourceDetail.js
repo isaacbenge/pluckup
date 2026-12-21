@@ -124,6 +124,18 @@ function shiftFrame(peaks,ratio,previous,drum,pins,moving=false,root=0) {
   return next;
 }
 
+// Transfer a broad body envelope between string registers. Sharper
+// peaks still move with the string. A distant harmonic loses energy
+// when its new frequency leaves the strongest part of the soundboard.
+function voiceFrame(peaks,voicing){
+  if(!voicing)return;
+  const {root,gains}=voicing;
+  for(const p of peaks){
+    const order=Math.round(p.bin*binHz/root);
+    if(order>0&&order<=gains.length&&p.bin!==p.target)p.amp*=gains[order-1];
+  }
+}
+
 function* spectra(frames,stride=1) {
   const bytes=atob(frames.data);
   let cursor=0;
@@ -155,6 +167,7 @@ export function sourceDots(detail,scale,draw) {
   for(const {peaks,frame} of spectra(detail.frames,stride)){
     const ratio=atFrame(detail.shift,frame,detail.bend);
     if(ratio!==1||detail.vibrato)shiftFrame(peaks,ratio,new Map(),detail.centers.length>0,detail.pins,false,detail.vibrato?detail.root:0);
+    voiceFrame(peaks,detail.voicing);
     const time=(frame*H-(detail.skip??0))/rate;
     const shift=detail.vibrato?vibratoShift(detail.vibrato,time):0;
     for(const p of peaks){
@@ -172,7 +185,7 @@ function overlap(fft,result,offset){
   }
 }
 
-export function reconstruct(frames,ratio=1,drum=false,pressure,pins,bend,split){
+export function reconstruct(frames,ratio=1,drum=false,pressure,pins,bend,split,voicing){
   const {samples}=frames;
   const fft=new Fourier(N),result=new Float32Array(samples);
   const strings=split?new Fourier(N):null;
@@ -181,6 +194,7 @@ export function reconstruct(frames,ratio=1,drum=false,pressure,pins,bend,split){
     const ms=frame*H*1000/rate;
     if(pressure&&ms*pressure.speed>490)break;
     if(ratio!==1||bend||split)previous=shiftFrame(peaks,atFrame(ratio,frame,bend),previous,drum,pins,!!bend,split?.root);
+    voiceFrame(peaks,voicing);
     fft.re.fill(0);fft.im.fill(0);
     if(strings){strings.re.fill(0);strings.im.fill(0);}
     for(const {target:k,amp,phase,string} of peaks){
@@ -255,14 +269,14 @@ function layers(detail) {
   let bank=cache.get(frames);
   if(!bank){bank=new Map();cache.set(frames,bank);}
   const root=detail.vibrato?detail.root:0;
-  const key=JSON.stringify([shift,centers,body,damping,hardness,pressure,detail.pins,bend,root,speed]);
+  const key=JSON.stringify([shift,centers,body,damping,hardness,pressure,detail.pins,bend,root,speed,detail.voicing]);
   if(bank.has(key))return bank.get(key);
   const split=root?{root,signal:new Float32Array(frames.samples)}:null;
   let source;
   if(shift===1&&!pressure&&!bend&&!split){
     if(!bank.has('excitation'))bank.set('excitation',reconstruct(frames));
     source=bank.get('excitation');
-  }else source=reconstruct(frames,shift,centers.length>0,pressure,detail.pins,bend,split);
+  }else source=reconstruct(frames,shift,centers.length>0,pressure,detail.pins,bend,split,detail.voicing);
   const result=centers.length?drive(source,detail):source.slice();
   if(speed!==1){
     // Move contact accents through the reconstructed scrape at a different

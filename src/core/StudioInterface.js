@@ -1,10 +1,10 @@
 import {evidence} from '../music/resonances.js';
-import {capturedWinds} from '../music/capturedWindData.js';
+import {captures} from '../music/captures.js';
 import ModelFactory from './ModelFactory.js';
 import Observer from './Observer.js';
 import ScoreWarehouse from './ScoreWarehouse.js';
 import {validateAmp} from '../music/amplifiers.js';
-import {takeExample,withTake,registerFor} from '../music/references.js';
+import {takeExample,withTake,registerFor,mappedNotes,pluckedBoard,removeKey} from '../music/references.js';
 import {Composition,Track,Note,Rest,ExpressionMark,InstrumentProfile,SoundBoard} from '../music/models.js';
 
 export default class StudioInterface {
@@ -50,22 +50,35 @@ export default class StudioInterface {
   remove(id) { this.#warehouse.remove(id); }
   duplicateBar(index) { this.#warehouse.duplicateBar(index); }
 
-  presetBoard(id) { return Object.hasOwn(capturedWinds,id)?structuredClone(capturedWinds[id]):null; }
+  presetBoard(id) { return Object.hasOwn(captures,id)?structuredClone(captures[id]):null; }
   listBoards() { return this.#library.list(); }
   removeBoard(name) { return this.#library.remove(name); }
   storeBoard(data) { this.inspectBoard(data);return this.#library.save(data); }
   analyze(request) { return this.#workshop.analyze(request); }
   cancelAnalysis() { this.#workshop?.cancel();this.#player?.stopPreview?.(); }
   playClip(samples,reference) { return this.#player.clip(samples,reference); }
+  buildPlucks(name,notes){
+    const data=pluckedBoard(name,notes);
+    this.inspectBoard(data);
+    return data;
+  }
+  removeMappedNote(data,steps){
+    const draft={...data,profile:removeKey(data.profile,steps)};
+    this.inspectBoard(draft);
+    return draft;
+  }
   checkRange({board,profile},key){
     const steps=key-board.root;
     const side=steps<0?'low':'high';
     const take=profile.references?.takes[side];
-    const edge=board.root+(take?.steps??0);
+    const keys=mappedNotes(profile,board.family==='pluck');
+    const edge=board.root+(steps<0?keys[0]:keys.at(-1));
     const auto=take&&registerFor(profile,side,take.fit);
     const estimated=!!(steps&&auto?.estimated&&auto.steps===take.steps);
     const outside=Math.abs(steps)>Math.abs(edge-board.root);
-    return {edge,estimated,side:outside?side:null,exact:!steps||key===edge};
+    const range=keys.map(n=>board.root+n);
+    const lower=range.filter(n=>n<=key).at(-1),upper=range.find(n=>n>=key);
+    return {edge,estimated,side:outside?side:null,exact:keys.includes(steps),lower,upper};
   }
   bandEvidence(data) { return evidence(data.profile,data.board); }
   trackResonance(data,index,mode){

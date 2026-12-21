@@ -9,6 +9,9 @@ self.onmessage=async({data})=>{
       const {soundCheck}=await import('./soundCheck.js');
       const result=soundCheck(data);
       postMessage({id,result},Object.values(result).map(c=>c.signal.buffer));
+    }else if(op==='scan'){
+      const {scanPlucks}=await import('./scanPlucks.js');
+      postMessage({id,result:await scanPlucks(source,data)});
     }else if(op==='open'){
       source=data.arrays?decodedSource(data.arrays):await wavSource(data.file);
       const result=await overview(source);
@@ -16,7 +19,7 @@ self.onmessage=async({data})=>{
     } else {
       const raw=await excerpt(source,data.start,data.length,data.channel);
       if(op==='window'){postMessage({id,result:{raw}},[raw.buffer]);return;}
-      const result=fitSound(raw,data.cleanup);
+      const result=fitSound(raw,data.cleanup,data.strings);
       result.raw=raw;
       postMessage({id,result},[raw.buffer,result.clean.buffer,result.removed.buffer]);
     }

@@ -5,7 +5,7 @@ import {validateAmp} from './amplifiers.js';
 import BaseModel from '../core/BaseModel.js';
 import {makeKit,validateKit} from './ensemble.js';
 import {validFrames} from './spectralFrames.js';
-import {takeRoles,validInterval} from './references.js';
+import {takeRoles,validInterval,maxPitchNotes} from './references.js';
 import {families} from './workshop.js';
 import { MACROS, LAYER, instrumentInfo, builtins as INSTRUMENTS, MIDI, PPQ, canFret, TUNING, BASS_TUNING,
   duration, makeLayer, makePatch, defaultStaff } from './definitions.js';
@@ -102,9 +102,16 @@ const nameOK=(s,limit)=>typeof s==='string'&&s.trim().length&&s.length<=limit;
 const only=(obj,...keys)=>Object.keys(obj).every(key=>keys.includes(key));
 const header=['schemaVersion','type','id'];
 function checkFit(p,main=false) {
-    check(p&&only(p,...(main?[...header,'references']:[]),'frames','bore','ridges','rootHz','duration','attack','modes','noise','pulses','pitched','suggestion')&&
+    check(p&&only(p,...(main?[...header,'references']:[]),'frames','bore','ridges','ringOut','strikeLevel','rootHz','duration','attack','modes','noise','pulses','pitched','suggestion')&&
       typeof p.suggestion==='string'&&Object.hasOwn(families,p.suggestion)&&typeof p.pitched==='boolean'&&within(p.rootHz,20,12000)&&
       within(p.duration,.008,3)&&within(p.attack,0,.5),'Invalid fitted profile');
+    if(Object.hasOwn(p,'strikeLevel'))check(integer(p.strikeLevel,500,1000),'Invalid relative strike level');
+    if(Object.hasOwn(p,'ringOut')){
+      const t=p.ringOut;
+      check(t&&only(t,'levels','modes')&&p.duration>=2.8&&p.frames?.samples>=2.7*48000&&
+        Array.isArray(t.levels)&&integer(t.levels.length,4,23)&&t.levels[0]===1000&&t.levels.every(x=>integer(x,0,1400))&&
+        Array.isArray(t.modes)&&integer(t.modes.length,1,8)&&t.modes.every(f=>within(f,20,21000)),'Invalid pluck decay');
+    }
     if(Object.hasOwn(p,'ridges')){
       check(Array.isArray(p.ridges)&&p.ridges.length>=4&&p.ridges.length<=96&&p.ridges.every((hit,i)=>
         Array.isArray(hit)&&hit.length===2&&integer(hit[0],0,3000)&&integer(hit[1],1,1000)&&
@@ -136,13 +143,23 @@ export class InstrumentProfile extends Record {
     checkFit(p,true);
     if(!Object.hasOwn(p,'references'))return;
     const r=p.references;
-    check(r&&only(r,'version','takes')&&r.version===1&&r.takes&&typeof r.takes==='object'&&
-      !Array.isArray(r.takes)&&Object.keys(r.takes).length,'Invalid reference set');
+    check(r&&only(r,'version','takes','keys')&&r.version===1&&r.takes&&typeof r.takes==='object'&&
+      !Array.isArray(r.takes)&&(Object.keys(r.takes).length||r.keys?.length),'Invalid reference set');
     for(const [role,take] of Object.entries(r.takes)){
       check(Object.hasOwn(takeRoles,role)&&take&&only(take,'fit','steps')&&
         validInterval(role,take.steps),'Invalid reference take');
       checkFit(take.fit);
       check(take.fit.frames,'Missing reference detail');
+    }
+    if(Object.hasOwn(r,'keys')){
+      check(Array.isArray(r.keys)&&r.keys.length>0&&r.keys.length<=maxPitchNotes-3,'Invalid mapped keys');
+      const used=new Set([0,...Object.values(r.takes).map(t=>t.steps)]);
+      for(const t of r.keys){
+        check(t&&only(t,'steps','fit')&&integer(t.steps,-87,87)&&!used.has(t.steps),'Invalid mapped key');
+        used.add(t.steps);
+        checkFit(t.fit);
+        check(!!t.fit.frames,'Missing key detail');
+      }
     }
   }
 }

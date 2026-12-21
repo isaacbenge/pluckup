@@ -34,6 +34,7 @@ export function showReferences(view,selected){
   view.api.stopPreview();
   const {profile,board}=view.data??{};
   const takes=profile?{main:{fit:profile,steps:0},...profile.references?.takes}:{};
+  const keys=profile?.references?.keys??[];
   const role=selected??'main',main=role==='main';
   const def=roles[role],current=takes[role],root=board?.root;
   const item=key=>{
@@ -60,7 +61,7 @@ export function showReferences(view,selected){
       'Compare the same '+(def.dynamic?def.dynamic+' ':role==='mute'?'muted ':'')+'note at '+noteAt(root+current.steps)+'.'}</small>`}
   </div>`:'';
   view.view(`<div class="wsRow"><div class="takeIntro"><strong>Recordings</strong>
-      <small>${profile?esc(board.name)+' · '+Object.keys(takes).length+(Object.keys(takes).length===1?' take':' takes'):'Only the main take is required.'}</small></div>
+      <small>${profile?esc(board.name)+' · '+(Object.keys(takes).length+keys.length)+(Object.keys(takes).length+keys.length===1?' take':' takes'):'Only the main take is required.'}</small></div>
       ${profile?'':'<button id="wsToDesign" class="outlined">'+icon('left',14)+'Back</button>'}</div>
     <div class="takeLayout"><div class="takeNav">
       ${groups.map(([name,...keys])=>`<div><b>${name}</b>${keys.map(item).join('')}</div>`).join('')}
@@ -83,8 +84,20 @@ export function showReferences(view,selected){
       <small class="takeGuide">${def.guide} Keep the same microphone position.</small>
       ${current&&!main?`<button id="wsRemoveTake">${icon('trash',15)}Remove take</button>`:''}
     </section></div>
+    ${keys.length?`<details class="wsMapped"><summary>Other mapped notes · ${keys.length}</summary>
+      ${keys.map(({steps},i)=>`<div class="wsRow"><button class="outlined" id="wsKey${i}" ${inRange(root+steps)?'':'disabled'}>${icon('play',12)}${noteAt(root+steps)}</button>
+        <button class="outlined" id="wsRemoveKey${i}">Remove</button></div>`).join('')}</details>`:''}
     <div class="wsFooter"><small>${view.inbox.length?view.inbox.length+' unassigned · Only accepted takes are saved.':'Local processing · Saved files can contain recognizable audio.'}</small>
       <button class="accent" id="wsTakesDone" ${profile?'':'disabled'}>Shape instrument ${icon('right',14)}</button></div>`);
+  keys.forEach(({steps},i)=>{
+    view.bind('wsKey'+i,()=>view.api.previewBoard(view.data,root+steps));
+    view.bind('wsRemoveKey'+i,()=>{
+      view.data=view.api.removeMappedNote(view.data,steps);
+      showReferences(view,role);
+      const more=view.root.querySelector('.wsMapped');
+      if(more)more.open=true;
+    });
+  });
   const done=()=>{view.api.stopPreview();view.design();view.el('wsTakes').focus();};
   if(!profile)view.bind('wsToDesign',()=>view.choose());
   view.bind('wsTakesDone',done);

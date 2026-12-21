@@ -13,6 +13,11 @@ export const headMode=(hz,root)=>headRatios.some(r=>Math.abs(hz/(r*root)-1)<.055
 
 function prepare(profile,family,tracking,key) {
   const {sources,bands}=resonancePlan(profile);
+  if(family==='pluck')for(const {fit,steps} of profile.references?.keys??[]){
+    const observed=fit.rootHz/profile.rootHz;
+    const ratio=Math.abs(12*Math.log2(observed)-steps)<.85?observed:2**(steps/12);
+    sources['key'+steps]={fit,steps,ratio};
+  }
   const motion=bands.map(({index,follow,fixed,hz})=>tracking?.[index]==='fixed'?-1:
     tracking?.[index]==='follow'?1:close(hz,profile.rootHz)?0:follow.length-fixed.length);
   const forced=bands.filter(b=>tracking?.[b.index]==='fixed').map(b=>b.hz);
@@ -47,7 +52,7 @@ function prepare(profile,family,tracking,key) {
       const aligned=fit===profile?m[4]:Number(harmonic(m[0],fundamental));
       const follows=profile.modes.some(([hz],i)=>motion[i]>0&&close(hz*ratio,m[0]));
       const pinned=pins.some(hz=>close(hz,m[0]))&&!harmonic(m[0],fundamental);
-      const fixed=family==='scratch'||pinned||!follows&&(
+      const fixed=pinned||!follows&&(
         family==='pluck'&&!aligned||family==='skin'&&!headMode(m[0],fundamental));
       const hz=fixed?m[0]:m[0]/ratio;
       let index=-1,distance=Infinity;
@@ -70,11 +75,28 @@ function prepare(profile,family,tracking,key) {
 
 // The axes are independent. A soft low note keeps evidence from both
 // performances. No reference imports microphone gain into score dynamics.
-function weights(sources,steps,force,playing,variation,short){
-  const pitch=steps<0?'low':'high';
-  // A distant fret can be on a different string. Increase its influence
-  // progressively in its own register, retaining the main sound near root.
-  const region=sources[pitch]?fraction(steps/sources[pitch].steps)**2:0;
+// Interpolate within the nearest interval only. At a recorded pitch
+// the neighbouring strings must disappear, even with very uneven gaps.
+function pitchMix(sources,steps,pluck){
+  // For a small fret change, stay close to the main timbre. Across
+  // separate registers (or a full pitch map), use both adjacent strings.
+  const side=steps<0?'low':'high';
+  if(pluck&&(Math.abs(sources[side]?.steps)>=12||Object.keys(sources).some(k=>k.startsWith('key')))){
+    const keys=Object.keys(sources).filter(k=>k==='main'||sources[k].steps)
+      .sort((a,b)=>(sources[a].steps??0)-(sources[b].steps??0));
+    const right=keys.findIndex(k=>(sources[k].steps??0)>=steps);
+    if(right<=0)return {[keys[right<0?keys.length-1:0]]:1};
+    const a=keys[right-1],b=keys[right],lo=sources[a].steps??0,hi=sources[b].steps??0;
+    const x=(steps-lo)/(hi-lo);
+    return {[a]:1-x,[b]:x};
+  }
+  const region=sources[side]?fraction(steps/sources[side].steps)**2:0;
+  return {main:1-region,[side]:region};
+}
+
+function weights(sources,steps,force,playing,variation,short,pluck){
+  const pitches=pitchMix(sources,steps,pluck);
+  const region=1-(pitches.main??0);
   const strike=force<.85?'soft':'hard';
   const intensity=sources[strike]?fraction((force-.85)/(strike==='soft'?-.54:.19)):0;
   const mute=sources.mute?(playing.touch==='light'?.5:
@@ -84,7 +106,8 @@ function weights(sources,steps,force,playing,variation,short){
   const blend=region*(1-.45*attack-.78*mute);
   const rest=1-blend;
   const w={main:normal*rest*(1-variation),repeat:normal*rest*variation,
-    [pitch]:blend,[strike]:attack*rest,mute:mute*rest};
+    [strike]:attack*rest,mute:mute*rest};
+  for(const [key,part] of Object.entries(pitches))if(key!=='main'&&part)w[key]=part*(1-.45*attack-.78*mute);
   return Object.entries(w).filter(([,weight])=>weight>0).map(([key,weight])=>({...sources[key],weight}));
 }
 
@@ -124,7 +147,7 @@ export function workshopResponse(track,midi,velocity,seed=0,voice){
   const variation=bank.repeat?voice?.playing?.repeatMix??fraction(humanAmount(track)/100*1.65*(seed+1)/2):0;
   const short=voice?.follow&&!voice.grace&&!voice.linked?fraction(1-voice.gate/Math.min(.24,profile.duration*.36))*.32:0;
   const parts=weights(bank,board.unpitched?0:midi-board.root,velocity*(voice?.ramp?.from??1),
-    voice?.playing??{},variation,short);
+    voice?.playing??{},variation,short,board.family==='pluck');
   const average=fn=>parts.reduce((sum,s)=>sum+s.weight*fn(s.fit),0);
   const dominant=parts.reduce((a,b)=>a.weight>=b.weight?a:b);
   return {rootHz:profile.rootHz,modes:combineModes(parts),

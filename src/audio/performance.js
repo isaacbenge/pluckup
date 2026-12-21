@@ -1,3 +1,4 @@
+import {playableString} from '../music/captures.js';
 import {gracePitch} from '../music/rhythm.js';
 import {ampTail} from '../music/amplifiers.js';
 import {pattern,adjustGate} from './gestures.js';
@@ -39,7 +40,7 @@ function playNote(out,track,event,when,duration,index,count,lowest) {
   if(accent==='short')sustain=Math.min(.085,sustain);
   const pad=track.board?.pads[event.pad];
   const follow=!!(track.profile||instrumentInfo[track.instrument].capture)&&track.patch.resonance&&pad?.gate!=='hit'&&!playing.sourceLength;
-  if(pad?.gate==='hit')sustain=Math.max(.12,recordingSpan(track.profile,sourceMix(track.profile,track.board)));
+  if(pad?.gate==='hit')sustain=Math.max(.12,recordingSpan(track.profile,sourceMix(track.profile,track.board),track.board,event.midi));
   if(sweep&&rank<count-1)sustain=spread*.84;
   if(touch==='choke')sustain=Math.min(sustain,Math.max(.014,.111-lag));
   const [maxGate,maxTail]=stops[touch]??[Infinity,Infinity];
@@ -148,6 +149,7 @@ function playNote(out,track,event,when,duration,index,count,lowest) {
 }
 
 export function playChord(out,track,events,start,gateFor) {
+  track=playableString(track);
   if(events.length===1){
     const e=events[0],key=e.playing?.keyAction;
     const offsets=key==='forearm'?Array.from({length:13},(_,i)=>i-6):key==='cluster'?[0,1,2,3,4,5]:key==='fifth'?[0,7]:null;

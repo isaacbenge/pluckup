@@ -111,12 +111,12 @@ export function showCheck(view){
     if(!test)return;
     const serial=++view.serial;
     const key=+view.el('wsCheckKey').value;
-    const {side,edge,exact,estimated}=view.api.checkRange(view.data,key);
+    const {side,lower,upper,exact,estimated}=view.api.checkRange(view.data,key);
     view.el('wsCoverage').textContent=board.unpitched?'All keys play the same pitch.':
       estimated?'The pitch range is uncertain. Check the low and high note mappings.':
       exact?'A take already covers this key. Try a different pitch to test the range.':
       side?'Beyond the recorded range. Add a '+side+' note near '+pitchName(key)+' to improve this register.':
-      'Between recorded notes '+pitchName(board.root)+' and '+pitchName(edge)+'.';
+      'Between recorded notes '+pitchName(lower)+' and '+pitchName(upper)+'.';
     const box=view.el('wsResults');
     box.textContent='Matching loudness and comparing notes…';
     try{

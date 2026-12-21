@@ -1,6 +1,7 @@
 import {clamp,pitchName} from '../music/definitions.js';
 import {families,sourceMix,defaultBoard,padPitch,safeText as esc} from '../music/workshop.js';
-import {takeRoles,maxInstrumentBytes,fittedSteps,detectedNote,registerFor,replaceMain} from '../music/references.js';
+import {findPlucks} from './WorkshopScan.js';
+import {takeRoles,mappedNotes,pluckDetail,maxInstrumentBytes,fittedSteps,detectedNote,registerFor,replaceMain} from '../music/references.js';
 import {showCheck,checkTake} from './WorkshopCheck.js';
 import {showReferences,mainTake} from './WorkshopReferences.js';
 import {pieces,makeKit} from '../music/ensemble.js';
@@ -69,7 +70,7 @@ export default class WorkshopView {
       <div class="wsChoices">
       <button id="wsDrop"><img src="./assets/workshop.svg" alt=""><strong>Choose a recording</strong>
         <span>Drop a file here or browse</span>
-        <small>Trim one sound up to 3 seconds.</small></button>
+        <small>Trim a sound or find several plucked notes in one file.</small></button>
       <button id="wsMultiple"><span class="takeStack" aria-hidden="true">${icon('layers',49)}</span>
         <strong>Multiple recordings</strong><span>Start with a main take</span>
         <small>Add different notes, dynamics or mutes from one file or several.</small></button>
@@ -165,6 +166,7 @@ export default class WorkshopView {
       <div class="wsLead">${time(duration)} · ${sampleRate/1000} kHz · ${channels===1?'Mono':'Stereo'} · Drag the window to choose one sound</div>
       ${main?`<small>${definition.guide}</small>`:role?`<small>${definition.guide} Main note · ${pitchName(this.data.board.root)} (${this.data.profile.rootHz.toFixed(1)} Hz)</small>`:''}
       ${this.linked?'<small>Match the original sound. Your tuning, resonances and pads will stay in place.</small>':''}
+      ${(!role||main)&&!this.data&&!this.linked&&duration>=.65?`<div class="wsScan"><button class="outlined" id="wsScan">${icon('layers',16)}Find plucked notes</button><small>Pluck normally and let each note ring before the next. Fast runs work too, with estimated tails. Scans up to 3 minutes.</small></div>`:''}
       <canvas id="wsWave" aria-label="Recording overview"></canvas>
       <input type="range" id="wsPosition" aria-label="Selection position" min="0" step="0.001">
       <div class="wsWindow settings">
@@ -181,6 +183,7 @@ export default class WorkshopView {
         <button class="outlined" id="wsIsolate" hidden>Use first scrape</button>
         <button class="accent" id="wsDesign" disabled>${action} ${icon('right',14)}</button></div>`);
     this.bind('wsAnother',()=>role||this.retrim||this.linked?this.back():this.choose());
+    if(this.el('wsScan'))this.bind('wsScan',()=>findPlucks(this));
     const input=this.el('wsPosition'),wave=this.el('wsWave');
     const change=(start,len)=>{
       this.length=clamp(len||.015,.015,Math.min(3,duration));
@@ -220,6 +223,8 @@ export default class WorkshopView {
         this.inbox=this.inbox.filter(f=>f!==this.file);
         this.back();return;
       }
+      const replacing=this.retrim||main&&this.data;
+      const fitted=replacing?replaceMain(this.data.profile,profile):profile;
       selection.clean=this.fit.clean;
       this.check=null;
       this.api.cancelAnalysis();this.audio=this.raw=this.fit=null;
@@ -230,13 +235,14 @@ export default class WorkshopView {
         this.design();return;
       }
       const root=clamp(detectedNote(profile),21,108);
-      if(this.retrim||main&&this.data){
+      if(replacing){
         const {profile:old,board}=this.data;
         delete board.tracking;
         if(board.root===clamp(detectedNote(old),21,108))board.root=root;
         if(!old.references&&board.family===old.suggestion)board.family=profile.suggestion;
-        this.data={...this.data,profile:replaceMain(old,profile)};
+        this.data={...this.data,profile:fitted};
       }else this.data={format,profile,board:defaultBoard(this.name,profile.suggestion,root)};
+      if(!replacing&&this.data.board.family==='pluck')this.data.board.detail=pluckDetail;
       if(main){
         this.latest=selection;this.inbox=this.inbox.filter(f=>f!==this.file);
         showReferences(this,'main');
@@ -281,7 +287,8 @@ export default class WorkshopView {
         const {raw}=await this.api.analyze({op:'window',...request});
         if(id!==this.serial)return;
         this.raw=raw;this.draw(this.el('wsDetail'),raw);this.el('wsRaw').disabled=false;
-        const result=await this.api.analyze({op:'fit',...request});
+        const strings=this.data?.board.family==='pluck'&&['low','high','repeat','soft','hard'].includes(this.role);
+        const result=await this.api.analyze({op:'fit',...request,strings});
         if(id!==this.serial)return;
         this.fit=result;const {profile:p,warnings}=result;
         for(const el of this.root.querySelectorAll('#wsCompare button,#wsDesign'))el.disabled=false;
@@ -323,7 +330,7 @@ export default class WorkshopView {
   design(){
     const {board:b,profile:p}=this.data;
     this.role=this.prior=null;
-    const count=Object.keys(p.references?.takes??{}).length;
+    const count=Object.keys(p.references?.takes??{}).length+(p.references?.keys?.length??0);
     this.view(`<div class="wsRow"><button class="outlined" id="wsReturn">${icon('left',14)}${this.main?'Trim main recording':'Choose another sound'}</button>
       <button class="outlined" id="wsCheck">${icon('wave',16)}Sound check</button>
       <button class="outlined" id="wsTakes">${icon(count?'layers':'plus',16)}${count?'Manage recordings · '+(1+count):'Add recordings'}</button></div>
@@ -358,7 +365,7 @@ export default class WorkshopView {
         </section>
         <section id="wsBoard">
           <div class="wsRow"><strong>Soundboard</strong><button id="wsAllHold" class="outlined" hidden>All pads follow score</button></div>
-          <small>Play a pad to edit its sound</small>
+          <small id="wsPadHint">Play a pad to edit its sound</small>
           <div id="wsPads"></div><div id="wsPadEditor"></div>
         </section>
       </div>
@@ -371,7 +378,11 @@ export default class WorkshopView {
     this.bind('wsShort',()=>this.api.previewLength(this.data,.125));
     this.bind('wsScale',()=>this.api.previewScale(this.data));
     this.bind('wsLong',()=>this.api.previewLength(this.data,4));
-    this.bind('wsAllHold',()=>{for(const pad of b.pads)pad.gate='hold';this.padEditor();});
+    this.bind('wsAllHold',()=>{
+      const next=b.pads.every(p=>p.gate==='hold')?'hit':'hold';
+      for(const pad of b.pads)pad.gate=next;
+      this.padEditor();
+    });
     if(p.frames){
       this.el('wsMix').oninput=e=>{b.detail=+e.target.value;e.target.previousElementSibling.value=b.detail;};
       this.bind('wsModel',()=>this.api.compareBoard(this.data,true));
@@ -383,12 +394,13 @@ export default class WorkshopView {
     this.el('wsName').oninput=e=>{b.name=e.target.value;};
     this.el('wsFamily').onchange=e=>{
       b.family=e.target.value;
+      if(b.family==='pluck'&&this.main&&!this.retrim&&b.detail==null)b.detail=pluckDetail;
       if(families[b.family].engine)delete b.tracking;
-      refresh();
+      refresh();this.padEditor();
     };
     this.el('wsRoot').onchange=e=>{b.root=+e.target.value;refresh();};
     this.el('wsTune').onchange=e=>{b.keepTuning=e.target.checked;};
-    this.el('wsFixed').onchange=e=>{b.unpitched=e.target.checked;refresh();};
+    this.el('wsFixed').onchange=e=>{b.unpitched=e.target.checked;refresh();this.padEditor();};
     for(const key of ['body','texture'])this.el(key==='body'?'wsBody':'wsTexture').oninput=e=>{
       b[key]=+e.target.value;e.target.previousElementSibling.value=b[key];
     };
@@ -421,11 +433,16 @@ export default class WorkshopView {
         this.el('wsMix').value=sourceMix(p,b);
         this.el('wsMix').previousElementSibling.value=sourceMix(p,b);
       }
-      const air=families[b.family].engine==='air';
+      const {engine,pitchedContact}=families[b.family];
+      const air=engine==='air';
+      this.el('wsPadHint').textContent=pitchedContact?'Semitones change pitch. One shot keeps the recorded length.':'Play a pad to edit its sound';
       if(p.frames)this.el('wsDetailHint').textContent=air?
         'Source detail follows the recorded changes in tone, pressure and tuning. Use Scale to check the register.':
+        pitchedContact?'At 100, hear the reconstructed recording alone on a natural hit. Longer notes add sustain.':
         'Raise detail to keep words and textures. Saved instruments and songs can contain recognizable speech.';
-      this.el('wsHint').textContent=b.family==='scratch'&&p.ridges?
+      this.el('wsHint').textContent=b.unpitched&&pitchedContact?
+        'Fixed pitch keeps your original tuning on every key. Turn it off to transpose the whole sound.':
+        b.family==='scratch'&&p.ridges?
         'Ridged scrape · '+p.ridges.length+' contacts. Each strike excites the body. Hold the key to continue the stroke.':
         families[b.family].hint+(air&&!p.bore?' No steady tone detected. Try holding one clear note for 1–2 seconds.':'');
       this.el('wsScale').disabled=b.unpitched;
@@ -436,13 +453,16 @@ export default class WorkshopView {
       this.el('wsTexture').setAttribute('aria-label',axes[1]);
       const midi=[-12,-5,0,7,12].map(x=>b.root+x).filter(m=>m>=21&&m<=108);
       this.el('wsKeys').innerHTML=midi.map(m=>`<button data-listen="${m}" aria-pressed="${m===b.root}">${pitchName(m)}</button>`).join('');
-      const notes=[0,...Object.values(p.references?.takes??{}).map(t=>t.steps)].sort((a,b)=>a-b)
-        .filter((n,i,list)=>!i||n!==list[i-1]).map(n=>n+b.root).filter(n=>n>=21&&n<=108);
-      this.el('wsRangeNote').textContent=notes.length>1?'Recorded keys · '+notes.map(pitchName).join(', '):
+      const notes=mappedNotes(p,b.family==='pluck').map(n=>n+b.root).filter(n=>n>=21&&n<=108);
+      this.el('wsRangeNote').textContent=notes.length>1?'Recorded keys · '+notes.map(pitchName).join(', ')+(b.family==='pluck'?' · Other notes are estimated.':''):
+        pitchedContact?'Pitch follows keys · '+pitchName(b.root)+' plays the main hit.':
         'A0 to C8 · Best near '+pitchName(b.root)+'. Distant keys are estimates.';
       for(const el of this.root.querySelectorAll('[data-listen]'))el.onclick=()=>this.play(+el.dataset.listen);
       this.el('wsTune').disabled=b.unpitched;
-      if(b.unpitched)this.el('wsRangeNote').textContent='All keys trigger the recorded pitch.';
+      if(b.unpitched){
+        this.el('wsRangeNote').textContent='All keys play one pitch. Clear Fixed pitch to play a scale.';
+        this.el('wsPadHint').textContent='Fixed pitch is on. Semitone offsets are inactive.';
+      }
       this.pads();
     };
     refresh();this.padEditor();
@@ -475,7 +495,10 @@ export default class WorkshopView {
   }
   padEditor(){
     const p=this.data.board.pads[this.pad];
-    this.el('wsAllHold').hidden=this.data.board.pads.every(p=>p.gate==='hold');
+    const allHold=this.data.board.pads.every(p=>p.gate==='hold');
+    const bulk=this.el('wsAllHold');
+    bulk.hidden=allHold&&!families[this.data.board.family].pitchedContact&&this.data.board.family!=='pluck';
+    bulk.textContent=allHold?'Set all to One shot':'All pads follow score';
     this.el('wsPadEditor').innerHTML=`<div class="wsPadLine">
       <label>Pad ${this.pad+1}<input id="wsPadLabel" type="text" maxlength="18" value="${esc(p.label)}"></label>
       <label>Semitones<input id="wsSteps" type="number" min="-48" max="48" value="${p.steps}"></label></div>
@@ -483,8 +506,9 @@ export default class WorkshopView {
       <div class="wsPadLine"><label>Trigger<select id="wsGate">${opt('hold','Follow score',p.gate==='hold')}${opt('hit','One shot',p.gate==='hit')}</select></label>
       <label>Choke group<select id="wsChoke">${[0,1,2,3,4].map(n=>opt(n,n||'None',p.choke===n)).join('')}</select></label></div>`;
     this.el('wsPadLabel').oninput=e=>{p.label=e.target.value;this.pads();};
+    this.el('wsSteps').disabled=this.data.board.unpitched;
     this.el('wsSteps').onchange=e=>{p.steps=clamp(Math.round(+e.target.value),-48,48);e.target.value=p.steps;this.pads();};
-    this.el('wsGate').onchange=e=>{p.gate=e.target.value;this.el('wsAllHold').hidden=this.data.board.pads.every(p=>p.gate==='hold');};
+    this.el('wsGate').onchange=e=>{p.gate=e.target.value;this.padEditor();this.el('wsGate').focus();};
     this.el('wsChoke').onchange=e=>{p.choke=+e.target.value;};
     for(const key of ['hardness','velocity'])this.el(key==='hardness'?'wsHardness':'wsVelocity').oninput=e=>{
       p[key]=+e.target.value;e.target.previousElementSibling.value=p[key];

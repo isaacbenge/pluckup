@@ -1,5 +1,37 @@
 # Performance comparisons
 
+## Plucked string scan
+
+The four supplied performances are also the calibration set. Their WAVs stay outside the repository. The released presets include compact Fourier measurements that can reproduce their individual notes. No model training or online analysis is involved.
+
+| Input | Pitches retained | What to listen for |
+| --- | ---: | --- |
+| `kayagum_actual.wav` | 13, F2–A4 | The strong fifth partial of F2 and the change from the lower strings to a round E3. |
+| `actual_koto.wav` | 7, E3–E4 | Chords can suggest a common low subharmonic. The fitted performance contains overlapping strings. |
+| `real_oud.wav` | 10, D2–D5 | The low D rings for several seconds. The upper two pitches are short and less certain. |
+| `irish_harp.wav` | 21, D♯2–G5 | Four quick attacks per opening figure. Listen for the difference between the soft upper plucks and their estimated releases. |
+
+**Kayagum diagnosis.** In the saved instrument, the low take was labeled 147.41 Hz and assigned to −4 semitones relative to C3. Measuring its decay gives 73.36 Hz and −10 semitones. On E3, the original itch scale emphasized about 497 Hz while the recording emphasized about 165 and 329 Hz. The older squared blend kept too much of the main string's third partial across a 23-semitone gap. The Workshop now follows the post-attack harmonic series, interpolates within the nearest recorded interval and changes the distribution of energy as transposed harmonics pass through the body’s strongest frequency bands.
+
+**Two-note experiment.** Using only F2 and A4, compare the nine other notes shared by the recording and the exported scale. Normalize the magnitudes of the first twelve harmonics at 105, 220 and 360 ms. Average the cosine similarities across times and notes. Transferring the body envelope increased the mean from 0.655 to 0.840. This test measures harmonic balance, excluding phase, expressive timing, stereo position, background and listening preference. The automatic full map directly uses all 13 takes.
+
+**Interpolation test.** Run `node tools/checkPluckedStrings.mjs`. Withhold each interior pitch. Use its reconstructed Fourier sound as a target. Compare shifting the lowest take by playback speed, the Workshop with just the two outer takes, and the Workshop with all the other takes. Sound check measures the mean cosine distance between spectral magnitudes at four times. Smaller values indicate closer matches. The measured targets share the same recording and separation method as the inputs, so this test cannot establish fidelity to an independent performance.
+
+| Instrument | Held-out keys | Shift lowest | Two takes | All other takes |
+| --- | ---: | ---: | ---: | ---: |
+| Kayagum Zither | 11 | 0.602 | 0.252 | 0.171 |
+| Koto | 5 | 0.309 | 0.215 | 0.312 |
+| Oud | 8 | 0.599 | 0.527 | 0.382 |
+| Irish Harp | 19 | 0.624 | 0.198 | 0.112 |
+
+The koto result calls for isolated sustain recordings and a listening test. The model cannot uniquely separate two simultaneous strings sharing a partial. In the oud recording the low D lost 22.6 dB after 5.5 seconds relative to the initial attack window. With Humanize off, the measured tail lost 22.5 dB. This is a reconstruction of that specific decay. The long-note continuation beyond the last measurement is estimated.
+
+**Regression checks.** Across 22 prior held-out wind and guitar notes, `node tools/checkWorkshop.mjs` with the new pluck detail setting measured mean absolute pitch error of 2.30 cents, rise error of 56 ms, tail error of 1.53 dB and spectral distance of 0.162. The playback-speed control measured 2.57 cents, 134 ms, 1.82 dB and 0.181 respectively. The legacy mix measured 0.143 spectral distance and 2.11 dB tail error. A high detail setting keeps more of the recorded texture and can also carry some of its peculiarities into other registers.
+
+**Mallets and scrapes.** Both the Unruly and Virtuosity Percussion woodblocks were tested across keys. All 12 woodblocks and three claves suggested Mallets & hollow hits. On the Unruly high woodblock, medium strike, the early dominant peak moved from about 908 through 1,816 to 3,627 Hz across octave steps. On the isolated wooden frog scrape it moved from 703 through 1,406 to 2,818 Hz. The untransposed contact remains available via Fixed pitch.
+
+**Playback and export.** Open [Four Strings at Dawn](examples/Four-Strings-at-Dawn.pluck.json) for a four-staff listening check. The rendered example measured about −23 LUFS and −7.7 dBTP before the final level adjustment. The browser export and local WAV matched byte for byte.
+
 ## Listening targets
 
 The score uses additive synthesis. Only numerical observations and playing rules inform these changes. The downloaded performances stay under `output` and are excluded from the itch package.

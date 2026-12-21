@@ -10,6 +10,15 @@ Follow [From a three-second sound to a playable instrument](Custom-instruments.m
 
 ### Workshop priorities
 
+- [x] ~~Transpose the recorded strike on Mallets & hollow hits and Scratch & brush. Test fixed pitch independently from one-shot playback and verify octave shifts on woodblocks.~~
+- [x] ~~Scan one file for plucked notes. Review pitches, hear original and built sounds, keep two or up to 24, and mark estimated tails. Check overlap on harp arpeggios and koto.~~
+- [x] ~~Track harmonics after noisy attacks, follow a long pluck past the dense capture and compare withheld keys across four plucked instruments. Ship the four presets and an editable example.~~
+- [ ] Report confidence separately for pitch, attack, natural release and register coverage. Suggest a specific missing recording and retain a held-out test take when enough pitches are available.
+- [ ] Improve separation when an open string rings through a new note. Compare koto attacks to clean solo takes, track paired oud strings, preserve the relative softness of harp treble notes and distinguish a damped ending from a cut.
+- [ ] Learn bow changes, contact, pressure, bridge position, bow noise and vibrato from sustained phrases. Test violin, viola, cello and double bass on new players, pitches and articulations.
+- [ ] Extend one-file detection to wind, reed and brass. Separate breath attacks, slurs, repeated tonguing, changes of register, overblowing, valves and natural releases. Verify against unseen notes and held-out dynamics.
+- [ ] Compare reconstructions with independent performances on the same instrument at matched loudness. Report the weakest notes and listening results alongside spectral measures.
+
 1. **Multiple recordings of an instrument**
    - [x] ~~Keep one recording sufficient. Offer optional low, high, soft, aggressive, muted and second normal takes. Allow new files and separate trims of one long file.~~
    - [x] ~~Offer single and multiple recording paths on entry. Begin with Main take, queue files for assignment, infer small pitch intervals and keep keyboard corrections optional.~~
@@ -956,7 +965,8 @@ The following entries cover the 646 unique instrument IDs in [MuseScore Studio 4
 
 ### Plucked strings (98)
 
-- [ ] Harp · `harp`
+- [x] ~~Irish Harp · `irishHarp`~~
+- [ ] Harp · `harp` (concert pedal harp)
 - [ ] Cavaquinho · `cavaquinho`
 - [ ] Cavaquinho (tablature) · `cavaquinho-tablature`
 - [ ] Soprano Guitar · `soprano-guitar`
@@ -1038,9 +1048,9 @@ The following entries cover the 646 unique instrument IDs in [MuseScore Studio 4
 - [ ] Guqin · `guqin`
 - [ ] Pipa · `pipa`
 - [ ] Yangqin · `yangqin`
-- [ ] Gayageum · `gayageum`
-- [ ] Koto · `koto`
-- [ ] Oud · `oud`
+- [x] ~~Gayageum · `gayageum`~~ (Kayagum Zither)
+- [x] ~~Koto · `koto`~~
+- [x] ~~Oud · `oud`~~
 - [ ] Shamisen · `shamisen`
 - [ ] Sitar · `sitar`
 - [ ] Prim · `prim`

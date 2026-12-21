@@ -29,6 +29,9 @@ export function scrapeGroups(sound){
     }
     if(run.length<4)continue;
     const first=run[0],last=run.at(-1);
+    // A single strong block strike can leave a train of much weaker
+    // rebounds. Look for another substantial contact within the run.
+    if(!run.slice(1).some(t=>levels[t]>=.5*levels[first]))continue;
     // Require a bounded stroke, not an arbitrary slice of a beating tone.
     const quiet=[...levels.slice(Math.max(0,first-69),Math.max(0,first-34)),...levels.slice(last+35,last+70)];
     if(quiet.length<12||quiet.reduce((s,x)=>s+x,0)/quiet.length>peak*.09)continue;

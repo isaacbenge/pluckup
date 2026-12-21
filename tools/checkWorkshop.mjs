@@ -5,7 +5,7 @@ import {decode} from './decode.mjs';
 import {excerpt,wavSource} from '../src/audio/clip.js';
 import {fitSound} from '../src/audio/fitSound.js';
 import {soundCheck} from '../src/audio/soundCheck.js';
-import {withTake,detectedNote} from '../src/music/references.js';
+import {withTake,detectedNote,pluckDetail} from '../src/music/references.js';
 import {defaultBoard} from '../src/music/workshop.js';
 import StudioInterface from '../src/core/StudioInterface.js';
 import {RATE} from '../src/audio/synthesis.js';
@@ -45,7 +45,9 @@ for(const id of ['guitar','nylon']){
   }
   const main=await note(50);
   const profile=withTake(withTake(main.profile,'low',(await note(42)).profile,-8),'high',(await note(57)).profile,7);
-  const track=api.inspectBoard({format:'pluck-board-1',profile,board:defaultBoard(id,'pluck',50)});
+  const board=defaultBoard(id,'pluck',50);
+  if(!process.argv.includes('--legacy'))board.detail=pluckDetail;
+  const track=api.inspectBoard({format:'pluck-board-1',profile,board});
   for(const midi of [44,45,47,49,52,54,55])compare(id,track,await note(midi),midi,main.clean);
 }
 console.table(rows);

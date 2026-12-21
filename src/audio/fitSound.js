@@ -1,3 +1,4 @@
+import {pluckPitch} from './pluckFit.js';
 import {scrapeGroups} from './ridgedScrape.js';
 import {breathFit} from './breathFit.js';
 import {captureFrames} from './sourceDetail.js';
@@ -46,7 +47,7 @@ function clean(x,amount,env,max) {
   return {sound:out,learned:true};
 }
 
-function peaksAt(samples,offset,n) {
+export function peaksAt(samples,offset,n) {
   const fft=new Fourier(n);fft.analyze(samples,offset);
   const peaks=[],bins=Array.from({length:Math.floor(n*.43)},(_,i)=>fft.magnitude(i));
   let energy=0,centroid=0;
@@ -108,7 +109,21 @@ function measure(x,offset,hz) {
   }
   return Math.hypot(a,b)/n;
 }
-export function fitSound(samples,cleanup=55) {
+// Short, bright block strikes can resemble droplets. A block has an
+// immediate attack and a resonant band that persists into the early decay.
+// Measure that body before a long window lets room rumble dominate.
+function blockStrike(sound,start){
+  const attack=peaksAt(sound,start-320,2048);
+  const body=peaksAt(sound,start+800,2048);
+  const first=body.peaks[0];
+  if(!first||first.hz<350||body.focus<.065)return;
+  const found=attack.peaks.slice(0,10).some(p=>Math.abs(p.hz-first.hz)<Math.max(30,first.hz*.02));
+  if(!found)return;
+  const early=peaksAt(sound,start-480,4096);
+  return early.peaks[0]?.hz>=350?early.peaks:null;
+}
+
+export function fitSound(samples,cleanup=55,strings=false) {
   if(!(samples instanceof Float32Array)||samples.length<rate*.015||samples.length>3*rate||!samples.every(Number.isFinite))
     throw Error('Select 0.015 to 3 seconds of playable audio.');
   const dc=samples.reduce((a,v)=>a+v,0)/samples.length;
@@ -137,7 +152,7 @@ export function fitSound(samples,cleanup=55) {
   // through the selection, including strikes that arrive after the onset.
   let ringing,rank=0;
   const sustained=[],windows=[];
-  for(let i=start-2300;i<=last*hop&&duration>.34;i+=3900){
+  for(let i=start-2300;i<=last*hop&&(duration>.34||strings&&duration>.16);i+=3900){
     const win=peaksAt(sound,i,8192);
     windows.push(win);
     const first=win.peaks.find(p=>p.hz>230);
@@ -184,16 +199,26 @@ export function fitSound(samples,cleanup=55) {
   else suggestion='hollow';
   // A sustained low brass note can have deep periodic troughs too.
   // Check for a stable harmonic series before looking for individual teeth.
-  const breath=breathFit(windows,env.slice(onset,last+1),peak);
-  const groups=breath?[]:scrapeGroups(sound).filter(run=>run[0][0]>=onset*5-15);
+  const series=pluckPitch(windows);
+  const stable=series?.support>=2&&series.purity>.42;
+  const plucked=strings||stable&&(peakIndex<9||series.purity>.78)&&['chime','hollow','skin'].includes(suggestion);
+  const breath=!strings&&breathFit(windows,env.slice(onset,last+1),peak);
+  const groups=breath||strings?[]:scrapeGroups(sound).filter(run=>run[0][0]>=onset*5-15);
   if(breath)suggestion=breath.suggestion;
   else if(groups.length)suggestion='scratch';
+  else if(plucked)suggestion='pluck';
+  else if(peakIndex<=1&&span>=.045&&longest<.6&&
+    (['drops','scratch','hollow'].includes(suggestion)||suggestion==='skin'&&hz<60&&focus<.15)){
+    const block=blockStrike(sound,start);
+    if(block){peaks=block;suggestion='hollow';}
+  }
   if(suggestion==='chime'&&ringing){
     const floor=ringing.first.hz>2000?280:90;
     peaks=ringing.peaks.filter(p=>p.hz>=floor);
     peaks.sort((a,b)=>b.level-a.level);
   }
-  const rootHz=clamp(breath?.hz??(suggestion==='pluck'?root.hz:peaks[0].hz),27,12000);
+  const stringHz=series&&(stable||strings)?series.hz:root.hz;
+  const rootHz=clamp(breath?.hz??(suggestion==='pluck'?stringHz:peaks[0].hz),27,12000);
   const modes=[];
   const chime=suggestion==='chime';
   const anchor=chime&&ringing?ringing.offset:start;
@@ -229,7 +254,7 @@ export function fitSound(samples,cleanup=55) {
   while(tail<env.length&&tail<last+45&&env[tail]>peak*.005)tail++;
   const frames=captureFrames(sound.subarray(begin,Math.min(sound.length,(tail+3)*hop)));
   const profile={frames,rootHz:round(rootHz),duration:round(duration),attack:round(clamp(peakIndex*.005,.001,.5)),
-    modes,noise:noise.map(v=>round(Math.sqrt(v/norm))),pulses,pitched:!!breath||pitchy||tonal,suggestion};
+    modes,noise:noise.map(v=>round(Math.sqrt(v/norm))),pulses,pitched:!!breath||pitchy||tonal||suggestion==='pluck'&&stable,suggestion};
   if(breath)profile.bore=breath.bore;
   let stroke;
   if(groups.length){
@@ -245,6 +270,6 @@ export function fitSound(samples,cleanup=55) {
   if(!learned&&cleanup)warnings.push('No quiet region for cleanup');
   if(!profile.pitched||chord&&root.fund<.14)warnings.push('Root uncertain');
   return {profile,clean:sound,removed:raw.map((v,i)=>v-sound[i]),warnings,
-    metrics:{stroke,onset:round(onset*.005),centroid:Math.round(centroid),focus:round(focus),corr:round(root.corr),ratio:round(root.ratio),support:root.support,
+    metrics:{stroke,series,onset:round(onset*.005),centroid:Math.round(centroid),focus:round(focus),corr:round(root.corr),ratio:round(root.ratio),support:root.support,
       hz:Math.round(hz),longest:round(longest),span:round(span),learned}};
 }

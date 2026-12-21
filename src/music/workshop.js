@@ -5,10 +5,10 @@ export const families={
   wind:{label:'Wind · flutes & whistles',family:'wind',engine:'air',axes:['Warmth','Air flow'],hint:'A focused air jet drives an open tube. Use a steady flute, piccolo or whistle note.'},
   reed:{label:'Reed · clarinet & oboe',family:'reed',engine:'air',axes:['Warmth','Reed pressure'],hint:'The reed drives the bore. Add lower and higher notes to capture register changes.'},
   brass:{label:'Brass · horns & trumpets',family:'brass',engine:'air',axes:['Warmth','Lip pressure'],hint:'Stronger lip pressure brings out upper harmonics. Add a loud note to capture the bell’s edge.'},
-  hollow:{label:'Mallets & hollow hits',axes:['Cavity ring','Bar damping'],hint:'Play a pitched scale on wood, marimba bars or hollow objects.'},
+  hollow:{label:'Mallets & hollow hits',pitchedContact:true,axes:['Body resonance','Damping'],hint:'Marimba, woodblock, castanets and taps. The attack and the body move together across the keyboard.'},
   skin:{label:'Drums',axes:['Shell ring','Head damping'],hint:'Shape the drumhead and shell, then choose a pad in the kit.'},
   chime:{label:'Windchime',axes:['Sympathetic ring','Suspension damping'],hint:'Shorter tubes play higher. Split partials ring independently.'},
-  scratch:{label:'Scratch & brush',axes:['Surface ring','Roughness'],hint:'Higher keys drag faster. Use for brushes, zippers and ridged scrapes like a güiro.'},
+  scratch:{label:'Scratch & brush',pitchedContact:true,axes:['Surface ring','Roughness'],hint:'Higher keys drag faster. Use for brushes, zippers and ridged scrapes like a güiro.'},
   drops:{label:'Drops & rain',axes:['Surface ring','Drop density'],hint:'One drop at 45. Raise density above 45 for a shower of smaller drops.'}
 };
 export const workshopTypes=Object.fromEntries(Object.entries(families).map(([id,entry])=>['workshop-'+id,{

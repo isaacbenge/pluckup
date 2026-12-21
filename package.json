@@ -9,7 +9,7 @@
   "scripts": {
     "start": "node tools/devServer.mjs",
     "dev": "node tools/devServer.mjs",
-    "test": "node --test test/core.test.mjs test/expression.test.mjs test/workshop.test.mjs test/workshopFamilies.test.mjs test/soundCheck.test.mjs test/ensemble.test.mjs",
+    "test": "node --test test/core.test.mjs test/expression.test.mjs test/workshop.test.mjs test/workshopFamilies.test.mjs test/soundCheck.test.mjs test/pluckedScan.test.mjs test/ensemble.test.mjs",
     "references": "node tools/references.mjs",
     "calibrate": "node tools/calibrate.mjs",
     "compare": "node tools/compare.mjs",

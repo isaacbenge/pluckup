@@ -1,3 +1,5 @@
+import {defaultBoard} from './workshop.js';
+
 // One optional example per playing condition. Intervals are relative to
 // the main recording, so remapping a board never rewrites the measurements.
 export const takeRoles={
@@ -8,7 +10,9 @@ export const takeRoles={
   mute:{label:'Muted',guide:'Dampen the main note with your hand or a mute.'},
   repeat:{label:'Second take',guide:'Repeat the main note at normal strength.'}
 };
-export const maxInstrumentBytes=768*1024;
+export const maxInstrumentBytes=3*1024*1024;
+export const maxPitchNotes=24;
+export const pluckDetail=96;
 export const detectedNote=fit=>Math.round(69+12*Math.log2(fit.rootHz/440));
 export const fittedSteps=(profile,fit)=>detectedNote(fit)-detectedNote(profile);
 // A role tells us which side of the keyboard the example describes.
@@ -34,7 +38,51 @@ export function withTake(profile,role,fit,steps) {
   const takes={...references?.takes};
   if(fit)takes[role]={steps,fit};
   else delete takes[role];
-  return Object.keys(takes).length?{...main,references:{version:1,takes}}:main;
+  return withKeys(main,takes,references?.keys);
+}
+
+function withKeys(main,takes,keys=[]){
+  const occupied=new Set([0,...Object.values(takes).map(t=>t.steps)]);
+  for(const {steps} of keys){
+    if(!Number.isInteger(steps)||Math.abs(steps)>87||occupied.has(steps))
+      throw Error('Each pitch needs a separate key. Check the mapped notes in Recordings.');
+    occupied.add(steps);
+  }
+  if(!Object.keys(takes).length&&!keys.length)return main;
+  const references={version:1,takes};
+  if(keys.length)references.keys=keys;
+  return {...main,references};
+}
+
+// Keep the main, low and high slots editable. Extra pitches fill the
+// spaces in between. Two notes need only main and high.
+export function pluckedBoard(name,notes) {
+  if(!notes.length||notes.length>maxPitchNotes)throw Error('Choose 1 to '+maxPitchNotes+' different notes.');
+  const sorted=notes.slice().sort((a,b)=>a.midi-b.midi);
+  const middle=Math.floor((sorted.length-1)/2);
+  const {midi:root,fit}=sorted[middle];
+  const takes={},keys=[];
+  for(const [i,note] of sorted.entries()){
+    if(!Number.isInteger(note.midi)||note.midi<21||note.midi>108||i&&note.midi===sorted[i-1].midi)
+      throw Error('Choose a different key for each recording.');
+    if(i===middle)continue;
+    const take={steps:note.midi-root,fit:note.fit};
+    if(!i)takes.low=take;
+    else if(i===sorted.length-1)takes.high=take;
+    else keys.push(take);
+  }
+  return {format:'pluck-board-1',profile:withKeys(fit,takes,keys),
+    board:{...defaultBoard(name,'pluck',root),detail:pluckDetail}};
+}
+
+export function mappedNotes(profile,includeKeys=true){
+  return [0,...Object.values(profile.references?.takes??{}).map(t=>t.steps),
+    ...(includeKeys?profile.references?.keys??[]:[]).map(t=>t.steps)].sort((a,b)=>a-b).filter((v,i,list)=>!i||v!==list[i-1]);
+}
+
+export function removeKey(profile,steps){
+  const {references,...main}=profile;
+  return withKeys(main,references.takes,references.keys.filter(t=>t.steps!==steps));
 }
 
 // Re-estimate automatic intervals when the main selection changes. A
@@ -44,7 +92,10 @@ export function replaceMain(profile,fit){
     const automatic=registerFor(profile,role,take.fit).steps===take.steps;
     fit=withTake(fit,role,take.fit,automatic?undefined:take.steps);
   }
-  return fit;
+  if(!profile.references?.keys)return fit;
+  const {references,...main}=fit;
+  const shift=fittedSteps(fit,profile);
+  return withKeys(main,references?.takes??{},profile.references.keys.map(t=>({...t,steps:t.steps+shift})));
 }
 
 export function takeExample(board,role,steps){
@@ -58,7 +109,15 @@ export function takeExample(board,role,steps){
   return {midi:board.root+steps,playing};
 }
 
-export function recordingSpan(profile,detail){
-  const span=p=>Math.max(p.duration,detail&&p.frames?p.frames.samples/48000:0);
-  return Math.max(span(profile),...Object.values(profile.references?.takes??{}).map(t=>span(t.fit)));
+export function recordingSpan(profile,detail,board,midi){
+  const span=p=>Math.max(p.duration,detail&&p.ringOut?2.5+.25*(p.ringOut.levels.length-1):0,detail&&p.frames?p.frames.samples/48000:0);
+  const sources=[{steps:0,fit:profile},...Object.values(profile.references?.takes??{}),...(profile.references?.keys??[])];
+  if(board?.family==='pluck'&&Number.isFinite(midi)){
+    const offset=board.unpitched?0:midi-board.root;
+    const range=mappedNotes(profile);
+    const lo=range.filter(n=>n<=offset).at(-1)??range[0];
+    const hi=range.find(n=>n>=offset)??range.at(-1);
+    return Math.max(...sources.filter(t=>t.steps===lo||t.steps===hi).map(t=>span(t.fit)));
+  }
+  return Math.max(...sources.map(t=>span(t.fit)));
 }

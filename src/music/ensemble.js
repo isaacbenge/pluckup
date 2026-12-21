@@ -1,4 +1,4 @@
-import {capturedWinds} from './capturedWindData.js';
+import {captures} from './captures.js';
 import {workshopTypes} from './workshop.js';
 
 // Shared by the staff, patch editor, validation and synthesizers. Pitches are
@@ -7,12 +7,16 @@ const wind=(label,family,preview,low,high)=>({label,family,preview,low,high,spre
   defaults:{volume:90,harmonics:36,attack:4,release:220,brightness:50,click:45}});
 // Keep fitted instruments in the catalog. Scores only store their IDs.
 function captured(id,label){
-  const {board:{root,family},profile:{references:{takes}}}=capturedWinds[id];
-  const {engine,defaults,spread}=workshopTypes['workshop-'+family];
-  return {family,engine,defaults,spread,label,capture:true,preview:root,
+  const {board:{root,family},profile:{references:{takes}}}=captures[id];
+  const {engine,defaults,spread,family:group}=workshopTypes['workshop-'+family];
+  return {family:group,engine,defaults,spread,label,capture:true,preview:root,tuning:[],
     low:root+takes.low.steps,high:root+takes.high.steps};
 }
 export const ensemble={
+  kayagum:captured('kayagum','Kayagum Zither'),
+  koto:captured('koto','Koto'),
+  oud:captured('oud','Oud'),
+  irishHarp:captured('irishHarp','Irish Harp'),
   flute:wind('Concert Flute','wind',74,60,96),
   piccolo:captured('piccolo','Piccolo'),
   clarinet:wind('Clarinet','reed',62,50,90),

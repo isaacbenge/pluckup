@@ -1,3 +1,4 @@
+import {playableString} from '../music/captures.js';
 import {performed} from '../music/navigation.js';
 import {phraseEvents} from '../music/rhythm.js';
 import {Amp} from './Amp.js';
@@ -28,6 +29,7 @@ const anchors=Object.fromEntries(Object.entries(profiles).map(([id,bank])=>[
 // Each measured band supplies a carrier frequency and sparse, time-varying
 // sine/cosine weights. No audio buffers, samples or recorded loops are loaded.
 export function spectrum(track, midi, velocity = .86,voice) {
+  track=playableString(track);
   const engine=instrumentInfo[track.instrument].engine;
   if(engine&&track.patch.resonance)return engine==='air'?airSpectrum(track,midi,velocity,voice):drumSpectrum(track,midi,velocity,voice);
   if(track.profile&&track.patch.resonance)return workshopSpectrum(track,midi,velocity,voice?.pad,voice?.seed,voice);
@@ -106,6 +108,7 @@ export function component(tone,age,gate,signal=false) {
   const local=tone.span?age:t;
   const rise = tone.attack ? Math.min(1,local/Math.min(tone.attack,gate)) : 1;
   const fade = local <= gate ? 1 : (1-(local-gate)/tone.release)**3;
+  if(signal&&tone.ring?.levels)alignedPhase(tone);
   const gain = tone.gain * rise * fade * (tone.damp?Math.exp(-tone.damp*t):1)*dropGain(tone,local*RATE)*
     (tone.ring?ringGain(tone.ring,t):1)*(tone.pluck?pluckGain(tone.pluck,t):1)*
     (tone.vibrato?bodyGain(tone.vibrato,tone.hz,tone.fixed,t):1);

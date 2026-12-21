@@ -12,7 +12,7 @@ Use Node 18 or later. Run `npm start` and open the HTTP address printed by the s
 
 ## Make a custom instrument
 
-1. Open **Add staff → Instrument Workshop** or **Instrument Settings → Instrument Workshop**. Choose **Choose a recording** for one sound or **Multiple recordings** to start with a main take and add examples. Files stay on your device.
+1. Open **Add staff → Instrument Workshop** or **Instrument Settings → Instrument Workshop**. Choose **Choose a recording** for a single sound or a file of plucks. Choose **Multiple recordings** to start with a main take and add examples. Files stay on your device.
 2. Drag the selection across the waveform or enter a start and length. Choose **15 ms to 3 seconds** with a single clean attack and as much decay as possible. For background hiss, include a little quiet room tone. Compare **Original**, **Cleaned** and **Removed noise**. Lower Cleanup if it removes the sound you want. For a stereo clip try one side if the mix sounds hollow.
 3. Click **Shape instrument**. The suggested family is a starting point. Choose plucked strings, wind, reed, brass, mallets and hollow hits, drums, windchime, scratch and brush, or drops and rain. Set the root key and listen to nearby notes. **Keep tuning** preserves the measured detuning. **Fixed pitch** triggers the same nominal pitch on every key.
 4. Compare **Short** (⅛ second) and **Long** (4 seconds) on the root key. Short notes release quickly. Long notes keep the initial strike and continue the ringing frequencies beyond the recording. The three-second limit applies only to the source selection. Clicking a Workshop note on the staff previews its written duration at the local tempo, up to eight seconds. Use Play to hear full ties and longer holds.
@@ -43,7 +43,19 @@ One take works. For a larger range add low and high notes at a similar strength,
 
 Choose **Drums** and tap the destination pad to preview a sound. **Add kit** creates a standard drum staff. On an existing kit, open **Instrument Settings → Instrument Workshop** to replace just one pad. Save to the library to reuse a drum across projects or download its instrument file. **Customize drum kit → Sound** lists built-in banks, drums already in the song and library drums. **Load drum file** imports a portable sound directly onto a pad. Choose the beater, damping, tuning, level and pan there. The project embeds each used profile.
 
-Use **Mallets & hollow hits** for marimba-like pitched bars and vessels. For a tuned membrane, choose **Drums** and enable **Play as a pitched instrument instead**. For a shower of impacts in **Drops & rain**, raise density above 45.
+Use **Mallets & hollow hits** for woodblocks, marimba bars, castanets and taps on vessels. Use **Scratch & brush** for a güiro or a zipper. Both families transpose the recorded contact across the keyboard. With **Source detail** at 100, a natural hit uses only the captured Fourier sound. **Set all to One shot** preserves the entire hit, even on short notes. **Fixed pitch** separately disables transposition. For a tuned membrane, choose **Drums** and enable **Play as a pitched instrument instead**. For a shower of impacts in **Drops & rain**, raise density above 45.
+
+### Make a plucked instrument from one performance
+
+Choose **Instrument Workshop → Choose a recording → Find plucked notes**. The scanner reads up to the first three minutes or 120 attacks on your device. Keep up to 24 pitches. Listen to **Original** and **Built** for each candidate, correct the assigned key if necessary, and uncheck any stray sounds. **Lowest + highest** makes a two-note version. **Auto select** restores the spread across the file. **Build instrument** opens the usual soundboard.
+
+- For a natural instrument, play one note normally and let it decay before the next. Two clear notes a register apart help more than two copies of the same pluck. For a zither, include a few middle strings if their tone changes suddenly.
+- Short notes and arpeggios work when the attacks are distinct. **Estimated tail** means the Workshop separated ringing strings and continued the strongest oscillations. Overlapping harmonics can be ambiguous. For an intentionally dry sound, keep the note short in the score. Try **Short** and **Long** before saving.
+- Manual trims retain up to three seconds. The automatic scan also follows the loudness of isolated sustained plucks for up to eight seconds. **Long ring** marks these. Later decay uses measured frequencies, a level curve and phase alignment. Notes beyond that evidence are approximations.
+- The main, lowest and highest takes remain editable. Open **Manage recordings → Other mapped notes** to audition or remove intermediate takes. **Sound check** flags recorded keys. Try it with a new pitch you left out.
+- For quick listening, open [Four Strings at Dawn](examples/Four-Strings-at-Dawn.pluck.json). The first four bars feature **Kayagum Zither**, **Koto**, **Oud** and **Irish Harp** in that order, followed by four bars together. Find them under **Add staff**. Open **Instrument Settings → Edit a Workshop copy** to customize one.
+
+The automatic file scan currently targets plucked strings. Sustained wind, reed and brass notes use the manual trim and extra takes. A dedicated bowed-string model remains on the roadmap.
 
 ### Refine an instrument with extra takes
 
@@ -62,7 +74,7 @@ Compare **Main only** and **With takes**. If the pitches are too close to distin
 
 Select the complete word, including its quiet ending. Listen to **Cleaned** to check that the consonants survived. Choose **Mallets & hollow hits** for a vessel or **Drums** for a membrane. Compare **Model only** and **My sound** at the root key. Raise **Source detail** to hear more of the word, or lower it to emphasize the strike. At zero you hear the original resonances and impact model alone. The default for a hollow hit is 78. Use **One shot** on a pad to let the whole word finish even on short notes.
 
-Older instruments keep their previous sound. To recover detail, open the instrument, choose **Add original recording**, select the matching sound, then click **Add source detail** and save a new copy. The existing model, key, tuning and pad edits stay in place. The original audio is necessary because the earlier file omitted the changes between sounds.
+Older files still open. The improved transposition can change how existing instruments sound. To recover detail, open the instrument, choose **Add original recording**, select the matching sound, then click **Add source detail** and save a new copy. The existing model, key, tuning and pad edits stay in place. The original audio is necessary because the earlier file omitted the changes between sounds.
 
 **Privacy.** New instrument and project files contain a compact series of Fourier measurements that can reproduce recognizable speech. Setting the slider to zero leaves this information in the file. Only share a project or instrument if you are comfortable sharing the sound.
 
@@ -159,6 +171,12 @@ The runtime uses mathematical oscillators. `src/audio/profiles.js` contains spec
 With Resonance enabled, the nearest measured pitch provides each harmonic's carrier and its time-varying sine and cosine weights. Offset, gain, polarity, tuning, phase and additional envelopes apply to each layer. The Click control excites a bank of short windowed sinusoidal modes derived from the attack residual. The highest piano keys include separate soundboard modes. Unmeasured pitches transpose the closest available profile. It is an approximation, particularly in extreme registers. The mandolin references span G3–A6 and the ukulele references span C4–C6. Changing instrument changes timbre. The acoustic bass models a Washburn AB95 hollowbody with a short speaking string length. The upright bass uses soft pizzicato. The bass WAV bank is mapped by sounding pitch, one octave below its file labels. The nylon guitar input marked D5 is centered near 622 Hz and mapped as D♯5.
 
 Use **Tone editor → Single sine** for an isolated oscillator. Duplicate and invert a copy to demonstrate cancellation. Change phase, pitch or offset to hear interference. Up to 128 layers per note can be edited. Source spectrum dots sample the synthesis envelopes. FFT analyzes the summed mono mix before loudness processing. Waveform shows the two channels. The displayed source count includes short attack components.
+
+### Plucked-string comparisons
+
+Run `node tools/checkPluckedStrings.mjs` to hold out each interior pitch in turn. The [comparison notes](Technique-comparisons.md#plucked-string-scan) distinguish this interpolation test from matching the input recording. Run `node tools/checkWorkshop.mjs --legacy` for the older default pluck mix. The default run uses new instrument settings.
+
+To recalibrate with authorized sources, pass the four WAV paths to `node tools/fitPluckedStrings.mjs` in kayagum, koto, oud, Irish harp order. Inspect the candidate lists under `output/kayagum` before rerunning with `--write`. The generated `src/music/capturedStringData.js` contains numerical profiles that reproduce individual notes. Source WAVs and analysis reports stay outside the build.
 
 ### Workshop wind comparisons
 
