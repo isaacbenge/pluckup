@@ -1,3 +1,4 @@
+import {breathFit} from './breathFit.js';
 import {captureFrames} from './sourceDetail.js';
 import {Fourier} from './Fourier.js';
 import {clamp} from '../music/definitions.js';
@@ -134,9 +135,10 @@ export function fitSound(samples,cleanup=55) {
   // A weak first contact may be room rumble. Follow strong, narrow resonances
   // through the selection, including strikes that arrive after the onset.
   let ringing,rank=0;
-  const sustained=[];
+  const sustained=[],windows=[];
   for(let i=start-2300;i<=last*hop&&duration>.34;i+=3900){
     const win=peaksAt(sound,i,8192);
+    windows.push(win);
     const first=win.peaks.find(p=>p.hz>230);
     if(!first)continue;
     // A windy recording may contain a bell well above the rumble. Check
@@ -179,12 +181,14 @@ export function fitSound(samples,cleanup=55) {
   else if(focus<.055&&longest>.65)suggestion='scratch';
   else if(hz<220&&root.corr>.24&&longest>.1)suggestion='skin';
   else suggestion='hollow';
+  const breath=breathFit(windows,env.slice(onset,last+1),peak);
+  if(breath)suggestion=breath.suggestion;
   if(suggestion==='chime'&&ringing){
     const floor=ringing.first.hz>2000?280:90;
     peaks=ringing.peaks.filter(p=>p.hz>=floor);
     peaks.sort((a,b)=>b.level-a.level);
   }
-  const rootHz=clamp(suggestion==='pluck'?root.hz:peaks[0].hz,27,12000);
+  const rootHz=clamp(breath?.hz??(suggestion==='pluck'?root.hz:peaks[0].hz),27,12000);
   const modes=[];
   const chime=suggestion==='chime';
   const anchor=chime&&ringing?ringing.offset:start;
@@ -220,11 +224,12 @@ export function fitSound(samples,cleanup=55) {
   while(tail<env.length&&tail<last+45&&env[tail]>peak*.005)tail++;
   const frames=captureFrames(sound.subarray(begin,Math.min(sound.length,(tail+3)*hop)));
   const profile={frames,rootHz:round(rootHz),duration:round(duration),attack:round(clamp(peakIndex*.005,.001,.5)),
-    modes,noise:noise.map(v=>round(Math.sqrt(v/norm))),pulses,pitched:pitchy||tonal,suggestion};
+    modes,noise:noise.map(v=>round(Math.sqrt(v/norm))),pulses,pitched:!!breath||pitchy||tonal,suggestion};
+  if(breath)profile.bore=breath.bore;
   const warnings=[];
   if(raw.some(v=>Math.abs(v)>.998))warnings.push('Possible clipping');
   if(last>=env.length-2)warnings.push('Tail reaches the edge');
-  if(pulses.length>1)warnings.push('Multiple attacks');
+  if(!breath&&pulses.length>1)warnings.push('Multiple attacks');
   if(!learned&&cleanup)warnings.push('No quiet region for cleanup');
   if(!profile.pitched||chord&&root.fund<.14)warnings.push('Root uncertain');
   return {profile,clean:sound,removed:raw.map((v,i)=>v-sound[i]),warnings,

@@ -1,3 +1,4 @@
+import {workshopSpectrum} from './workshopSpectrum.js';
 import {banks,profiles} from './drumData.js';
 import {pieceFor} from '../music/ensemble.js';
 import {rate} from './drumFrames.js';
@@ -27,7 +28,8 @@ function model(track,midi,stroke){
 export function drumGate(v,track){
   const {id,hit,config}=model(track,v.midi,v.playing.kitStroke);
   const loss=mutes[config.mute][0];
-  const seconds=profiles[id].samples/rate/2**(config.tune/12);
+  const fit=track.customDrums?.[hit]?.profile;
+  const seconds=fit?Math.max(.08,fit.duration+.06):profiles[id].samples/rate/2**(config.tune/12);
   const choke=v.playing.kitStroke==='choke';
   v.gate=choke?.089:Math.min(seconds,loss?6/loss:Infinity);
   v.release=choke?.021:Math.min(.18,track.patch.release/1000);
@@ -40,6 +42,23 @@ export function drumSpectrum(track,midi,velocity,voice){
   const beater=brush?'brush':config.beater;
   const [rise,edge,force]=beaters[beater];
   const kickDefault=hit===36&&beater==='mallet';
+  const custom=track.customDrums?.[hit];
+  if(custom){
+    // The pad selects a sound. Only the tune knob moves its head modes.
+    const board={...custom.board,unpitched:false,keepTuning:true};
+    const tilt=dark+(kickDefault?0:edge)+(stroke==='rim'?.28:0);
+    const patch={...p,brightness:clamp(p.brightness+tilt*65,0,100)};
+    const power=velocity*config.level/85*(kickDefault?1:force)*(stroke==='ghost'?.31:1);
+    const tones=workshopSpectrum({...custom,board,patch,humanize:track.humanize},
+      board.root+config.tune,power,undefined,voice?.seed,voice);
+    for(const t of tones){
+      t.pan=config.pan/100;
+      t.attack=Math.max(t.attack,kickDefault?.0002:rise);
+      t.damp=loss+(stroke==='rim'?2:0);
+      if(t.detail)t.detail.hardness=clamp(.5+tilt,0,1);
+    }
+    return tones;
+  }
   const rim=stroke==='rim'&&hit!==38;
   const tilt=(rim?.27:0)+(p.brightness-50)*.013+dark+bankTilt[config.bank]+
     (kickDefault?0:hit===36?edge+.21:edge);

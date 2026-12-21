@@ -193,9 +193,9 @@ header .split{background:color-mix(in srgb,var(--cream) 25%,transparent);margin:
 .scoreActions .outlined,.outlined{border:1px solid var(--line);height:34px;border-radius:7px;padding:0 11px;gap:5px}
 #zoom{font-variant-numeric:tabular-nums;min-width:49px}
 .staffSheet,#plotBox{position:relative;overflow:hidden;min-height:0}
-#staffList{display:grid;grid-auto-rows:minmax(186px,1fr);grid-template-columns:minmax(0,1fr);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent;margin-top:6px;border-block:1px solid var(--line)}
+#staffList{--minRow:186px;--rowTop:0px;display:grid;scrollbar-gutter:stable;overflow-anchor:none;grid-auto-rows:minmax(var(--minRow),1fr);grid-template-columns:minmax(0,1fr);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent;margin-top:6px;border-block:1px solid var(--line)}
 @media(min-width:781px) and (min-height:890px){
- .folded #staffList:has(>.staffRow:nth-child(3):last-child){grid-auto-rows:minmax(164px,1fr)}
+ .folded #staffList:has(>.staffRow:nth-child(3):last-child){--minRow:164px}
 }
 .staffRow{display:grid;grid-template-columns:clamp(178px,15.6vw,225px) minmax(0,1fr);min-height:0;position:relative}
 .staffRow+.staffRow{border-top:1px solid var(--line)}
@@ -395,7 +395,7 @@ td button svg{width:15px}
  #selectionTools button span{display:none}
 }
 @media(max-width:780px){
- #staffList{grid-auto-rows:minmax(255px,1fr)}
+ #staffList{--minRow:255px;--rowTop:44px}
  .staffRow{grid-template-columns:minmax(0,1fr);grid-template-rows:44px minmax(0,1fr)}
  .staffHeader{flex-direction:row;padding:4px 8px;gap:6px;border-right:none;border-bottom:1px solid var(--line)}
  .staffHeader .staffArt{display:none}

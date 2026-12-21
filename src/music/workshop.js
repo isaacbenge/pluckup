@@ -2,17 +2,20 @@
 // Only numeric sound data and board settings travel with a song.
 export const families={
   pluck:{label:'Plucked strings',family:'plucked',axes:['Body resonance','String weight'],hint:'Retune the string while the body keeps its resonances.'},
-  hollow:{label:'Hollow hit',axes:['Cavity ring','Wall damping'],hint:'Keys resize the vessel while the strike keeps its timing.'},
-  skin:{label:'Drumhead',axes:['Shell ring','Head damping'],hint:'Tune the membrane with the keys. The shell stays put.'},
+  wind:{label:'Wind · flutes & whistles',family:'wind',engine:'air',axes:['Warmth','Air flow'],hint:'A focused air jet drives an open tube. Use a steady flute, piccolo or whistle note.'},
+  reed:{label:'Reed · clarinet & oboe',family:'reed',engine:'air',axes:['Warmth','Reed pressure'],hint:'The reed drives the bore. Add lower and higher notes to capture register changes.'},
+  brass:{label:'Brass · horns & trumpets',family:'brass',engine:'air',axes:['Warmth','Lip pressure'],hint:'Stronger lip pressure brings out upper harmonics. Add a loud note to capture the bell’s edge.'},
+  hollow:{label:'Mallets & hollow hits',axes:['Cavity ring','Bar damping'],hint:'Play a pitched scale on wood, marimba bars or hollow objects.'},
+  skin:{label:'Drums',axes:['Shell ring','Head damping'],hint:'Shape the drumhead and shell, then choose a pad in the kit.'},
   chime:{label:'Windchime',axes:['Sympathetic ring','Suspension damping'],hint:'Shorter tubes play higher. Split partials ring independently.'},
   scratch:{label:'Scratch & brush',axes:['Surface ring','Roughness'],hint:'Higher keys drag faster over the same surface.'},
-  drops:{label:'Drops & rain',axes:['Surface ring','Drop density'],hint:'Higher keys make smaller droplets. Increase density for a shower.'}
+  drops:{label:'Drops & rain',axes:['Surface ring','Drop density'],hint:'One drop at 45. Raise density above 45 for a shower of smaller drops.'}
 };
 export const workshopTypes=Object.fromEntries(Object.entries(families).map(([id,entry])=>['workshop-'+id,{
   ...entry,kind:id,family:entry.family??'percussion',spread:.48,
-  defaults:{volume:84,harmonics:32,attack:1,release:id==='chime'?1550:410,brightness:50,click:50}
+  defaults:entry.engine==='air'?{volume:85,harmonics:36,attack:3,release:150,brightness:50,click:45}:{volume:84,harmonics:32,attack:1,release:id==='chime'?1550:410,brightness:50,click:50}
 }]));
-export const detailDefault=family=>({hollow:78,skin:75,scratch:60,drops:48,pluck:38,chime:34})[family];
+export const detailDefault=family=>({wind:82,reed:82,brass:82,hollow:78,skin:82,scratch:82,drops:86,pluck:38,chime:63})[family];
 export const sourceMix=(profile,board)=>profile.frames?(board.detail??detailDefault(board.family)):0;
 export const workshopType=family=>'workshop-'+family;
 export function defaultPads(root) {

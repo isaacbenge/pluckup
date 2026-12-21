@@ -29,7 +29,8 @@ export function validateKit(kit){
   const between=(n,a,b)=>Number.isInteger(n)&&n>=a&&n<=b;
   if(!kit||typeof kit!=='object'||Array.isArray(kit)||Object.keys(kit).length!==pieces.length||pieces.some(({midi})=>{
     const p=kit[midi];
-    return !p||typeof p!=='object'||Object.keys(p).length!==6||
+    return !p||typeof p!=='object'||Object.keys(p).length!==(Object.hasOwn(p,'boardId')?7:6)||
+      Object.hasOwn(p,'boardId')&&(typeof p.boardId!=='string'||!p.boardId)||
       ![[p.bank,kits],[p.beater,beaters],[p.mute,dampers]].every(([v,set])=>typeof v==='string'&&Object.hasOwn(set,v))||
       !between(p.level,0,100)||!between(p.tune,-12,12)||!between(p.pan,-100,100);
   }))throw Error('Invalid drum equipment');

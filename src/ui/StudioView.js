@@ -13,11 +13,11 @@ import StaffList from './StaffList.js';
 import {symbol} from '../music/navigation.js';
 import {displayTime,parseTime} from './playbackTime.js';
 import {noteTicks,rhythmAt,defaultSpace,ratioLabel} from '../music/rhythm.js';
-import {zooms,beatPixels} from './Score.js';
+import {zooms} from './Score.js';
 import {colors,keyboard,Monitor} from './Monitor.js';
 import {Dialogs,download} from './Dialogs.js';
 import {DEFAULT_MONITOR} from '../audio/Loudness.js';
-import {PPQ,builtins as INSTRUMENTS,MACROS,TEMPO,DURATIONS,duration,pitchName,clamp,defaultStaff,previewPitch,tuningFor} from '../music/definitions.js';
+import {PPQ,instrumentInfo,builtins as INSTRUMENTS,MACROS,TEMPO,DURATIONS,duration,pitchName,clamp,defaultStaff,previewPitch,tuningFor} from '../music/definitions.js';
 
 const $=id=>document.getElementById(id);
 const all=selector=>document.querySelectorAll(selector);
@@ -73,7 +73,6 @@ export default class StudioView {
     this.mode.selected=new Set(rows.get(track.id).filter(e=>this.mode.selected.has(e.id)).map(e=>e.id));
     if(this.mode.tool==='select')this.readSelection();
     $('panelTitle').textContent='Staff '+(tracks.findIndex(t=>t.id===track.id)+1)+' · Instrument';
-    if(changed&&!snapshot.focusOnly) this.score.row.scrollIntoView({block:'nearest'});
     $('title').textContent=song.title;
     document.title=song.title+' · Pluck Up';
     this.syncTiming(true);
@@ -94,11 +93,11 @@ export default class StudioView {
     if(changed||!track.board)this.padsVisible=false;
     this.showPads();
     if ($('illustration').getAttribute('src')!==path) $('illustration').src=path;
-    $('instrumentLabel').innerHTML=icon(piano?'keyboard':INSTRUMENTS[track.instrument]?.engine?'volume':'guitar')+safeText(label);
+    $('instrumentLabel').innerHTML=icon(piano?'keyboard':instrumentInfo[track.instrument].engine?'volume':'guitar')+safeText(label);
     for(const input of all('[data-macro]')) {
       const key=input.dataset.macro,v=track.patch[key];
       if(key==='click'){
-        const name=track.patch.resonance&&INSTRUMENTS[track.instrument]?.engine==='air'?'Breath & attack':MACROS.click[0];
+        const name=track.patch.resonance&&instrumentInfo[track.instrument].engine==='air'?'Breath & attack':MACROS.click[0];
         input.parentElement.querySelector('span').textContent=name;
         input.setAttribute('aria-label',name);
       }
@@ -113,9 +112,10 @@ export default class StudioView {
     $('humanizeLabel').hidden=$('newTake').hidden=!track.patch.resonance;
     $('newTake').disabled=!amount;
     $('newTake').textContent='New take';
-    $('takeSource').textContent='Take '+(track.take+1)+' · '+(track.profile?.references?.takes.repeat?'Your two takes':stringed(track.instrument)?'Measured pluck variation':track.kit||track.board?'Strike variation':piano?'Key touch variation':'Breath variation');
+    $('takeSource').textContent='Take '+(track.take+1)+' · '+(track.profile?.references?.takes.repeat?'Your two takes':stringed(track.instrument)?'Measured pluck variation':track.kit||track.board&&!instrumentInfo[track.instrument].engine?'Strike variation':piano?'Key touch variation':'Breath variation');
     this.updateTools();
     this.redraw(false,snapshot.focusOnly);
+    if(changed&&!snapshot.focusOnly)this.score.row.scrollIntoView({block:'nearest'});
   }
   showPads(){
     const {board:b,kit}=this.s.track,on=!!(kit||this.padsVisible&&b);
@@ -124,7 +124,7 @@ export default class StudioView {
     $('playPads').hidden=!on;
     $('keys').hidden=$('lower').hidden=$('higher').hidden=!!on;
     if(kit)$('playPads').innerHTML=pieces.map(p=>
-      `<button data-drum="${p.midi}" title="${p.label} · MIDI ${p.midi} · Shift to layer"><span>${p.label}</span></button>`).join('');
+      `<button data-drum="${p.midi}" title="${safeText(this.s.track.customDrums?.[p.midi]?.board.name??p.label)} · MIDI ${p.midi} · Shift to layer"><span>${p.label}${kit[p.midi].boardId?' •':''}</span></button>`).join('');
     else if(on)$('playPads').innerHTML=b.pads.map((p,i)=>
       `<button data-pad="${i}"><span>${safeText(p.label)}</span><small>${pitchName(padPitch(b,i))}</small></button>`).join('');
     else if($('keys').clientWidth)this.octave=keyboard($('keys'),this.octave);
@@ -309,8 +309,7 @@ export default class StudioView {
   redraw(resize=false,focusOnly=false) {
     const {s,score}=this;
     if (!s) return;
-    const height=this.staffs.scores.values().next().value.canvas.clientHeight;
-    for(const sc of this.staffs.scores.values()) sc.layoutHeight=height;
+    this.staffs.layout(score.zoom);
     score.draw(s,this.mode);
     if (!score.span) return;
     for(const sc of this.staffs.scores.values()) {
@@ -469,14 +468,23 @@ export default class StudioView {
     else m.tool='draw';
     this.updateTools();
   }
-  zoom(steps,x) {
-    const sc=this.score;
+  zoom(steps) {
+    const sc=this.score,list=this.staffs.container;
     if(this.transport.playing)this.holdView=performance.now()+1500;
-    const anchor=clamp(x??(sc.left+sc.right)/2,sc.left,sc.right);
-    const tick=sc.raw(anchor);
+    const height=sc.row.getBoundingClientRect().height;
+    const middle=list.clientHeight/2;
+    // Keep a visible, selected staff intact when it still fits. If the
+    // user scrolled away from it, use the staff nearest the viewport center.
+    const active=Array.from(list.children).indexOf(sc.row);
+    const visible=(active+.5)*height-list.scrollTop;
+    const row=visible>=0&&visible<=middle*2?active:Math.floor((list.scrollTop+middle)/height);
+    const offset=(row+.5)*height-list.scrollTop;
+    if(sc.first>0)sc.centerTick=(sc.first+sc.last)/2;
     sc.zoom=steps ? zooms[clamp(zooms.indexOf(sc.zoom)+steps,0,zooms.length-1)] : 1;
-    sc.first=tick-(anchor-sc.left)*PPQ/(sc.zoom*beatPixels);
     this.redraw();
+    const size=sc.row.getBoundingClientRect().height;
+    const center=size>=middle*2?middle:clamp(offset,size/2,2*middle-size/2);
+    list.scrollTop=(row+.5)*size-center;
   }
   commands() {
     const {api,mode:m,dialogs}=this;
@@ -686,21 +694,13 @@ export default class StudioView {
     const listen=(type,fn)=>sc.canvas.addEventListener(type,fn,{signal:sc.abort.signal});
     const marquee=sc.row.querySelector('.marquee'),hint=sc.row.querySelector('.pitchHint');
     listen('focus',()=>api.selectTrack(sc.trackId));
-    let drag,pan,wheel=0,lastWheel=0;
+    let drag,pan;
     const sheet=sc.canvas.parentElement;
     sheet.addEventListener('wheel',e=>{
+      if(!e.shiftKey&&Math.abs(e.deltaX)<=Math.abs(e.deltaY))return;
       e.preventDefault();
       const delta=e.deltaMode===1?18:e.deltaMode===2?sc.canvas.clientWidth:1;
-      if(e.shiftKey||Math.abs(e.deltaX)>Math.abs(e.deltaY)){
-        this.page(this.score.first+(e.deltaX||e.deltaY)*delta*PPQ/sc.beatWidth);return;
-      }
-      if(e.timeStamp-lastWheel>160||Math.sign(e.deltaY)!==Math.sign(wheel))wheel=0;
-      lastWheel=e.timeStamp;
-      wheel+=e.deltaY*delta;
-      if(Math.abs(wheel)>=24){
-        this.zoom(-Math.sign(wheel),sc.position(e).x);
-        wheel=0;
-      }
+      this.page(this.score.first+(e.deltaX||e.deltaY)*delta*PPQ/sc.beatWidth);
     },{passive:false,signal:sc.abort.signal});
     sheet.addEventListener('pointerdown',e=>{
       if(e.button!==1)return;

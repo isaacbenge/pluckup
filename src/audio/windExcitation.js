@@ -7,8 +7,9 @@ const mix=(a,b,w)=>a+(b-a)*w;
 // Energy just outside the harmonic cores, measured in two registers.
 // Generate close, free-running neighbours of the same sounding modes.
 // They move with the note and beat against one another without a loop.
-export function windSource(id,midi,mode,tongue,click){
-  const [lo,hi]=windData[id],w=clamp((midi-lo.midi)/(hi.midi-lo.midi),0,1);
+export function windSource(id,midi,mode,tongue,click,measured){
+  const [lo,hi]=measured?[measured,measured]:windData[id];
+  const w=measured?0:clamp((midi-lo.midi)/(hi.midi-lo.midi),0,1);
   const breath=tongue==='breath',through=mode==='air';
   const level=mix(lo.level,hi.level,w);
   const amount=through?.24:breath?.112+level*.91:level*.48;

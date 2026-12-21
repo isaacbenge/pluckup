@@ -61,6 +61,22 @@ export function captureFrames(sound) {
   return {version:1,samples,data:btoa(binary),levels:btoa(levels)};
 }
 
+// A short view into a fitted recording, shared by attacks at different
+// pitches. Avoid rebuilding several seconds of audio for each tongued note.
+const attacks=new WeakMap();
+export function attackFrames(frames){
+  const samples=Math.min(frames.samples,Math.round(rate*.16));
+  if(samples===frames.samples)return frames;
+  if(!attacks.has(frames)){
+    const data=atob(frames.data);
+    let end=0;
+    for(let i=0;i<frameCount(samples);i++)end+=1+data.charCodeAt(end)*4;
+    attacks.set(frames,{...frames,samples,data:btoa(data.slice(0,end)),
+      levels:btoa(atob(frames.levels).slice(0,Math.ceil(samples/levelStep)))});
+  }
+  return attacks.get(frames);
+}
+
 // For pitched families, translate neighbouring bins together around each
 // local peak. Carry phase between overlapping windows, retaining the timing
 // of the strike. For drums, leave treble noise and upper formants in place.
@@ -235,11 +251,11 @@ function drive(source,settings){
 // generated signals, never source PCM or per-note audio in the project.
 const cache=new WeakMap(),gestures=new WeakMap();
 function layers(detail) {
-  const {frames,shift,centers,body,damping,hardness,pressure,bend}=detail;
+  const {frames,shift,centers,body,damping,hardness,pressure,bend,speed=1}=detail;
   let bank=cache.get(frames);
   if(!bank){bank=new Map();cache.set(frames,bank);}
   const root=detail.vibrato?detail.root:0;
-  const key=JSON.stringify([shift,centers,body,damping,hardness,pressure,detail.pins,bend,root]);
+  const key=JSON.stringify([shift,centers,body,damping,hardness,pressure,detail.pins,bend,root,speed]);
   if(bank.has(key))return bank.get(key);
   const split=root?{root,signal:new Float32Array(frames.samples)}:null;
   let source;
@@ -248,6 +264,23 @@ function layers(detail) {
     source=bank.get('excitation');
   }else source=reconstruct(frames,shift,centers.length>0,pressure,detail.pins,bend,split);
   const result=centers.length?drive(source,detail):source.slice();
+  if(speed!==1){
+    // Move contact accents through the reconstructed scrape at a different
+    // speed without resampling the surface resonances or shortening the note.
+    const levels=atob(frames.levels);
+    const read=x=>{
+      const i=Math.floor(x),a=levels.charCodeAt(i);
+      return a+((levels.charCodeAt(i+1)||a)-a)*(x-i);
+    };
+    for(let j=0;j<result.length;j++){
+      const x=j/levelStep;
+      if(x<6||x>=levels.length-1)continue;
+      const pos=x/(levels.length-1);
+      const moved=(levels.length-1)*pos/(pos+(1-pos)/speed);
+      const offset=clamp((read(moved)-read(x))/48,-.35,.14);
+      result[j]*=10**(offset*(.45+damping*.55));
+    }
+  }
   let peak=.001,power=0,maxPower=0;
   for(let i=0;i<result.length;i++){
     peak=Math.max(peak,Math.abs(result[i]));

@@ -122,7 +122,7 @@ export function layout() {
         ${button('previous','Previous bars','left')}
         <span id="pages"></span>
         ${button('next','Next bars','right')}
-        <input type="range" aria-label="Scroll through bars" id="scroll" min="0" step="any" title="Middle-drag to pan · Wheel to zoom · Shift + wheel to scroll">
+        <input type="range" aria-label="Scroll through bars" id="scroll" min="0" step="any" title="Middle-drag to pan · Wheel for staves · Shift + wheel for bars">
         ${button('more','Bar options','dots')}
         <div class="popover" id="barMenu" hidden>
           ${button('repeats','Repeats and jumps at playhead','loop','Repeats & jumps…')}

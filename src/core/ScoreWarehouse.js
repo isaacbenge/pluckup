@@ -1,6 +1,6 @@
 import {editNavigation,routeFor} from '../music/navigation.js';
 import {noteTicks,connections} from '../music/rhythm.js';
-import {pieceFor,drumOnLine} from '../music/ensemble.js';
+import {pieceFor,drumOnLine,validateKit} from '../music/ensemble.js';
 import {workshopType} from '../music/workshop.js';
 import {makePatch} from '../music/definitions.js';
 import {resolveRow,expressionPatch} from '../music/expression.js';
@@ -11,6 +11,13 @@ import {GRID,barIndex,barStart,secondsAt,editSettings,atBar,fields,spell,atTick}
 
 const records = map => Array.from(map.values(), item => item.getJson());
 const HISTORY = 80;
+const drumIds=track=>Object.values(track.kit??{}).map(p=>p.boardId).filter(Boolean);
+function checkDrums(track,boards,profiles){
+  for(const id of drumIds(track)){
+    const b=boards.get(id)?.json;
+    if(b?.family!=='skin'||!profiles.has(b.profileId))throw Error('Missing or incompatible drum');
+  }
+}
 
 // Published models are never mutated. History shares unchanged records across edits.
 export default class ScoreWarehouse {
@@ -56,10 +63,11 @@ export default class ScoreWarehouse {
     const activeId = save.activeId;
     if (!tracks.has(activeId)) throw new Error('Missing active track');
     const {profiles:rawProfiles=[],boards:rawBoards=[]}=save;
-    if(!Array.isArray(rawProfiles)||!Array.isArray(rawBoards)||rawBoards.length>tracks.size||rawProfiles.length>rawBoards.length)
+    if(!Array.isArray(rawProfiles)||!Array.isArray(rawBoards)||rawBoards.length>save.tracks.reduce((n,t)=>n+(t.kit?drumIds(t).length:1),0)||rawProfiles.length>rawBoards.length)
       throw new Error('Invalid instrument library');
     const profiles=new Map(rawProfiles.map(p=>[p.id,hydrate(p,InstrumentProfile)]));
     const boards=new Map(rawBoards.map(b=>[b.id,hydrate(b,SoundBoard)]));
+    for(const t of tracks.values())checkDrums(t.json,boards,profiles);
     for(const t of tracks.values())if(t.json.boardId){
       const board=boards.get(t.json.boardId)?.json;
       if(!board||!profiles.has(board.profileId)||t.json.instrument!==workshopType(board.family))throw new Error('Missing or incompatible instrument');
@@ -85,6 +93,16 @@ export default class ScoreWarehouse {
     this.#commit({song,tracks,sequence,activeId,marks,profiles,boards});
   }
   #resolve(track,boards=this.#state.boards,profiles=this.#state.profiles) {
+    if(track.kit){
+      const customDrums={},fits=new Map();
+      for(const [midi,piece] of Object.entries(track.kit)){
+        if(!piece.boardId)continue;
+        const board=boards.get(piece.boardId).getJson();
+        if(!fits.has(board.profileId))fits.set(board.profileId,profiles.get(board.profileId).getJson());
+        customDrums[midi]={board,profile:fits.get(board.profileId)};
+      }
+      return {...track,customDrums};
+    }
     if(!track.boardId)return track;
     const board=boards.get(track.boardId).getJson();
     return {...track,board,profile:profiles.get(board.profileId).getJson()};
@@ -120,6 +138,35 @@ export default class ScoreWarehouse {
     const boards=new Map(this.#state.boards).set(board.json.id,board);
     const profiles=new Map(this.#state.profiles).set(profile.json.id,profile);
     this.#commit({profiles,boards,sequence,tracks:next,activeId:track.json.id});
+    return track.json.id;
+  }
+  // A kit draft may reference library files that aren't in this song yet.
+  // Import only assigned pieces. Preview does not touch history or selection.
+  workshopKit(draft,sounds=new Map(),apply=false,add=false){
+    validateKit(draft);
+    const {tracks,activeId}=this.#state,old=tracks.get(activeId).getJson();
+    if(!add&&!old.kit)throw Error('Select a drum kit first');
+    const boards=new Map(this.#state.boards),profiles=new Map(this.#state.profiles);
+    const kit=structuredClone(draft),assigned=new Map();
+    for(const piece of Object.values(kit)){
+      const key=piece.boardId;
+      if(!key||!sounds.has(key))continue;
+      if(!assigned.has(key)){
+        const sound=this.workshopSound(sounds.get(key));
+        if(sound.board.family!=='skin')throw Error('Choose a Drums instrument');
+        const fit=this.factory.create('instrumentProfile',sound.profile);
+        const profile=[...profiles.values()].find(p=>p.matches(fit))??fit;
+        const board=this.factory.create('soundBoard',{...sound.board,profileId:profile.json.id});
+        profiles.set(profile.json.id,profile);
+        boards.set(board.json.id,board);
+        assigned.set(key,board.json.id);
+      }
+      piece.boardId=assigned.get(key);
+    }
+    const track=this.factory.create('track',{...(add?{}:old),instrument:'drums',kit});
+    checkDrums(track.json,boards,profiles);
+    if(!apply)return this.#resolve(track.getJson(),boards,profiles);
+    this.#commit({tracks:new Map(tracks).set(track.json.id,track),activeId:track.json.id,boards,profiles});
     return track.json.id;
   }
   selectTrack(id) {
@@ -194,7 +241,7 @@ export default class ScoreWarehouse {
     this.#future = [];
     const next={...this.#state,...patch};
     if(patch.tracks&&next.boards.size) {
-      const used=new Set([...next.tracks.values()].map(t=>t.json.boardId));
+      const used=new Set([...next.tracks.values()].flatMap(t=>[t.json.boardId,...drumIds(t.json)]));
       next.boards=new Map([...next.boards].filter(([id])=>used.has(id)));
       const needed=new Set([...next.boards.values()].map(b=>b.json.profileId));
       next.profiles=new Map([...next.profiles].filter(([id])=>needed.has(id)));
@@ -278,6 +325,7 @@ export default class ScoreWarehouse {
     const {tracks,activeId} = this.#state;
     const track = tracks.get(activeId);
     const next = this.factory.create('track',{...track.getJson(),...track.change(key,value)});
+    if(next.json.kit)checkDrums(next.json,this.#state.boards,this.#state.profiles);
     const patch={tracks:new Map(tracks).set(activeId,next)};
     if((track.json.boardId&&!next.json.boardId)||tuningFor(track.json.instrument)!==tuningFor(next.json.instrument)) {
       patch.sequence=new Map(this.#state.sequence);

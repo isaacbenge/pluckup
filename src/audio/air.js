@@ -1,3 +1,5 @@
+import {workshopWind,workshopTrace} from './workshopWind.js';
+import {attackFrames} from './sourceDetail.js';
 import {windMotion} from './windData.js';
 import {ensembleData} from './ensembleData.js';
 import {clamp,frequency} from '../music/definitions.js';
@@ -14,6 +16,7 @@ function fingering(id,playing){
 }
 
 export function windTrace(v){
+  if(v.track.profile)return workshopTrace(v);
   const id=v.track.instrument;
   const {ratio,mode}=fingering(id,v.playing);
   if(mode==='jet'||mode==='slap'||v.playing.tonguing==='key')return;
@@ -70,33 +73,45 @@ function color(n,hz,mode){
     default:return 1;
   }
 }
-export function airSpectrum(track,midi,velocity,voice) {
-  const {instrument:id,patch:p}=track,playing=voice?.playing??baseline;
-  const seed=id+'-'+(voice?.seed??0)+'-'+midi;
-  const {tonguing}=playing;
-  const {mode,ratio}=fingering(id,playing);
-  const sounding=midi+12*Math.log2(ratio),base=frequency(midi)*ratio;
+function preset(id,sounding,velocity){
   const bank=ensembleData[id],keys=anchors[id];
   const lo=keys.findLast(k=>k<=sounding)??keys[0],hi=keys.find(k=>k>=sounding)??keys.at(-1);
   const fraction=lo===hi?0:(sounding-lo)/(hi-lo);
   const ref=bank[lo].f??bank[lo].p,upper=bank[hi].f??bank[hi].p;
+  const strengths=Array.from({length:36},(_,i)=>{
+    const h=positions.map((_,j)=>lerp(sample(bank[lo],velocity,i,j),sample(bank[hi],velocity,i,j),fraction));
+    if(Math.max(...h)<2)h.fill(0);
+    return h;
+  });
+  return {rise:lerp(ref.attack,upper.attack,fraction),tail:ref.tail,strengths};
+}
+export function airSpectrum(track,midi,velocity,voice) {
+  const {patch:p}=track,playing=voice?.playing??baseline;
+  const custom=track.profile&&workshopWind(track,midi,velocity,voice);
+  // Family controls determine fingering, never the source of the timbre.
+  const id=custom?({wind:'flute',reed:'clarinet',brass:'horn'})[track.board.family]:track.instrument;
+  const seed=id+'-'+(voice?.seed??0)+'-'+midi;
+  const {tonguing}=playing;
+  const {mode,ratio}=fingering(id,playing);
+  const sounding=midi+12*Math.log2(ratio),base=(custom?.base??frequency(midi))*ratio;
+  let rise,tail,strengths;
+  if(custom){
+    rise=custom.attack;tail=75;
+    strengths=custom.rows[0].map((_,i)=>custom.rows.map(row=>row[i]));
+  }else{
+    ({rise,tail,strengths}=preset(id,sounding,velocity));
+  }
   const gate=voice?.gate??.8;
   const power=.087*velocity*(p.volume/100)**1.35;
   const pan=clamp((midi-60)*.005,-.16,.16);
-  const rise=lerp(ref.attack,upper.attack,fraction);
   const attack=voice?.connected ? .004 : clamp(rise*.00074,.012,.09)*
     ({legato:.18,tongued:.47,portato:.79,doodle:.43,hard:.28,soft:1.55,double:.31,triple:.3,separate:.5}[tonguing]??1);
   const common={pan,release:voice?.release??p.release/1000,attack:Math.min(gate*.55,p.attack/1000+attack),offset:0,decay:0};
   if(tonguing==='key'||mode==='slap')return contactSpectrum(common,id,base,tonguing==='key'?'key':mode,power,p,seed);
   if(mode==='jet')return jetSpectrum(common,base,p.layers,power,p,seed);
-  const tones=[],strengths=[];
-  for(let i=0;i<36;i++){
-    const h=positions.map((_,j)=>lerp(sample(bank[lo],velocity,i,j),sample(bank[hi],velocity,i,j),fraction));
-    if(Math.max(...h)<2)h.fill(0);
-    strengths.push(h);
-  }
+  const tones=[];
   const norm=Math.sqrt(strengths.reduce((s,h)=>s+Math.max(...h)**2,0))||1;
-  const source=windSource(id,sounding,mode,tonguing,p.click);
+  const source=windSource(id,sounding,mode,tonguing,p.click,custom?.air);
   const flutter=tonguing==='flutter'?(id==='clarinet'?24:27):mode==='growl'?39:tonguing==='pulse'?6.5:0;
   const phase=randomFor(seed)()*Math.PI;
   const split=mode==='multi',whistle=mode==='whistle';
@@ -108,7 +123,7 @@ export function airSpectrum(track,midi,velocity,voice) {
     const hz=base*l.ratio*2**(l.cents/1200);
     if(hz>=21500)continue;
     const peak=Math.max(...h);
-    const edge=clamp(n**((p.brightness/100-.5)*1.42+(velocity-.74)*.29),.1,3.8);
+    const edge=clamp(n**((p.brightness/100-.5)*1.42+(custom?0:(velocity-.74)*.29)),.1,3.8);
     const weight=power*edge*10**(l.db/20)*(l.invert?-1:1);
     const softness=source.breath?.76/n**.22:1;
     const gain=weight*peak/norm*color(n,hz,mode)*softness;
@@ -124,13 +139,21 @@ export function airSpectrum(track,midi,velocity,voice) {
         if(hz*interval<21500)tones.push({...t,hz:hz*interval,gain:gain*(split?.69:.33),pan:-pan,secondary:true});
       }
       // A quiet early reflection follows the direct attack.
-      if(n<=5&&p.release>35&&!voice?.connected)
-        tones.push({...t,offset:t.offset+.019+ref.tail*.000052,gain:gain*.085,pan:-pan-.17,phase:t.phase+.6});
+      if(n<=5&&p.release>35&&!voice?.connected&&(!custom||gate>.095))
+        tones.push({...t,offset:t.offset+.019+tail*.000052,reflection:custom ? .019+tail*.000052 : 0,gain:gain*.085,pan:-pan-.17,phase:t.phase+.6});
     }
     // Quiet sidebands follow the bore, even when a harmonic core is weak.
     // Preserve bell filtering and user edits to phase, level and polarity.
     const response=source.through?1:clamp(color(n,hz,mode),0,1.25);
     if(!whistle)addWind(tones,t,source,weight*response,random);
+  }
+  if(custom&&tones.length&&ratio===1&&!whistle&&p.click){
+    const drive=tonguing==='hard'?1.35:tonguing==='soft'?.61:1;
+    for(const onset of custom.onsets){
+      tones.push({...common,mode:1,hz:base,fixed:true,attack:.002,phase:0,
+        gain:power*onset.level*drive*p.click/85,damp:16,
+        detail:{...onset,frames:attackFrames(onset.frames)}});
+    }
   }
   return tones;
 }

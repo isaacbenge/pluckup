@@ -158,13 +158,14 @@ export function playChord(out,track,events,start,gateFor) {
     events.length>1?[...events].sort((a,b)=>a.midi-b.midi):events;
   sorted.forEach((e,i)=>playNote(out,track,e,start,gateFor(e),i,sorted.length,sorted[0]));
 }
-export function audition(track,pitches,playing=baseline,gate=.85,take=0,pad) {
+export function audition(track,pitches,playing=baseline,gate=.85,take=0,pad,scale=false) {
   const notes=[];
-  const count=playing.stroke==='alternate'&&gate>=.9?4:1;
+  const count=scale?pitches.length:playing.stroke==='alternate'&&gate>=.9?4:1;
   for(let beat=0;beat<count;beat++) {
-    const events=pitches.map((midi,i)=>({id:'preview'+take+'-'+beat+'-'+i,midi,playing,pad,
+    const events=(scale?[pitches[beat]]:pitches).map((midi,i)=>({id:'preview'+take+'-'+beat+'-'+i,midi,playing,pad,
       velocity:.85,upstroke:Boolean(beat%2)}));
-    playChord(notes,track,events,beat*gate/count,()=>gate/count);
+    const span=scale?gate:gate/count;
+    playChord(notes,track,events,beat*span,()=>scale&&beat===count-1?span*2:span);
   }
   notes.sort((a,b)=>a.start-b.start);
   return {notes,level:track.patch.volume,length:notes.reduce((max,n)=>Math.max(max,n.end+ampTail(track)),gate)};
@@ -208,7 +209,7 @@ export function shapeVoice(tones,v) {
   for(const t of tones) {
     t.release=v.release;
     t.offset+=onset;
-    if(!t.span)t.gateTrim=onset;
+    if(!t.span)t.gateTrim=onset+(t.reflection??0);
     t.gain*=scale;
     if(dynamic==='fp'||dynamic==='sfp')t.drop=dynamic==='fp'?.38:.29;
     if(t.click){t.gain*=excitation;continue;}

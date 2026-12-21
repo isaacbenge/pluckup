@@ -1,7 +1,6 @@
 import ModelFactory from './ModelFactory.js';
 import Observer from './Observer.js';
 import ScoreWarehouse from './ScoreWarehouse.js';
-import {validateKit} from '../music/ensemble.js';
 import {validateAmp} from '../music/amplifiers.js';
 import {takeExample,withTake} from '../music/references.js';
 import {Composition,Track,Note,Rest,ExpressionMark,InstrumentProfile,SoundBoard} from '../music/models.js';
@@ -78,6 +77,13 @@ export default class StudioInterface {
     return this.#player.preview([midi],track,playing,undefined,0);
   }
   previewBoard(data,midi,pad) { return this.#player.preview([midi],this.#warehouse.workshopSound(data),undefined,pad); }
+  previewScale(data){
+    const track=this.inspectBoard(data);
+    const root=track.board.root;
+    const start=root>96?root-12:root;
+    this.#player.stopPreview();
+    return this.#player.preview([0,2,4,5,7,9,11,12].map(n=>start+n),track,undefined,undefined,0,.33,true);
+  }
   previewLength(data,seconds){
     if(!Number.isFinite(seconds)||seconds<=0||seconds>8)throw Error('Choose a preview length up to eight seconds.');
     const track=this.inspectBoard(data);
@@ -102,11 +108,12 @@ export default class StudioInterface {
     this.#player.stopPreview?.();
     return this.#player.preview(pitches,{...track,amp:structuredClone(amp)},playing,undefined,0);
   }
-  previewKit(kit,midi) {
-    validateKit(kit);
+  previewKit(kit,midi,sounds,add=false) {
+    const track=this.#warehouse.workshopKit(kit,sounds,false,add);
     this.#player.stopPreview?.();
-    return this.#player.preview([midi],{...this.#warehouse.getTrack(),kit});
+    return this.#player.preview([midi],track);
   }
+  applyKit(kit,sounds,add=false) { return this.#warehouse.workshopKit(kit,sounds,true,add); }
   preview(midi,playing,pad) { return this.#player.preview(midi,this.#warehouse.getTrack(),playing,pad); }
   previewNote(e) {
     if(!e?.midi)return;

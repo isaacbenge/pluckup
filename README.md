@@ -14,10 +14,22 @@ Use Node 18 or later. Run `npm start` and open the HTTP address printed by the s
 
 1. Open **Add staff → Instrument Workshop** or **Instrument Settings → Instrument Workshop**. Choose **Choose a recording** for one sound or **Multiple recordings** to start with a main take and add examples. Files stay on your device.
 2. Drag the selection across the waveform or enter a start and length. Choose **15 ms to 3 seconds** with a single clean attack and as much decay as possible. For background hiss, include a little quiet room tone. Compare **Original**, **Cleaned** and **Removed noise**. Lower Cleanup if it removes the sound you want. For a stereo clip try one side if the mix sounds hollow.
-3. Click **Shape instrument**. The suggested family is a starting point. Pick plucked strings, a hollow hit, a drumhead, a windchime, a scratch or brush, or drops and rain. Set the root key and listen to nearby notes. **Keep tuning** preserves the measured detuning. **Fixed pitch** triggers the same nominal pitch on every key.
+3. Click **Shape instrument**. The suggested family is a starting point. Choose plucked strings, wind, reed, brass, mallets and hollow hits, drums, windchime, scratch and brush, or drops and rain. Set the root key and listen to nearby notes. **Keep tuning** preserves the measured detuning. **Fixed pitch** triggers the same nominal pitch on every key.
 4. Compare **Short** (⅛ second) and **Long** (4 seconds) on the root key. Short notes release quickly. Long notes keep the initial strike and continue the ringing frequencies beyond the recording. The three-second limit applies only to the source selection. Clicking a Workshop note on the staff previews its written duration at the local tempo, up to eight seconds. Use Play to hear full ties and longer holds.
 5. Play a pad to edit its name, semitone offset, velocity, hardness and trigger. New pads **Follow score**. **One shot** plays the recorded span even on a short note. For an older instrument, click **All pads follow score** to switch the whole board. Use a shared choke group to stop the previous sound when another pad plays.
 6. Apply to the staff or save the instrument as a portable file. **Pads** below the staff changes the keyboard to eight pads. In this mode **1–8** trigger pads. Select mode auditions them, and the pencil enters score notes. Each note keeps its pitch and pad slot. **Instrument Settings → Edit instrument & pads** reopens the design.
+
+### Make a wind, reed or brass instrument
+
+Record a single clear note for one to two seconds, including its start. **Wind** suits flute, piccolo and whistle, **Reed** suits clarinet and oboe, and **Brass** suits trumpet, horn and tuba. Check the suggested family and root. Similar tones can be ambiguous. Try **Scale** to hear eight pitches in sequence. **Warmth** softens the upper harmonics. The other control changes air flow, reed pressure or lip pressure. **Source detail** brings in the recorded attack and changes in tone, pressure and tuning. Right-click notes on the staff for the family’s techniques.
+
+One take works. For a larger range add low and high notes at a similar strength, then a soft or strong take near the main pitch. A short clip without a steady portion uses its resonance peaks and may sound less like the instrument. The editor estimates unrecorded registers and techniques.
+
+### Build a drum kit from recordings
+
+Choose **Drums** and tap the destination pad to preview a sound. **Add kit** creates a standard drum staff. On an existing kit, open **Instrument Settings → Instrument Workshop** to replace just one pad. Save to the library to reuse a drum across projects or download its instrument file. **Customize drum kit → Sound** lists built-in banks, drums already in the song and library drums. **Load drum file** imports a portable sound directly onto a pad. Choose the beater, damping, tuning, level and pan there. The project embeds each used profile.
+
+Use **Mallets & hollow hits** for marimba-like pitched bars and vessels. For a tuned membrane, choose **Drums** and enable **Play as a pitched instrument instead**. For a shower of impacts in **Drops & rain**, raise density above 45.
 
 ### Refine an instrument with extra takes
 
@@ -34,7 +46,7 @@ Compare **Main only** and **With takes**. If the pitches are too close to distin
 
 ### Make a drum that keeps the sound of a word
 
-Select the complete word, including its quiet ending. Listen to **Cleaned** to check that the consonants survived. Choose **Hollow hit** for a vessel or **Drumhead** for a membrane. Compare **Model only** and **My sound** at the root key. Raise **Source detail** to hear more of the word, or lower it to emphasize the strike. At zero you hear the original resonances and impact model alone. The default for a hollow hit is 78. Use **One shot** on a pad to let the whole word finish even on short notes.
+Select the complete word, including its quiet ending. Listen to **Cleaned** to check that the consonants survived. Choose **Mallets & hollow hits** for a vessel or **Drums** for a membrane. Compare **Model only** and **My sound** at the root key. Raise **Source detail** to hear more of the word, or lower it to emphasize the strike. At zero you hear the original resonances and impact model alone. The default for a hollow hit is 78. Use **One shot** on a pad to let the whole word finish even on short notes.
 
 Older instruments keep their previous sound. To recover detail, open the instrument, choose **Add original recording**, select the matching sound, then click **Add source detail** and save a new copy. The existing model, key, tuning and pad edits stay in place. The original audio is necessary because the earlier file omitted the changes between sounds.
 
@@ -61,7 +73,7 @@ The first session contains an original eight-bar example, *Autumn Light*. Open t
 
 ### Continuous score
 
-Each quarter note occupies 62 pixels at 100% zoom. A 4/4 bar therefore stays 248 pixels wide, and 3/4 takes 186 pixels. The last bar never stretches to fill the viewport. Middle-drag to pan in both directions. Wheel over the score to zoom under the pointer, or Shift + wheel to pan horizontally. Trackpad horizontal scroll and the bottom scrollbar work too. Scroll over staff headers to move vertically.
+Each quarter note occupies 62 pixels at 100% zoom. A 4/4 bar therefore stays 248 pixels wide, and 3/4 takes 186 pixels. The last bar never stretches to fill the viewport. Middle-drag to pan in both directions. Wheel anywhere over the score to scroll vertically. Shift + wheel, trackpad horizontal scroll and the bottom scrollbar move through time. Use + and − to zoom, or click the percentage to reset. At 200% staves and notes double in size and bars are 1.5 times as wide. At very high zoom the vertical size stops at 300% while beat spacing keeps increasing for short subdivisions.
 
 ### Rhythm and phrasing
 
@@ -133,6 +145,10 @@ The runtime uses mathematical oscillators. `src/audio/profiles.js` contains spec
 With Resonance enabled, the nearest measured pitch provides each harmonic's carrier and its time-varying sine and cosine weights. Offset, gain, polarity, tuning, phase and additional envelopes apply to each layer. The Click control excites a bank of short windowed sinusoidal modes derived from the attack residual. The highest piano keys include separate soundboard modes. Unmeasured pitches transpose the closest available profile. It is an approximation, particularly in extreme registers. The mandolin references span G3–A6 and the ukulele references span C4–C6. Changing instrument changes timbre. The acoustic bass models a Washburn AB95 hollowbody with a short speaking string length. The upright bass uses soft pizzicato. The bass WAV bank is mapped by sounding pitch, one octave below its file labels. The nylon guitar input marked D5 is centered near 622 Hz and mapped as D♯5.
 
 Use **Tone editor → Single sine** for an isolated oscillator. Duplicate and invert a copy to demonstrate cancellation. Change phase, pitch or offset to hear interference. Up to 128 layers per note can be edited. Source spectrum dots sample the synthesis envelopes. FFT analyzes the summed mono mix before loudness processing. Waveform shows the two channels. The displayed source count includes short attack components.
+
+### Workshop wind comparisons
+
+With development dependencies installed, use `node tools/ensembleRefs.mjs` for the Philharmonia set and `node tools/workshopWindRefs.mjs` for the VSCO set. Run `node tools/compareWorkshopWinds.mjs` to analyze the local sustained notes, compare held-out recordings and render every semitone between the low and high takes. Add `--examples` to write portable numerical fits under `output/ensemble`. The comparison leaves built-in instruments unchanged. See [results and limits](Technique-comparisons.md#workshop-wind-recordings).
 
 ### Ensemble calibration
 

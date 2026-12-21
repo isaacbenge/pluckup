@@ -126,6 +126,25 @@ The original ensemble study collected 172 MP3 files. One high tom file was silen
 - **Ensemble** — The [Philharmonia samples](https://philharmonia.co.uk/resources/sound-samples/) supply measured attacks, release estimates, noise and five spectra of up to 36 harmonics per normal note. The synthesizer interpolates across pitches and available dynamics. Room reflections, fingering colors, mutes and preparations are approximations.
 - **Dynamics** — Four repeated quarter notes on MIDI 60 at 120 BPM, Humanize off, pre-monitor live playback measured over two seconds. The f to fff change previously measured about 0.02 LU on acoustic guitar. It now measures about 3.83 LU on guitar and 4.52 LU on grand piano. Calibration attenuates each bank before the existing meter. Very dense or heavily boosted passages may still hit the safety limits.
 
+## Workshop wind recordings
+
+The study uses 107 [Philharmonia](https://philharmonia.co.uk/resources/sound-samples/) notes plus 59 sustained [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) notes from version `4403009`. The audio and fitted examples remain in the local development folder. The Workshop derives each instrument’s tonal data from its own recordings. Tonguing, articulation and playing controls share the existing wind engine.
+
+The [comparison](tools/compareWorkshopWinds.mjs) builds each instrument from the middle take, then adds the low and high takes in the same dynamic group. It holds out the other pitches in that group. The table reports mean cosine similarity between the recorded and generated harmonic amplitudes over the first 18 harmonics, measured at four times from 230 to 620 ms. A score near 1 means similar relative harmonic energy. It does not measure pitch accuracy, the initial attack, room sound, musical phrasing or perceived realism. The comparisons use the detected pitch and the intended family. These recordings informed the design, so they do not constitute an independent test of the classifier.
+
+| Instrument | Source notes | Correct family suggestions | Held-out notes | One take | Three takes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Piccolo | 5 | 5 | 2 | .989 | .992 |
+| Flute | 20 | 13 | 7 | .896 | .935 |
+| Clarinet | 33 | 29 | 8 | .868 | .890 |
+| Oboe | 18 | 14 | 6 | .839 | .851 |
+| Trumpet | 20 | 11 | 7 | .969 | .969 |
+| French horn | 31 | 28 | 8 | .856 | .924 |
+| Trombone | 23 | 22 | 5 | .879 | .897 |
+| Tuba | 16 | 15 | 6 | .885 | .913 |
+
+All 272 semitones across the eight test ranges rendered with finite, audible sustain. Automatic family suggestions matched 137 of 166 recordings. Nearest semitone agreed with 144 file labels. Five clarinet and two flute takes differed by one semitone. Fifteen trombone takes measured an octave lower than their labels. In each, the raw waveform correlated more strongly at the estimated period than the labeled one. One of those comparisons was weak at both periods. Pitch labels and estimates both warrant checking. Users can select a family and remap the root key.
+
 ## Winds, reeds and brass
 
 [Wind calibration](tools/fitWind.mjs) uses 107 sustained [Philharmonia notes](https://philharmonia.co.uk/resources/sound-samples/) from the existing ensemble set. The set contains 20 flute, 33 clarinet, 31 French horn and 23 trombone notes. The analysis separates the energy around each harmonic from its center, then estimates fine pitch motion from phase differences and short-term pressure from changes in level. These are measurements of recorded sound. They cannot recover a player's actual breath pressure or fingering.

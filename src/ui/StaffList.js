@@ -49,6 +49,21 @@ export default class StaffList {
     this.attach(sc);
     return sc;
   }
+  layout(zoom) {
+    const list=this.container,style=getComputedStyle(list);
+    const header=parseFloat(style.getPropertyValue('--rowTop'));
+    const base=Math.max(parseFloat(style.getPropertyValue('--minRow')),list.clientHeight/this.scores.size);
+    // Keep controls usable in overview. Beyond 300% reserve extra space
+    // for placing short subdivisions without making a staff taller again.
+    const scale=Math.min(3,zoom);
+    const height=Math.max(132+header,base*scale);
+    list.style.gridAutoRows=height+'px';
+    for(const sc of this.scores.values()){
+      sc.layoutHeight=base-header;
+      sc.staffScale=scale;
+    }
+    return height;
+  }
   sync(s,previous) {
     const {first=0,zoom=1}=previous??{};
     for(const [id,score] of this.scores) {

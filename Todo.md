@@ -71,16 +71,25 @@ Follow [From a three-second sound to a playable instrument](Custom-instruments.m
 - [x] ~~Plucked strings — move the string series, preserve off-series body peaks, vary string weight, contact and damping, and retain plucked techniques.~~
 - [ ] Fit actual string length, gauge, stiffness, strike position and dissipation from multiple pitches. Add independent piano hammer and soundboard models.
 - [x] ~~Hollow tubs and blocks — vary cavity, shell, contact and loss separately. Make an eight-pad study with four sizes and two strike hardnesses from one tub sound.~~
+- [x] ~~Assign Workshop drum sounds to individual pads of a standard kit. Audition them with the beater, damper, tuning, pan and level settings. Support project, library and portable sounds, undo, reload and shared profiles.~~
+- [x] ~~Keep mallets and hollow objects on a pitched staff. Allow an existing pitched drum instrument to keep its melodic pads.~~
+- [ ] Let users collect several different hits in one Workshop session, map them to pads together and export a reusable whole-kit file.
 - [x] ~~Drumhead — change tension using approximate membrane modes, retain shell peaks, vary damping and hardness.~~
 - [ ] Distinguish a different drum radius from changing head tension. Add density, hand pressure, membrane coupling and strike position.
 - [x] ~~Windchimes — fit inharmonic modes, vary tube lengths, beating, independent decay, suspension damping and striker hardness.~~
 - [ ] Add scale presets for racks and seeded wind gestures with swinging contact and collision timing.
 - [x] ~~Scratches and brushes — vary contact speed, noise texture, stroke duration and fixed surface response.~~
 - [ ] Add continuous strokes, explicit path and force controls, loops and tuned resonators.
-- [x] ~~Drops and rain — detect impact clusters, synthesize rising droplet tones with a fixed surface and vary density and stereo position.~~
+- [x] ~~Drops and rain — preserve the original impact, reuse the fitted attack and resonances for extra droplets, vary density and stereo position.~~
+- [x] ~~Use measured scrape accents to vary contact timing across keys. Reduce added grain on detailed takes and avoid doubling a measured chime pair.~~
+- [ ] Track a droplet’s pitch rise separately from the slower surface resonance. Check against isolated drops and tuned rain drums.
 - [ ] Fit shakers and wind separately. Preserve measured timing distributions and expose adjustable spread and impact hardness.
 - [x] ~~Offer optional additional clips of the same instrument. Estimate fixed versus moving modes and preserve the first fit for comparison.~~
-- [ ] Blown instruments — analyze held air columns separately from plucks and voices. Identify stable sustains, pressure onset, noisy breath bands and register changes.
+- [x] ~~Detect sustained sounds from overlapping spectra. Measure onset, pressure variation, pitch drift, energy around harmonics and five stages of harmonic response. Suggest Wind, Reed or Brass with manual override.~~
+- [x] ~~Use uploaded takes for wind, reed and brass scales, warmth and pressure controls, tonguing and family articulations. Audition a scale, short note or long hold before applying.~~
+- [x] ~~Compare single and three-take instruments with held-out notes from eight instruments, including piccolo. Sweep semitones across recorded registers.~~
+- [ ] Improve automatic separation of trumpet, reed, high flute, pitched percussion and voice. Test on new players and phone recordings. Detect uncertain octaves and show alternative roots.
+- [ ] Learn register breaks and breath transitions from connected phrases. Validate with blind comparisons including the attack, room, release and extreme registers.
 - [ ] Flutes, recorders and panpipes — separate air-jet noise from tube modes, estimate bore and end correction, and model overblowing, breath and tonguing.
 - [ ] Whistles, ocarinas and human whistling — distinguish duct, cavity and lip sources, with pressure, pitch drift, glides and air leakage.
 - [ ] Kazoo and other mirlitons — separate hummed excitation from buzzing membrane response. Control membrane tension, buzz threshold and tube color independently.
@@ -324,7 +333,7 @@ This audit follows the [MuseScore Studio handbook](https://handbook.musescore.or
 ### Editing and navigation
 
 - [ ] Add project templates, instrument search by family and range, custom ensembles, transposing instruments, staff reordering, linked and independent staves, visible groups, brackets and staff names.
-- [x] ~~Keep a fixed horizontal beat scale across all staves, pan by middle-drag and horizontal scroll, and zoom about the pointer.~~
+- [x] ~~Scroll vertically with the wheel anywhere over the staves. Pan with Shift + wheel, horizontal scroll or middle drag. Scale notation and rows with the zoom buttons, keeping the selected staff visible.~~
 - [ ] Add timeline navigator, jump to rehearsal marks and events, overview of section density, full score and focused part, markers, zoom to selection and follow-playhead options.
 - [ ] Add four independent voices per staff, voice exchange, stem-independent overlapping notes, unison voices, cross-staff notes, staff type changes, mid-score instrument changes and cues.
 - [ ] Add letter and octave shortcuts, pitch-first and duration-first input, insert, replace, repitch, rhythm-only, live metronome entry, step MIDI, real-time MIDI and virtual keyboard split.

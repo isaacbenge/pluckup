@@ -2,6 +2,7 @@ import {clamp,frequency} from '../music/definitions.js';
 import {sourceMix} from '../music/workshop.js';
 import {detectedNote} from '../music/references.js';
 import {randomFor} from '../music/expression.js';
+import {attackFrames} from './sourceDetail.js';
 import {Fourier} from './Fourier.js';
 import {headMode,workshopResponse} from './workshopResponse.js';
 import {shapeDuration} from './workshopDuration.js';
@@ -101,7 +102,7 @@ export function workshopSpectrum(track,midi,velocity,padIndex,seed=0,voice) {
       amount*=fixed?body*.12:.32+body*.35;decay=18;
     }else if(rain){
       if(motion<0){fixed=true;hz=measured;}
-      amount*=.48;decay=Math.max(28,loss);
+      amount*=.48;decay=Math.max(28,loss)*(1+Math.max(0,.45-texture)*2);
     }
     hz*=layer.ratio/layer.band*2**(layer.cents/1200);
     if(hz<18||hz>21500)continue;
@@ -111,12 +112,14 @@ export function workshopSpectrum(track,midi,velocity,padIndex,seed=0,voice) {
     const tone={...base,mode:layer.band,hz,gain,decay,phase:phase+layer.phase*Math.PI/180,phaseEdit:layer.phase*Math.PI/180,
       offset:layer.delay/1000,fixed};
     tones.push(tone);
-    if(kind==='chime'&&layer.band<=6&&body>0) {
-      tones.push({...tone,hz:hz*(1.00042+layer.band*.00012),gain:gain*.38*body,pan:-tone.pan,decay:decay*1.3});
+    if(kind==='chime'&&layer.band<=6&&body>0&&!modes.some(other=>
+      other&&other!==mode&&Math.abs(other[0]-measured)<measured*.012)){
+      // Do not double an already measured beating pair.
+      tones.push({...tone,hz:hz*(1.00042+layer.band*.00012),gain:gain*.31*body*(1-detail*.6),pan:-tone.pan,decay:decay*1.3});
     }
   }
   if(detail&&tones.length&&level>0) {
-    const pitched=kind==='pluck'||kind==='chime'||voice?.follow&&(scratch||rain);
+    const pitched=kind==='pluck'||kind==='chime'||scratch||rain;
     const centers=[];
     if(kind==='hollow'||kind==='skin'){
       for(const t of tones){
@@ -131,6 +134,7 @@ export function workshopSpectrum(track,midi,velocity,padIndex,seed=0,voice) {
         gain:strength*detail*source.weight,detail:{frames:source.fit.frames,pins:source.pins,root:source.fit.rootHz,
           shift:pitched?clamp(shift,.125,8):centers.length?clamp(shift**(kind==='skin'?.72:.83),.4,2.5):1,
           centers,body,damping:texture,hardness,
+          speed:scratch?clamp(shift**.42,.65,1.75):1,
           contact:Math.min(.09,source.fit.duration*.31,source.fit.attack+.033)}});
     }
   }
@@ -138,7 +142,7 @@ export function workshopSpectrum(track,midi,velocity,padIndex,seed=0,voice) {
   if(!patch.click)return tones;
   // Short windowed sine packets recreate the measured attack texture. Contact
   // speed affects packet spacing, independent of the fixed surface modes.
-  const excitation=level*patch.click/50;
+  const excitation=level*patch.click/50*(kind==='pluck'?1:1-detail*.72);
   const weights=p.noise.map((x,i)=>Math.sqrt(x)*(.23+Math.min(1,i*.19)));
   const norm=Math.sqrt(weights.reduce((a,x)=>a+x*x,0))||1;
   function contact(time,span,strength,speed=1) {
@@ -160,15 +164,28 @@ export function workshopSpectrum(track,midi,velocity,padIndex,seed=0,voice) {
     for(let t=0;t<length;t+=Math.max(.009,interval*(1+random()*.3)))
       contact(t,clamp(interval*2.4,.021,.09),(.44+.2*random())*Math.min(1,(length-t)/.04),speed**.24);
   } else if(rain) {
-    const count=1+Math.floor(texture**2*22);
-    for(let j=0;j<count;j++){
-      const time=j?(p.pulses[j]??(j+.16*random())*Math.max(p.duration,.52)/count):0;
-      const freq=clamp(target*(1+random()*.17),55,7800);
-      contact(time,.014,.45);
-      for(let k=0;k<5;k++)tones.push({...base,mode:1,hz:freq*(.9+.054*k),offset:time+k*.006,
-        span:.022,phase:0,gain:excitation*(1-k*.16)*.56,click:true,attack:0,pan:random()*.46});
-      if(body)tones.push({...base,mode:1,hz:modes.find(Boolean)?.[0]??p.rootHz,offset:time,phase:0,
-        gain:excitation*body*.31,decay:24,click:true,span:.046});
+    // One drop at the neutral setting. Additional droplets excite the
+    // actual recorded surface with slightly different sizes and timing.
+    const count=Math.round(18*clamp((texture-.45)/.55,0,1)**1.5);
+    const first=tones.filter(t=>t.detail).sort((a,b)=>b.gain-a.gain)[0];
+    const ringing=tones.filter(t=>!t.detail).slice(0,5);
+    contact(0,.012,.24);
+    for(let j=1;j<=count;j++){
+      const time=(j+.28*random())*Math.min(voice?.gate??3,Math.max(.55,p.duration))/(count+1);
+      const scale=2**(random()*.39),pan=random()*.55;
+      const strength=(.28+.11*random())*patch.click/50;
+      if(first){
+        const {frames,shift}=first.detail;
+        tones.push({...base,hz:first.hz*scale,mode:1,phase:0,offset:time,pan,
+          fixed:true,attack:.001,decay:0,damp:9,gain:first.gain*strength,
+          detail:{...first.detail,frames:attackFrames(frames),shift:clamp(shift*scale,.125,8),skip:0}});
+      }
+      for(const t of ringing){
+        const hz=t.fixed?t.hz:t.hz*scale;
+        if(hz>=21500)continue;
+        tones.push({...base,mode:t.mode,hz,phase:t.phase,offset:time,pan,
+          gain:t.gain*strength*(.5+body),decay:Math.max(23,t.decay),attack:.001});
+      }
     }
   }else{
     contact(0,clamp(p.attack*.4+.012,.009,.035)*(1.32-hardness*.65),

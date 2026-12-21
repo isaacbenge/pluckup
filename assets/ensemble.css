@@ -14,6 +14,9 @@
 .banks button{flex:1;height:auto;padding:9px 5px}
 .pieces{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .pieces button{height:auto;justify-content:flex-start;gap:9px;font-size:14px}
+.pieces .assigned:after{content:'•';margin-left:auto}
+.gear select{max-width:100%}
+.gear [role=alert]{color:var(--burnt)}
 .pieces small{font:11px var(--mono);opacity:.76}
 .gear{display:grid;gap:10px;padding:13px 17px;background:var(--cream);border-radius:9px;min-width:0}
 .gear .sectionLabel{justify-content:space-between}

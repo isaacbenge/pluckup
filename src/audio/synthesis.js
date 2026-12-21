@@ -192,7 +192,7 @@ export function sequence(snapshot,written=false) {
 // Fixed per-instrument calibration preserves the internal balance when
 // other tracks enter or leave. The safety meter operates on the resulting mix.
 export function channelTrim(track) {
-  if(!track.patch.resonance||track.profile)return 1;
+  if(!track.patch.resonance||track.profile&&!instrumentInfo[track.instrument].engine)return 1;
   const engine=instrumentInfo[track.instrument].engine;
   return engine==='air'?.54:engine==='drums'?.39:.17;
 }

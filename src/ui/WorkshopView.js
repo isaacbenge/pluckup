@@ -2,6 +2,7 @@ import {clamp,pitchName} from '../music/definitions.js';
 import {families,sourceMix,defaultBoard,padPitch,safeText as esc} from '../music/workshop.js';
 import {takeRoles,maxInstrumentBytes,fittedSteps,detectedNote,registerFor,replaceMain} from '../music/references.js';
 import {showReferences,mainTake} from './WorkshopReferences.js';
+import {pieces,makeKit} from '../music/ensemble.js';
 import {surface} from './Score.js';
 import {icon} from './icons.js';
 
@@ -12,6 +13,7 @@ const range=(id,label,value,min=0,max=100)=>`<label class="wsRange"><span>${labe
   <input id="${id}" type="range" min="${min}" max="${max}" value="${value}" aria-label="${label}"></label>`;
 const preview=(id,text)=>`<button class="outlined" id="${id}">${icon('play',13)}${text}</button>`;
 const stepName={pluck:'Related peaks suggest a vibrating string.',hollow:'A short impact excites several resonances.',
+  wind:'A stable, clear tone suggests an air jet.',reed:'A sustained harmonic pattern suggests a reed.',brass:'A sustained stack of harmonics suggests brass.',
   skin:'Low modes ring after a strike.',chime:'Narrow peaks carry on after the attack.',
   drops:'Brief high-frequency contacts suggest droplets.',scratch:'A noisy texture changes through the clip.'};
 
@@ -23,6 +25,8 @@ export default class WorkshopView {
     this.theme=dialogs.theme;this.pad=0;this.serial=0;
     const {track}=this.api.getSnapshot();
     this.existing=!add&&track.board;
+    this.drumSlot=38;
+    this.pitchedDrum=this.existing?.family==='skin';
     this.name='New instrument';this.main=this.latest=null;this.windows={};this.inbox=[];
     this.cleanup=55;this.channel='mix';
     dialogs.show('Instrument Workshop','<div id="workshop"></div>',true);
@@ -296,7 +300,7 @@ export default class WorkshopView {
       ${p.frames?`<div class="wsSource">
         ${range('wsMix','Source detail',sourceMix(p,b))}
         <div class="wsRow">${preview('wsModel','Model only')}${preview('wsCombined','My sound')}</div>
-        <small>Raise detail to keep words and textures. Saved instruments and songs can contain recognizable speech.</small>
+        <small id="wsDetailHint">Raise detail to keep words and textures. Saved instruments and songs can contain recognizable speech.</small>
       </div>`:`<div class="wsSource">
         <div><strong>Model only</strong><small>This older file saved the resonances but lost the timing of the sound. Select the original recording to restore its detail and keep your pads.</small></div>
         <input type="file" id="wsSourceFile" accept="audio/*,video/*,.wav,.mp3,.m4a,.flac,.mp4,.webm" hidden>
@@ -313,7 +317,14 @@ export default class WorkshopView {
           ${range('wsBody','Body',b.body)}${range('wsTexture','Texture',b.texture)}
           <div id="wsKeys"></div>
           <small id="wsRangeNote"></small>
-          <div class="wsRow wsLengths"><b>Note length</b>${preview('wsShort','Short')}${preview('wsLong','Long')}</div>
+          <div class="wsRow wsLengths"><b>Preview</b>${preview('wsShort','Short')}${preview('wsLong','Long')}${preview('wsScale','Scale')}</div>
+        </section>
+        <section id="wsDrums" hidden>
+          <strong>Choose a drum pad</strong>
+          <small id="wsDrumHint"></small>
+          <div id="wsDrumPads"></div>
+          <small>Save to library to use this sound in any kit under Instrument Settings → Customize drum kit → Sound.</small>
+          <label><input id="wsDrumScale" type="checkbox"> Play as a pitched instrument instead</label>
         </section>
         <section id="wsBoard">
           <div class="wsRow"><strong>Soundboard</strong><button id="wsAllHold" class="outlined" hidden>All pads follow score</button></div>
@@ -327,6 +338,7 @@ export default class WorkshopView {
     this.bind('wsReturn',()=>this.main?this.open(this.main.file,{window:this.main}):this.choose());
     this.bind('wsTakes',()=>showReferences(this));
     this.bind('wsShort',()=>this.api.previewLength(this.data,.125));
+    this.bind('wsScale',()=>this.api.previewScale(this.data));
     this.bind('wsLong',()=>this.api.previewLength(this.data,4));
     this.bind('wsAllHold',()=>{for(const pad of b.pads)pad.gate='hold';this.padEditor();});
     if(p.frames){
@@ -345,15 +357,46 @@ export default class WorkshopView {
     for(const key of ['body','texture'])this.el(key==='body'?'wsBody':'wsTexture').oninput=e=>{
       b[key]=+e.target.value;e.target.previousElementSibling.value=b[key];
     };
+    const active=this.api.getSnapshot().track;
+    const addKit=this.add||!active.kit;
+    const kit=addKit?makeKit():active.kit;
+    const drum=()=>b.family==='skin'&&!this.pitchedDrum;
+    const draft=()=>({...kit,[this.drumSlot]:{...kit[this.drumSlot],boardId:'recording'}});
+    const sounds=new Map([['recording',this.data]]);
+    const applyLabel=this.el('wsApply').textContent;
+    this.el('wsDrumPads').innerHTML=pieces.map(p=>`<button data-slot="${p.midi}">${p.label}</button>`).join('');
+    this.el('wsDrumScale').checked=this.pitchedDrum;
+    this.el('wsDrumScale').onchange=e=>{this.pitchedDrum=e.target.checked;refresh();};
+    for(const btn of this.root.querySelectorAll('[data-slot]')){
+      btn.onclick=async()=>{
+        this.drumSlot=+btn.dataset.slot;refresh();
+        try{await this.api.previewKit(draft(),this.drumSlot,sounds,addKit);}catch(e){this.error(e);}
+      };
+    }
     const refresh=()=>{
+      const slot=pieces.find(p=>p.midi===this.drumSlot).label;
+      this.el('wsDrums').hidden=b.family!=='skin';
+      this.el('wsDrumPads').hidden=this.pitchedDrum;
+      this.el('wsDrumHint').textContent=this.pitchedDrum?'This sound will use a melodic staff.':
+        addKit?'Tap a pad to hear the sound in a new acoustic kit.':'Tap a pad to replace just that piece on the current drum staff.';
+      for(const btn of this.root.querySelectorAll('[data-slot]'))btn.setAttribute('aria-pressed',+btn.dataset.slot===this.drumSlot);
+      for(const el of this.root.querySelectorAll('#wsBoard,.wsRoot,.wsLengths,#wsKeys,#wsRangeNote'))el.hidden=drum();
+      this.el('wsApply').textContent=drum()?(addKit?'Add kit · ':'Replace ')+slot:applyLabel;
       if(p.frames){
         this.el('wsMix').value=sourceMix(p,b);
         this.el('wsMix').previousElementSibling.value=sourceMix(p,b);
       }
-      this.el('wsHint').textContent=families[b.family].hint;
+      const air=families[b.family].engine==='air';
+      if(p.frames)this.el('wsDetailHint').textContent=air?
+        'Source detail follows the recorded changes in tone, pressure and tuning. Use Scale to check the register.':
+        'Raise detail to keep words and textures. Saved instruments and songs can contain recognizable speech.';
+      this.el('wsHint').textContent=families[b.family].hint+(air&&!p.bore?' No steady tone detected. Try holding one clear note for 1–2 seconds.':'');
+      this.el('wsScale').disabled=b.unpitched;
       const axes=families[b.family].axes;
       this.el('wsBody').parentElement.firstChild.textContent=axes[0];
       this.el('wsTexture').parentElement.firstChild.textContent=axes[1];
+      this.el('wsBody').setAttribute('aria-label',axes[0]);
+      this.el('wsTexture').setAttribute('aria-label',axes[1]);
       const midi=[-12,-5,0,7,12].map(x=>b.root+x).filter(m=>m>=21&&m<=108);
       this.el('wsKeys').innerHTML=midi.map(m=>`<button data-listen="${m}" aria-pressed="${m===b.root}">${pitchName(m)}</button>`).join('');
       const notes=[0,...Object.values(p.references?.takes??{}).map(t=>t.steps)].sort((a,b)=>a-b)
@@ -378,7 +421,9 @@ export default class WorkshopView {
       this.download(b.name+'.instrument.json',new Blob([JSON.stringify(this.data)],{type:'application/json'}));
     });
     this.bind('wsApply',()=>{
-      this.api.applyBoard(this.data,this.add);this.dialogs.dialog.close();this.done();
+      if(drum())this.api.applyKit(draft(),sounds,addKit);
+      else this.api.applyBoard(this.data,this.add);
+      this.dialogs.dialog.close();this.done();
     });
   }
   async play(midi,pad){

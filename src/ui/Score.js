@@ -17,6 +17,7 @@ export function surface(canvas) {
   return {c,w,h};
 }
 export const beatPixels=62;
+export const beatWidthFor=zoom=>beatPixels*(zoom<=1?zoom:zoom<=2?1+(zoom-1)/2:zoom-.5);
 const lowStep = [staffStep(64),staffStep(43)];
 export const zooms = [.5,.75,1,1.25,1.5,2,3,4,6,8,12,16];
 export class Score {
@@ -35,7 +36,7 @@ export class Score {
     return this.labelsAt?.find(m=>x>=m.x&&x<m.end&&Math.abs(y-m.y)<9);
   }
   hit(x,y,draw=false) {
-    let best = draw&&this.instrument==='drums'?this.drumGap*.72:draw ? Math.min(10,this.g*.84) : 16;
+    let best = draw&&this.instrument==='drums'?this.drumGap*.72:draw ? this.g*.84 : Math.max(16,this.g);
     let found;
     for (const item of this.hits) {
       const dist = Math.hypot(x-item.x,y-item.y);
@@ -96,17 +97,25 @@ export class Score {
     this.map=s.timeline;
     const kit=this.instrument==='drums';
     const mid=this.mid=(h+31)/2;
-    const g=this.g=Math.min(w/32,clamp(((this.layoutHeight||h)-37)/21,5.3,13.5));
+    const g=this.g=Math.min(w/11,clamp(((this.layoutHeight||h)-37)/21,5.3,13.5)*(this.staffScale??1));
     // Keep the clef gutter and tick scale identical on every row. Key and
     // meter changes are flagged on the ruler and pinned as they scroll past.
     if(this.gutterMap!==this.map){
       this.keySpace=this.map.reduce((n,part)=>Math.max(n,Math.abs(keyInfo(part.key).fifths)),0);
       this.gutterMap=this.map;
     }
-    const left=this.left=Math.round(32+(7.3+this.keySpace*.89)*g);
-    const beat=this.beatWidth=beatPixels*this.zoom;
+    // A large clef on a phone must leave room for the notes. The ruler
+    // and toolbar keep the key and meter available in this compact view.
+    const gutter=32+(7.3+this.keySpace*.89)*g;
+    const compact=this.zoom>1&&gutter>w*.52;
+    const left=this.left=Math.round(compact?Math.max(72,6.25*g):gutter);
+    const beat=this.beatWidth=beatWidthFor(this.zoom);
     this.total=s.totalTicks;
     this.capacity=Math.max(1,Math.floor((w-left-24)*PPQ/beat));
+    if(this.centerTick!=null){
+      this.first=this.centerTick-this.capacity/2;
+      this.centerTick=null;
+    }
     this.first=clamp(this.first,0,Math.max(0,s.totalTicks-this.capacity));
     this.span=Math.min(s.totalTicks,this.capacity);
     this.last=this.first+this.span;
@@ -166,6 +175,7 @@ export class Score {
         const spacing=kit?this.drumGap*2:g;
         for (let i=0;i<5;i++) lineTo(staffLeft,base-i*spacing,right,base-i*spacing,sub,.95);
         glyph(kit?0xe069:staff?0xe062:0xe050,staffLeft+1.9*g,base-(kit?2:staff?3:1)*spacing);
+        if(compact)continue;
         const keyMarks=(x,count,sharp,natural=false)=>{
           if(kit)return;
           const offsets=sharp?[8,5,9,6,3,7,4]:[4,7,3,6,2,5,1];
@@ -245,7 +255,7 @@ export class Score {
         if(baseTicks<4*PPQ)addStem(+down,{x,y,down,d,color,start:e.start},preview);
       } else if (tab) {
         const fret = e.tab?.fret ?? (preview?mode.fret:null);
-        c.fillStyle=paper;c.fillRect(x-10,y-g*.76,20,g*1.52);
+        c.fillStyle=paper;c.fillRect(x-Math.max(g,10),y-g*.76,Math.max(g,10)*2,g*1.52);
         label(fret??'×',x,y,Math.max(12,g*1.35),fret==null?rust:color,740);
         const rhythm=e.start+'-'+e.staff;
         if(!rhythms.has(rhythm)) glyph(d.note,x,e.staff?y1-g:y2+2.65*g,color,g*2.45);

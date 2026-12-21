@@ -43,7 +43,7 @@ export class Track extends Record {
     const instrument = json.instrument ?? 'piano';
     check(typeof instrument==='string'&&Object.hasOwn(instrumentInfo,instrument),'Unknown instrument');
     check(instrumentInfo[instrument].kind ? typeof json.boardId==='string'&&!!json.boardId : json.boardId==null,'Invalid board reference');
-    check(!Object.hasOwn(json,'board')&&!Object.hasOwn(json,'profile'),'Unexpected nested sound');
+    check(!Object.hasOwn(json,'board')&&!Object.hasOwn(json,'profile')&&!Object.hasOwn(json,'customDrums'),'Unexpected nested sound');
     // Import projects from the initial oscillator-only preview. Preserve
     // hand-edited patches in raw sine mode and upgrade untouched presets.
     if (Array.isArray(json.patch?.layers) && json.patch.layers[0]?.band === undefined) {
@@ -102,9 +102,16 @@ const nameOK=(s,limit)=>typeof s==='string'&&s.trim().length&&s.length<=limit;
 const only=(obj,...keys)=>Object.keys(obj).every(key=>keys.includes(key));
 const header=['schemaVersion','type','id'];
 function checkFit(p,main=false) {
-    check(p&&only(p,...(main?[...header,'references']:[]),'frames','rootHz','duration','attack','modes','noise','pulses','pitched','suggestion')&&
+    check(p&&only(p,...(main?[...header,'references']:[]),'frames','bore','rootHz','duration','attack','modes','noise','pulses','pitched','suggestion')&&
       typeof p.suggestion==='string'&&Object.hasOwn(families,p.suggestion)&&typeof p.pitched==='boolean'&&within(p.rootHz,20,12000)&&
       within(p.duration,.008,3)&&within(p.attack,0,.5),'Invalid fitted profile');
+    if(Object.hasOwn(p,'bore')){
+      const b=p.bore,series=(values,n,min,max)=>Array.isArray(values)&&values.length===n&&values.every(x=>integer(x,min,max));
+      check(b&&only(b,'attack','harmonic','pitch','pressure','fringe')&&integer(b.attack,8,200)&&
+        Array.isArray(b.harmonic)&&b.harmonic.length===5&&b.harmonic.every(h=>series(h,36,0,10000))&&
+        series(b.fringe,36,0,10000)&&integer(b.pitch?.length,13,161)&&series(b.pitch,b.pitch.length,-36,36)&&
+        series(b.pressure,b.pitch.length,-21,21),'Invalid breath measurements');
+    }
     check(!Object.hasOwn(p,'frames')||validFrames(p.frames),'Invalid Fourier frames');
     check(Array.isArray(p.modes)&&p.modes.length>0&&p.modes.length<=48&&p.modes.every(m=>
       Array.isArray(m)&&m.length===5&&within(m[0],20,21000)&&within(m[1],0,1)&&within(m[2],.1,500)&&

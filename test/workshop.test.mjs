@@ -541,7 +541,7 @@ test('new pads follow the written duration. One shot remains an explicit overrid
   assert.ok(long.gate>3&&long.follow);
 });
 
-test('short contacts release quickly and long notes ring past the recording on all six families',()=>{
+test('short contacts release quickly and long notes ring past the recording on every family',()=>{
   const api=new StudioInterface();api.newProject();
   for(const family of Object.keys(families)){
     const d=multi(family);
@@ -552,7 +552,8 @@ test('short contacts release quickly and long notes ring past the recording on a
     assert.ok(peak(x)>.001&&peak(x.subarray(2800))===0,family);
     const long=audition(track,[57],{},4.2);
     const tones=voiceSpectrum(long.notes[0]);
-    assert.ok(tones.some(t=>t.ring&&!t.ring.fade),family);
+    if(families[family].engine==='air')assert.ok(tones.some(t=>t.contour&&t.decay===0),family);
+    else assert.ok(tones.some(t=>t.ring&&!t.ring.fade),family);
     const end=Math.ceil(long.length*RATE);
     const y=new Renderer(long).render(0,end+4800)[0];
     assert.ok(y.every(Number.isFinite)&&peak(y)<1,family);
