@@ -135,3 +135,45 @@ test('sound check compares independent notes, matches levels, leaves the project
   const legacy=board({...main.profile});delete legacy.profile.frames;
   assert.deepEqual(Object.keys(await api.checkSound(legacy,testNote,64)),['test','model']);
 });
+
+test('ridged scrapes use timed contacts and stay distinct from bells and isolated drops',()=>{
+  // Synthetic damped impacts, independent of any user recording.
+  const strike=(hz,hits,loss=310,seconds=.65)=>Float32Array.from({length:RATE*seconds},(_,i)=>{
+    const t=i/RATE;
+    let result=0;
+    for(const at of hits){
+      const age=t-at/1000;
+      if(age>=0)result+=Math.min(1,age*1700)*Math.exp(-age*loss)*.23*Math.sin(2*Math.PI*age*hz);
+    }
+    return result;
+  });
+  const hits=[65,86,105,121,136,415,432,448,462];
+  const recording=strike(1190,hits);
+  const {profile:p,metrics:{stroke}}=fitSound(recording);
+  assert.equal(p.suggestion,'scratch');
+  assert.equal(stroke.count,2);
+  assert.equal(p.ridges.length,hits.length);
+  const {profile}=fitSound(recording.slice(Math.round(stroke.start*RATE),Math.round((stroke.start+stroke.length)*RATE)));
+  assert.equal(profile.suggestion,'scratch');assert.equal(profile.ridges.length,5);
+  const api=new StudioInterface();api.newProject();
+  const data=board(profile,'scratch');data.board.detail=0;
+  const track=api.inspectBoard(data);
+  const plan=audition(track,[57],{},2);
+  const tones=voiceSpectrum(plan.notes[0]);
+  assert.ok(!tones.some(t=>t.grain));
+  assert.ok(tones.some(t=>t.ring?.ridges));
+  const whole=new Renderer(plan).render(0,RATE*2)[0];
+  assert.ok(whole.every(Number.isFinite));
+  assert.ok(whole.subarray(RATE).some(x=>Math.abs(x)>.001));
+  const slice=new Renderer(plan).render(51000,2400)[0];
+  assert.ok(slice.every((v,i)=>Math.abs(v-whole[i+51000])<1e-6));
+  api.applyBoard(data);
+  const save=api.save();api.open(save);
+  const bad=structuredClone(save);bad.profiles[0].ridges[2][0]=-1;
+  assert.throws(()=>api.open(bad),/scrape contacts/);
+  assert.deepEqual(api.save(),save);
+  for(const tone of [strike(1550,[45],1),strike(970,[52,71,90,109],2),strike(1450,[42,301],230)]){
+    const fit=fitSound(tone).profile;
+    assert.ok(!fit.ridges);
+  }
+});

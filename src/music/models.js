@@ -102,9 +102,14 @@ const nameOK=(s,limit)=>typeof s==='string'&&s.trim().length&&s.length<=limit;
 const only=(obj,...keys)=>Object.keys(obj).every(key=>keys.includes(key));
 const header=['schemaVersion','type','id'];
 function checkFit(p,main=false) {
-    check(p&&only(p,...(main?[...header,'references']:[]),'frames','bore','rootHz','duration','attack','modes','noise','pulses','pitched','suggestion')&&
+    check(p&&only(p,...(main?[...header,'references']:[]),'frames','bore','ridges','rootHz','duration','attack','modes','noise','pulses','pitched','suggestion')&&
       typeof p.suggestion==='string'&&Object.hasOwn(families,p.suggestion)&&typeof p.pitched==='boolean'&&within(p.rootHz,20,12000)&&
       within(p.duration,.008,3)&&within(p.attack,0,.5),'Invalid fitted profile');
+    if(Object.hasOwn(p,'ridges')){
+      check(Array.isArray(p.ridges)&&p.ridges.length>=4&&p.ridges.length<=96&&p.ridges.every((hit,i)=>
+        Array.isArray(hit)&&hit.length===2&&integer(hit[0],0,3000)&&integer(hit[1],1,1000)&&
+        (!i||hit[0]-p.ridges[i-1][0]>=6)),'Invalid scrape contacts');
+    }
     if(Object.hasOwn(p,'bore')){
       const b=p.bore,series=(values,n,min,max)=>Array.isArray(values)&&values.length===n&&values.every(x=>integer(x,min,max));
       check(b&&only(b,'attack','harmonic','pitch','pressure','fringe')&&integer(b.attack,8,200)&&

@@ -1,3 +1,4 @@
+import {ridgeGain} from './ridgedScrape.js';
 import {clamp} from '../music/definitions.js';
 import {frameRate as rate,levelStep} from '../music/spectralFrames.js';
 import {unmodulatedSignal} from './sourceDetail.js';
@@ -89,6 +90,7 @@ export function shapeDuration(tones,profile,voice,detail,kind){
 }
 
 export function ringGain(r,t){
+  if(r.ridges)return ridgeGain(r,t);
   const blend=r.extend*smooth((t-r.start)/r.width);
   if(r.fade)return 1-blend;
   const natural=Math.exp(-r.loss*t);

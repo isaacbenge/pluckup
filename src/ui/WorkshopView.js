@@ -178,6 +178,7 @@ export default class WorkshopView {
       <div class="wsRow" id="wsCompare">${preview('wsRaw','Original')}${preview('wsClean','Cleaned')}${preview('wsRemoved','Removed noise')}</div>
       <div id="wsAnalysis" role="status">Analyzing…</div>
       <div class="wsFooter">
+        <button class="outlined" id="wsIsolate" hidden>Use first scrape</button>
         <button class="accent" id="wsDesign" disabled>${action} ${icon('right',14)}</button></div>`);
     this.bind('wsAnother',()=>role||this.retrim||this.linked?this.back():this.choose());
     const input=this.el('wsPosition'),wave=this.el('wsWave');
@@ -200,6 +201,11 @@ export default class WorkshopView {
     wave.onpointermove=e=>{if(wave.hasPointerCapture(e.pointerId))move(e);};
     for(const [key,id] of [['raw','wsRaw'],['clean','wsClean'],['removed','wsRemoved']])
       this.bind(id,()=>this.api.playClip(this.fit?.[key]??this.raw,this.raw));
+    this.bind('wsIsolate',()=>{
+      const {start,length}=this.fit.metrics.stroke;
+      const from=this.start+start;
+      change(from,Math.min(length,duration-from));
+    });
     this.bind('wsDesign',()=>{
       const {profile}=this.fit;
       const selection={file:this.file,start:this.start,length:this.length,cleanup:this.cleanup,channel:this.channel};
@@ -266,6 +272,7 @@ export default class WorkshopView {
     clearTimeout(this.timer);
     const id=++this.serial;
     this.el('wsAnalysis').textContent='Analyzing…';this.fit=null;
+    this.el('wsIsolate').hidden=true;
     this.el('wsError').hidden=true;
     for(const el of this.root.querySelectorAll('#wsCompare button,#wsDesign'))el.disabled=true;
     this.timer=setTimeout(async()=>{
@@ -278,6 +285,7 @@ export default class WorkshopView {
         if(id!==this.serial)return;
         this.fit=result;const {profile:p,warnings}=result;
         for(const el of this.root.querySelectorAll('#wsCompare button,#wsDesign'))el.disabled=false;
+        this.el('wsIsolate').hidden=!(result.metrics.stroke?.count>1);
         const extra=this.role&&this.role!=='main';
         let title=extra?'Check this take':'Suggested · '+families[p.suggestion].label;
         if(extra){
@@ -299,7 +307,8 @@ export default class WorkshopView {
             warnings.unshift('This section overlaps a recording used to build the sound. Try another note');
           }
         }
-        this.el('wsAnalysis').innerHTML=`<strong>${title}</strong> ${extra?'':stepName[p.suggestion]}
+        const hint=p.ridges?'Rapid taps excite the same resonance, as on a güiro.':stepName[p.suggestion];
+        this.el('wsAnalysis').innerHTML=`<strong>${title}</strong> ${extra?'':hint}
           <small>${p.modes.length} modes · ${p.rootHz.toFixed(1)} Hz ${warnings.length?' · '+warnings.join(' · '):''}</small>`;
       }catch(e){if(id===this.serial){this.el('wsAnalysis').textContent='Choose another region.';this.error(e);}}
     },140);
@@ -416,7 +425,9 @@ export default class WorkshopView {
       if(p.frames)this.el('wsDetailHint').textContent=air?
         'Source detail follows the recorded changes in tone, pressure and tuning. Use Scale to check the register.':
         'Raise detail to keep words and textures. Saved instruments and songs can contain recognizable speech.';
-      this.el('wsHint').textContent=families[b.family].hint+(air&&!p.bore?' No steady tone detected. Try holding one clear note for 1–2 seconds.':'');
+      this.el('wsHint').textContent=b.family==='scratch'&&p.ridges?
+        'Ridged scrape · '+p.ridges.length+' contacts. Each strike excites the body. Hold the key to continue the stroke.':
+        families[b.family].hint+(air&&!p.bore?' No steady tone detected. Try holding one clear note for 1–2 seconds.':'');
       this.el('wsScale').disabled=b.unpitched;
       const axes=families[b.family].axes;
       this.el('wsBody').parentElement.firstChild.textContent=axes[0];

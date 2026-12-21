@@ -129,6 +129,6 @@ export function workshopResponse(track,midi,velocity,seed=0,voice){
   const dominant=parts.reduce((a,b)=>a.weight>=b.weight?a:b);
   return {rootHz:profile.rootHz,modes:combineModes(parts),
     noise:profile.noise.map((_,i)=>average(f=>f.noise[i])),
-    duration:average(f=>f.duration),attack:average(f=>f.attack),pulses:dominant.fit.pulses,
+    duration:average(f=>f.duration),attack:average(f=>f.attack),pulses:dominant.fit.pulses,ridges:dominant.fit.ridges,
     sources:parts.filter(s=>s.weight>.005&&s.fit.frames)};
 }

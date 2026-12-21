@@ -8,7 +8,7 @@ export const families={
   hollow:{label:'Mallets & hollow hits',axes:['Cavity ring','Bar damping'],hint:'Play a pitched scale on wood, marimba bars or hollow objects.'},
   skin:{label:'Drums',axes:['Shell ring','Head damping'],hint:'Shape the drumhead and shell, then choose a pad in the kit.'},
   chime:{label:'Windchime',axes:['Sympathetic ring','Suspension damping'],hint:'Shorter tubes play higher. Split partials ring independently.'},
-  scratch:{label:'Scratch & brush',axes:['Surface ring','Roughness'],hint:'Higher keys drag faster over the same surface.'},
+  scratch:{label:'Scratch & brush',axes:['Surface ring','Roughness'],hint:'Higher keys drag faster. Use for brushes, zippers and ridged scrapes like a güiro.'},
   drops:{label:'Drops & rain',axes:['Surface ring','Drop density'],hint:'One drop at 45. Raise density above 45 for a shower of smaller drops.'}
 };
 export const workshopTypes=Object.fromEntries(Object.entries(families).map(([id,entry])=>['workshop-'+id,{

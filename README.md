@@ -19,6 +19,10 @@ Use Node 18 or later. Run `npm start` and open the HTTP address printed by the s
 5. Play a pad to edit its name, semitone offset, velocity, hardness and trigger. New pads **Follow score**. **One shot** plays the recorded span even on a short note. For an older instrument, click **All pads follow score** to switch the whole board. Use a shared choke group to stop the previous sound when another pad plays.
 6. Apply to the staff or save the instrument as a portable file. **Pads** below the staff changes the keyboard to eight pads. In this mode **1–8** trigger pads. Select mode auditions them, and the pencil enters score notes. Each note keeps its pitch and pad slot. **Instrument Settings → Edit instrument & pads** reopens the design.
 
+### Record a güiro
+
+When the recording contains several separate scrapes, choose **Use first scrape** or trim the selection yourself. **Scratch & brush** recognizes groups of short contacts that repeatedly excite the same resonance. The instrument keeps the timing and levels of up to 96 contacts. A longer held key continues the stroke at the last measured spacing. A güiro has no certain musical root, so set **Root key** where you want to play the original sound and enable **Keep tuning** to keep its exact frequency. Reimport the recording to analyze a sound created before this change.
+
 ### Test a note before saving
 
 Open **Sound check** from **Shape instrument**. Choose a separate recording of the same instrument at a pitch you left out of the build. Use one isolated note with the same microphone position. Check the suggested key. The recording stays in the open dialog and is excluded from saved instruments and scores.

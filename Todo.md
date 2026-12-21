@@ -26,6 +26,8 @@ Follow [From a three-second sound to a playable instrument](Custom-instruments.m
    - [ ] Measure pairs on known adjacent strings at the same pitch, then check the transition across a string change. Improve the level 200 ms after plucking and repeat with a second player. Test quiet and forceful winds on both sides of a register break, especially the high piccolo.
    - [ ] Add guided microphone recording and auto-split repeating notes. Fit soft and hard performances at multiple registers, estimate variation from more than two takes and model differences between object sizes.
 2. **Interchangeable components**
+   - [x] ~~Recognize short runs of ridged contacts inside Scratch & brush. Isolate one stroke, save its timing and relative force, and excite measured resonances without a continuous noise layer. Check the six frog güiro strokes, chimes, drums, drops, voices and sustained winds.~~
+   - [ ] Check different güiros, scrapers and speeds, overlapping strokes, noisy rooms and quiet strokes. Fit acceleration on extended strokes and distinguish struck tongue drums from steady flute tones.
    - [ ] Compare a pen tap with a pen drag and a zipper. Separate pitched resonance from moving contact speed, tooth spacing, pressure and roughness. Compare isolated droplets, rain and ringing chimes with a common resonator and separate exciters.
    - [ ] Add sustained friction for bowed tin and strings. Separate a kazoo's buzzing membrane from the driving voice, then test the analyzer with wind and reed examples.
    - [ ] Separate excitation, vibrating material, body and damping into editable parts. Drive a second object's resonances with a captured strike, breath, scrape or spoken sound.

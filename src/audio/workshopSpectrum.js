@@ -5,6 +5,7 @@ import {randomFor} from '../music/expression.js';
 import {attackFrames} from './sourceDetail.js';
 import {Fourier} from './Fourier.js';
 import {headMode,workshopResponse} from './workshopResponse.js';
+import {exciteRidges} from './ridgedScrape.js';
 import {shapeDuration} from './workshopDuration.js';
 
 // Cache a random-phase sum of sines per octave. Sample different sections
@@ -97,7 +98,7 @@ export function workshopSpectrum(track,midi,velocity,padIndex,seed=0,voice) {
     }else if(scratch){
       // Retain the surface at the contact. A held stroke also needs a
       // pitched core to carry a written melody after those contacts end.
-      fixed=b.tracking?.[layer.band-1]?motion<0:!voice?.follow;
+      fixed=b.tracking?.[layer.band-1]?motion<0:!p.ridges&&!voice?.follow;
       hz=fixed?measured:measured*ratio;
       amount*=fixed?body*.12:.32+body*.35;decay=18;
     }else if(rain){
@@ -137,6 +138,12 @@ export function workshopSpectrum(track,midi,velocity,padIndex,seed=0,voice) {
           speed:scratch?clamp(shift**.42,.65,1.75):1,
           contact:Math.min(.09,source.fit.duration*.31,source.fit.attack+.033)}});
     }
+  }
+  if(scratch&&p.ridges){
+    // The measured train already supplies the contact sound. Avoid
+    // covering its gaps with the diffuse grain of a continuous brush.
+    exciteRidges(tones,p.ridges,voice,clamp(order**.42,.65,1.75),texture,patch.click,detail);
+    return tones;
   }
   shapeDuration(tones,p,voice,detail,kind);
   if(!patch.click)return tones;

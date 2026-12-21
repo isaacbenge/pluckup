@@ -1,3 +1,4 @@
+import {scrapeGroups} from './ridgedScrape.js';
 import {breathFit} from './breathFit.js';
 import {captureFrames} from './sourceDetail.js';
 import {Fourier} from './Fourier.js';
@@ -181,8 +182,12 @@ export function fitSound(samples,cleanup=55) {
   else if(focus<.055&&longest>.65)suggestion='scratch';
   else if(hz<220&&root.corr>.24&&longest>.1)suggestion='skin';
   else suggestion='hollow';
+  // A sustained low brass note can have deep periodic troughs too.
+  // Check for a stable harmonic series before looking for individual teeth.
   const breath=breathFit(windows,env.slice(onset,last+1),peak);
+  const groups=breath?[]:scrapeGroups(sound).filter(run=>run[0][0]>=onset*5-15);
   if(breath)suggestion=breath.suggestion;
+  else if(groups.length)suggestion='scratch';
   if(suggestion==='chime'&&ringing){
     const floor=ringing.first.hz>2000?280:90;
     peaks=ringing.peaks.filter(p=>p.hz>=floor);
@@ -226,13 +231,20 @@ export function fitSound(samples,cleanup=55) {
   const profile={frames,rootHz:round(rootHz),duration:round(duration),attack:round(clamp(peakIndex*.005,.001,.5)),
     modes,noise:noise.map(v=>round(Math.sqrt(v/norm))),pulses,pitched:!!breath||pitchy||tonal,suggestion};
   if(breath)profile.bore=breath.bore;
+  let stroke;
+  if(groups.length){
+    const first=groups[0],from=Math.max(0,first[0][0]-65);
+    stroke={start:from/1000,length:(first.at(-1)[0]+120-from)/1000,count:groups.length};
+    profile.ridges=groups.flat().slice(0,96).map(([ms,level])=>[ms-begin/48,level]);
+  }
   const warnings=[];
   if(raw.some(v=>Math.abs(v)>.998))warnings.push('Possible clipping');
   if(last>=env.length-2)warnings.push('Tail reaches the edge');
-  if(!breath&&pulses.length>1)warnings.push('Multiple attacks');
+  if(groups.length>1)warnings.push(groups.length+' separate scrapes. Try one stroke per key');
+  else if(!groups.length&&!breath&&pulses.length>1)warnings.push('Multiple attacks');
   if(!learned&&cleanup)warnings.push('No quiet region for cleanup');
   if(!profile.pitched||chord&&root.fund<.14)warnings.push('Root uncertain');
   return {profile,clean:sound,removed:raw.map((v,i)=>v-sound[i]),warnings,
-    metrics:{onset:round(onset*.005),centroid:Math.round(centroid),focus:round(focus),corr:round(root.corr),ratio:round(root.ratio),support:root.support,
+    metrics:{stroke,onset:round(onset*.005),centroid:Math.round(centroid),focus:round(focus),corr:round(root.corr),ratio:round(root.ratio),support:root.support,
       hz:Math.round(hz),longest:round(longest),span:round(span),learned}};
 }
