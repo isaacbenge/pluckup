@@ -1,3 +1,4 @@
+import {betweenColumns,columnPeak} from './boreMotion.js';
 import {scanFamilies} from '../music/references.js';
 import {clamp} from '../music/definitions.js';
 import {humanAmount} from '../music/expression.js';
@@ -153,10 +154,21 @@ export function measuredTake(track,midi,voice,dominant){
   return dominant;
 }
 
+// Interpolate within one articulation. Never turn a connected bow change
+// or slur into a fresh attack, or borrow a held note for a staccato.
+export function attackColumn(track,midi,voice,parts,chosen,main,column){
+  if(!column||voice?.linked||voice?.connected||track.board.unpitched)return column;
+  const peers=chosen!==main?track.profile.references.styles.filter(s=>s.style===chosen.style):parts;
+  const others=peers.filter(s=>!!s.fit.column?.short===!!column.short)
+    .map(s=>[s.steps??0,s.fit.column]);
+  return betweenColumns(column,chosen.steps??0,midi-track.board.root,others);
+}
+
 // Blend harmonic power without averaging phase between unrelated notes.
 // The dominant take still supplies the contact and motion clock.
 export function columnLevels(parts,selected,main,column){
   if(!column)return [];
+  if(column.neighbor&&selected!==main)return Array.from({length:36},(_,i)=>columnPeak(column,i));
   if(selected!==main||parts.some(p=>!p.fit.column))return column.bands.map(b=>b?.[0]??0);
   return Array.from({length:36},(_,i)=>Math.sqrt(parts.reduce((sum,p)=>
     sum+p.weight*(p.fit.column.bands[i]?.[0]??0)**2,0)));

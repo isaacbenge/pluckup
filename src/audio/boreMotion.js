@@ -53,6 +53,52 @@ export function boreBand(bank,index){
   return cache.get(band);
 }
 
+// Use one performance for phase and contact. Estimate the strength and
+// timing of the missing pitch from the two takes bracketing it. This is
+// playback-only metadata, never another copy of the encoded recording.
+export function betweenColumns(column,key,target,others){
+  if(!column||!Number.isFinite(target)||key===target)return column;
+  let neighbor,weight=0;
+  for(const [other,take] of others){
+    const w=(target-key)/(other-key);
+    if(!take?.bands||w<=weight||w>=1)continue;
+    weight=w;neighbor=take.bands;
+  }
+  return neighbor?{...column,neighbor,weight}:column;
+}
+
+export function columnPeak(column,i){
+  const a=column.bands[i]?.[0]??0;
+  if(!column.neighbor)return a;
+  const b=column.neighbor[i]?.[0]??0;
+  return Math.sqrt((1-column.weight)*a*a+column.weight*b*b);
+}
+
+export function columnBand(column,index){
+  const primary=boreBand(column?.bands,index);
+  if(!column?.neighbor)return primary;
+  const other=boreBand(column.neighbor,index);
+  // If only one take contains a partial, use its measured motion at
+  // the interpolated level instead of a constant oscillator.
+  if(!primary||!other)return primary??other;
+  const peak=columnPeak(column,index);
+  if(!peak)return primary;
+  const weight=column.weight*(other.peak/peak)**2;
+  const values=primary.values.slice();
+  // Interpolate harmonic energy every 10 ms. After 50 ms, ease back
+  // into the unmodified sustain or stop by the 100 ms knot.
+  for(let i=0;i<Math.min(20,values.length,other.values.length);i+=2){
+    const power=values[i]**2+values[i+1]**2;
+    if(!power)continue;
+    const next=other.values[i]**2+other.values[i+1]**2;
+    const x=Math.min(1,(20-i)/10);
+    const amount=weight*x*x*(3-2*x);
+    const scale=Math.sqrt(1-amount+amount*next/power);
+    values[i]*=scale;values[i+1]*=scale;
+  }
+  return {values,peak};
+}
+
 // Read the motion at an absolute time, including when seeking. For long
 // ties travel back and forth within the settled portion, never the attack.
 export function borePoint(motion,time){

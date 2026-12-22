@@ -2,7 +2,7 @@ import {clamp,frequency} from '../music/definitions.js';
 import {sourceMix,families} from '../music/workshop.js';
 import {detectedNote} from '../music/references.js';
 import {randomFor} from '../music/expression.js';
-import {attackFrames} from './sourceDetail.js';
+import {attackFrames,contactSample} from './sourceDetail.js';
 import {Fourier} from './Fourier.js';
 import {headMode,workshopResponse} from './workshopResponse.js';
 import {exciteRidges} from './ridgedScrape.js';
@@ -151,11 +151,19 @@ export function workshopSpectrum(track,midi,velocity,padIndex,seed=0,voice) {
           centers.push([t.hz,Math.min(1,Math.abs(t.gain)/level)]);
       }
     }
-    for(const source of p.sources??[{fit:p,weight:1,ratio:1}]){
+    const sources=p.sources??[{fit:p,weight:1,ratio:1}];
+    const plucked=kind==='pluck'&&!voice?.linked;
+    const pick=plucked&&sources.some(s=>(s.steps??0)!==(sources[0].steps??0))
+      ?sources.reduce((a,b)=>a.weight>=b.weight?a:b):null;
+    for(const source of sources){
       const shift=ratio/source.ratio;
       const strike=kind==='pluck'?(source.fit.strikeLevel??1000)/1000:1;
-      tones.push({...base,mode:1,hz:target,phase:0,decay:0,fixed:true,
-        gain:strength*detail*source.weight*strike,detail:{frames:source.fit.frames,pins:source.pins,root:source.fit.rootHz,
+      // Different performances have unrelated attack phases. Use one
+      // contact, then bring back the normal pitch and dynamic blend.
+      const contactGain=pick?(pick===source?1/source.weight:0):undefined;
+      const contactAt=plucked?contactSample(source.fit.frames):undefined;
+      tones.push({...base,mode:1,hz:target,phase:0,decay:0,fixed:true,contactGain,
+        gain:strength*detail*source.weight*strike,detail:{frames:source.fit.frames,contactAt,pins:source.pins,root:source.fit.rootHz,
           shift:direct?shift:centers.length?clamp(shift**.72,.4,2.5):clamp(shift,.125,8),
           voicing:kind==='pluck'?stringVoicing(source.fit,shift,body):undefined,
           centers,body,damping:texture,hardness,

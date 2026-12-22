@@ -74,12 +74,13 @@ Use **Mallets & hollow hits** for woodblocks, marimba bars, castanets and taps o
 Choose **Instrument Workshop → Choose a recording → Find plucked notes**. The scanner reads up to the first three minutes or 120 attacks on your device. Keep up to 24 pitches. Listen to **Original** and **Built** for each candidate, correct the assigned key if necessary, and uncheck any stray sounds. **Lowest + highest** makes a two-note version. **Auto select** restores the spread across the file. **Build instrument** opens the usual soundboard.
 
 - For a natural instrument, play one note normally and let it decay before the next. Two clear notes a register apart help more than two copies of the same pluck. For a zither, include a few middle strings if their tone changes suddenly.
-- Short notes and arpeggios work when the attacks are distinct. **Estimated tail** means the Workshop separated ringing strings and continued the strongest oscillations. Overlapping harmonics can be ambiguous. For an intentionally dry sound, keep the note short in the score. Try **Short** and **Long** before saving.
+- For arpeggios, **Separated** means the scanner measured the ringing string before the next pick and reduced it in the new note. **Estimated tail** means there was too little clear decay, so the Workshop continued the strongest oscillations. A note can have both labels. Simultaneous attacks and strings at almost the same pitch can still merge. For an intentionally dry sound, keep the note short in the score.
+- On a key between recorded strings, one take supplies the pick. The other resonances fade in from 24 to 100 ms. This works on saved instruments. To separate strings in a previously imported recording, scan the original file again.
 - Manual trims retain up to three seconds. The automatic scan also follows the loudness of isolated sustained plucks for up to eight seconds. **Long ring** marks these. Later decay uses measured frequencies, a level curve and phase alignment. Notes beyond that evidence are approximations.
 - The main, lowest and highest takes remain editable. Open **Manage recordings → Other mapped notes** to audition or remove intermediate takes. **Sound check** flags recorded keys. Try it with a new pitch you left out.
 - For quick listening, open [Four Strings at Dawn](examples/Four-Strings-at-Dawn.pluck.json). The first four bars feature **Kayagum Zither**, **Koto**, **Oud** and **Irish Harp** in that order, followed by four bars together. Find them under **Add staff**. Open **Instrument Settings → Edit a Workshop copy** to customize one.
 
-The automatic file scan currently targets plucked strings. Sustained wind, reed and brass notes use the manual trim and extra takes. A dedicated bowed-string model remains on the roadmap.
+For wind, reed, brass and bowed instruments, choose **Find held & short notes**. Keep held and staccato takes separately. When a note falls between two recorded pitches with the same articulation, the first 100 ms draw on the strength and timing of individual harmonics in both recordings. Connected notes skip the new attack.
 
 ### Refine an instrument with extra takes
 

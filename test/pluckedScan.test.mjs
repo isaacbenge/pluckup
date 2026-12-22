@@ -9,7 +9,8 @@ import {fitSound} from '../src/audio/fitSound.js';
 import {scanPlucks} from '../src/audio/scanPlucks.js';
 import {audition} from '../src/audio/performance.js';
 import {workshopResponse} from '../src/audio/workshopResponse.js';
-import {voiceSpectrum,Renderer,RATE} from '../src/audio/synthesis.js';
+import {voiceSpectrum,Renderer,RATE,component} from '../src/audio/synthesis.js';
+import {reconstruct} from '../src/audio/sourceDetail.js';
 import {Fourier} from '../src/audio/Fourier.js';
 
 function studio(){
@@ -46,6 +47,79 @@ test('scan maps a first-frame strike, missing fundamental and two widely spaced 
   assert.deepEqual((await scanPlucks(decodedSource([new Float32Array(RATE)]))).notes,[]);
 });
 
+test('one time-aligned pick crosses into two measured bodies by 100 ms and survives seeking',()=>{
+  const api=studio(),track=api.inspectBoard(api.presetBoard('kayagum'));
+  track.humanize=0;
+  const plan=play(track,61);
+  const detail=v=>voiceSpectrum(v).filter(t=>t.detail);
+  const layers=detail(plan.notes[0]);
+  assert.equal(layers.length,2);
+  assert.equal(layers.filter(t=>component(t,.015,.45)>0).length,1);
+  for(const t of layers){
+    assert.ok(t.detail.contactAt>0&&t.detail.contactAt<.045*RATE);
+    assert.ok(component(t,.055,.45)>0);
+    assert.equal(component(t,.1,.45),component({...t,contactGain:undefined},.1,.45));
+  }
+  assert.ok(detail(play(track,59).notes[0]).every(t=>t.contactGain===undefined));
+  assert.ok(detail({...plan.notes[0],linked:true}).every(t=>t.contactGain===undefined));
+  const all=render(plan,8400);
+  assert.ok(render(plan,3100,1801).every((v,i)=>Math.abs(v-all[1801+i])<1e-6));
+});
+
+function ringing(notes){
+  const x=new Float32Array(2*RATE);
+  for(const [key,start,gain] of notes){
+    for(let i=Math.round(start*RATE);i<x.length;i++){
+      const t=i/RATE-start,f=frequency(key);
+      x[i]+=gain*.35*Math.min(1,t*900)*Math.exp(-1.3*t)*(sin(f,t)+.43*sin(f*2,t)+.17*sin(f*3,t));
+    }
+  }
+  return scanPlucks(decodedSource([x]),{cleanup:0});
+}
+
+function partial(x,midi){
+  let a=0,b=0;
+  for(let i=1100;i<8000;i++){
+    const phase=i*frequency(midi)*2*Math.PI/RATE;
+    a+=x[i]*Math.sin(phase);b+=x[i]*Math.cos(phase);
+  }
+  return Math.hypot(a,b)/3450;
+}
+
+test('a quiet new string is recovered under a louder open string, without inventing extra strikes',async()=>{
+  const clean=await ringing([[45,.1,1]]);
+  assert.equal(clean.attacks,1);
+  assert.ok(!clean.notes[0].fit.capture.separated);
+  const {notes,attacks}=await ringing([[45,.1,1],[52,.6,.17]]);
+  assert.equal(attacks,2);
+  assert.deepEqual(notes.map(n=>n.midi),[45,52]);
+  const second=notes[1];
+  assert.equal(second.fit.capture.separated,true);
+  assert.ok(second.fit.strikeLevel<900);
+  const x=reconstruct(second.fit.frames);
+  assert.ok(partial(x,52)>.3&&partial(x,45)<.04);
+  const api=studio(),data=api.buildPlucks('Overlap',notes);
+  api.applyBoard(data);
+  const copy=studio();copy.open(api.save());
+  assert.equal(copy.getSnapshot().track.profile.references.takes.high.fit.capture.separated,true);
+});
+
+test('an octave can recover its shared fundamental, and a file starting at the first pick retains that attack',async()=>{
+  const {notes}=await ringing([[52,.1,1],[64,.49,.28]]);
+  assert.deepEqual(notes.map(n=>n.midi),[52,64]);
+  const api=studio(),draft=api.buildPlucks('Octaves',notes);
+  const guide=api.recordingGuide(draft);
+  assert.ok(guide.rows.some(r=>r.midi===64&&r.attack==='Separated'&&r.release==='Estimated'));
+  const invalid=structuredClone(draft);
+  invalid.profile.references.takes.high.fit.capture.separated='true';
+  assert.throws(()=>api.applyBoard(invalid),/recording measurements/);
+  const x=reconstruct(notes[1].fit.frames);
+  assert.ok(partial(x,64)>.3&&partial(x,52)<.05);
+  const run=await ringing([[45,0,1],[52,.5,.17]]);
+  assert.deepEqual(run.notes.map(n=>n.midi),[45,52]);
+  assert.ok(rms(reconstruct(run.notes[0].fit.frames).slice(0,480))>.1);
+});
+
 test('recover D2 under a louder transient and a dominant octave',()=>{
   const sound=strike(38,1.7,1);
   for(let i=0;i<sound.length;i++){
@@ -80,6 +154,7 @@ test('quick plucks can be separated into playable keys with estimated tails',asy
   const {notes}=await scanPlucks(decodedSource([audio]));
   assert.deepEqual(notes.map(n=>n.midi),[64,67,71,76]);
   assert.ok(notes.some(n=>n.mixed&&n.fit.duration>n.length));
+  assert.ok(notes.every(n=>!n.fit.capture.separated),'A gap between stopped strings must bypass subtraction');
 });
 
 test('pitch map uses adjacent notes, survives touch edits, and rejects nested or colliding keys before commit',()=>{
@@ -109,7 +184,7 @@ test('pitch map uses adjacent notes, survives touch edits, and rejects nested or
 
 test('string presets and editable copies agree on low, middle and high keys, save by id and respond to techniques',()=>{
   const api=studio();
-  for(const [id,n] of Object.entries({kayagum:13,koto:7,oud:10,irishHarp:21})){
+  for(const [id,n] of Object.entries({kayagum:13,koto:8,oud:10,irishHarp:22})){
     const {low,high,preview}=builtins[id];api.addTrack(id);
     const track=api.getSnapshot().track;
     assert.ok(!track.profile&&!track.board);

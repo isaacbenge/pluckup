@@ -23,14 +23,29 @@ export async function findNotes(view,op){
   }
 }
 
+function scanLabels({midi,fit,mixed,quality,warnings},sustained){
+  const labels=[];
+  if(sustained){
+    if(Math.abs(69+12*Math.log2(fit.rootHz/440)-midi)>.35)labels.push('Check pitch');
+  }else{
+    if(fit.capture?.separated)labels.push('Separated');
+    if(mixed)labels.push('Estimated tail');
+    else if(fit.ringOut)labels.push('Long ring');
+    else if(fit.duration<.45)labels.push('Short');
+    else if(quality<.5)labels.push('Check pitch');
+  }
+  if(warnings.includes('Possible clipping'))labels.push('Clipping');
+  return labels.map(label=>' · '+label).join('');
+}
+
 function review(view,{notes,limited,family},token){
   const sustained=!!family;
   const chosenFamily=()=>view.el('wsScanFamily')?.value??'pluck';
   const {api,file,cleanup,channel}=view;
   const keys=Array.from({length:88},(_,i)=>`<option value="${21+i}">${pitchName(21+i)}</option>`).join('');
-  const rows=notes.map(({midi,start,mixed,quality,warnings,fit,style},i)=>`<div class="wsDetected">
+  const rows=notes.map(({midi,start,style},i)=>`<div class="wsDetected">
     <label><input type="checkbox" id="wsUse${i}">${pitchName(midi)}</label>
-    <small>${start.toFixed(2)} s${sustained?` <select id="wsStyle${i}" aria-label="Articulation for ${pitchName(midi)}"><option value="held">Held</option><option value="staccato" ${style==='staccato'?'selected':''}>Staccato</option><option value="pizzicato" hidden>Pizzicato</option></select>`:mixed?' · Estimated tail':fit.ringOut?' · Long ring':fit.duration<.45?' · Short':quality<.5?' · Check pitch':''}${sustained&&Math.abs(69+12*Math.log2(fit.rootHz/440)-midi)>.35?' · Check pitch':''}${warnings.includes('Possible clipping')?' · Clipping':''}</small>
+    <small>${start.toFixed(2)} s${sustained?` <select id="wsStyle${i}" aria-label="Articulation for ${pitchName(midi)}"><option value="held">Held</option><option value="staccato" ${style==='staccato'?'selected':''}>Staccato</option><option value="pizzicato" hidden>Pizzicato</option></select>`:''}${scanLabels(notes[i],sustained)}</small>
     <select aria-label="Map ${pitchName(midi)} to key" id="wsMap${i}">${keys}</select>
     <button class="outlined" id="wsHear${i}" aria-label="Original ${pitchName(midi)}">${icon('play',12)}Original</button>
     <button class="outlined" id="wsFit${i}" aria-label="Built ${pitchName(midi)}">${icon('play',12)}Built</button>
@@ -38,7 +53,8 @@ function review(view,{notes,limited,family},token){
   view.view(`<div class="wsRow"><strong>${esc(view.name)} · ${notes.length} ${notes.length===1?'take':'takes'} found</strong>
     <button class="outlined" id="wsTrim">Trim one sound</button></div>
     ${sustained?`<label class="wsScanFamily">Sound family <select id="wsScanFamily">${scanFamilies.map(id=>`<option value="${id}" ${id===family?'selected':''}>${families[id].label}${id===family?' · suggested':''}</option>`).join('')}</select></label>`:''}
-    <small>${sustained?'Keep a held note and a staccato at the same pitch. Short notes use the closest detached take. Change the family or any pitch before building.':'Pick up to '+maxPitchNotes+' notes. Two are enough to play a scale. More notes capture differences between strings.'}${limited?' Scan stopped at 3 minutes or 120 attacks.':''}
+    <small>${sustained?'Keep a held note and a staccato at the same pitch. Short notes use nearby detached takes. Change the family or any pitch before building.':'Pick up to '+maxPitchNotes+' notes. Two are enough to play a scale. More notes capture differences between strings.'}${limited?' Scan stopped at 3 minutes or 120 attacks.':''}
+    ${notes.some(n=>n.fit.capture?.separated)?'Separated means a previous string was still ringing and has been reduced. ':''}
     ${notes.some(n=>n.mixed)?'Short gaps leave less decay to measure. Compare the estimated tails before keeping them.':''}</small>
     <div class="wsRow"><button class="outlined" id="wsAuto">Auto select</button>
     ${!sustained&&notes.length>2?'<button class="outlined" id="wsPair">Lowest + highest</button>':''}

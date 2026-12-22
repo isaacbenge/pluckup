@@ -49,7 +49,7 @@ export function recordingReport({stats,ranges,detail,rows,next},fixed){
           <td>${r.pitch}${r.pitch==='Between keys'?' ('+r.cents+' ¢)':''}</td>
           <td>${r.attack}</td><td>${r.release}</td></tr>`).join('')}</tbody></table>
       </div>
-      <small>Clear pitch means the tone stayed near one key. A clear attack has a quiet lead-in. A captured release fades into quiet before the trim ends. Estimated tails come from overlapping notes. Older takes may be unverified.</small>
+      <small>Clear pitch means the tone stayed near one key. A clear attack has a quiet lead-in. Separated means an earlier ringing string was reduced. A captured release fades into quiet before the trim ends. Estimated tails come from overlapping notes. Older takes may be unverified.</small>
     </details>
     <div class="wsAdvice"><b>Next recording</b> ${esc(next.text)}</div>
   </section>`;

@@ -1,3 +1,4 @@
+import {separateStrings} from './stringOverlap.js';
 import {Fourier} from './Fourier.js';
 import {excerpt} from './clip.js';
 import {pluckPitch} from './pluckFit.js';
@@ -40,40 +41,52 @@ async function attacks(source,channel,seconds){
 
 // A second pluck can arrive before a loud string dies away. Look for
 // *new* spectral energy relative to the preceding 60 ms of the phrase.
-function changes(raw){
-  const fft=new Fourier(2048),history=[],flux=[];
-  for(let i=0;i<raw.length;i+=480){
+function changes(raw,lead){
+  // Give a file that starts on the pick the same analysis windows as a
+  // recording with some silence before it. Report positions in raw time.
+  const padding=Math.max(0,6-Math.round(lead*100));
+  const fft=new Fourier(2048),history=[],flux=[],fresh=[];
+  for(let i=-padding*480;i<raw.length;i+=480){
     fft.analyze(raw,i-1024);
     const bins=Float32Array.from({length:300},(_,k)=>fft.magnitude(k));
-    let value=0;
+    let value=0,newPeak=0;
     for(let k=2;k<bins.length;k++){
       let background=0;
       for(const frame of history)background=Math.max(background,frame[k]);
-      value+=Math.max(0,bins[k]-background*1.25)**2;
+      const growth=Math.max(0,bins[k]-background*1.25);
+      value+=growth**2;
+      if(bins[k]>background*4)newPeak=Math.max(newPeak,growth);
     }
-    flux.push(Math.sqrt(value));
+    fresh.push(newPeak);flux.push(Math.sqrt(value));
     history.push(bins);
     if(history.length>6)history.shift();
   }
   const peak=Math.max(...flux.slice(0,15)),hits=[];
-  for(let i=16;i<flux.length-2;i++)
-    if(flux[i]>peak*.28&&flux[i]===Math.max(...flux.slice(i-4,i+5)))hits.push(i/100);
+  for(let i=16;i<flux.length-2;i++){
+    if(flux[i]!==Math.max(...flux.slice(i-4,i+5)))continue;
+    const floor=Math.max(...flux.slice(i-10,i-3));
+    // A softer string needn't outshout the old one. Require a new
+    // spectral peak and an abrupt rise above the recent local flux.
+    if(flux[i]>peak*.28||flux[i]>Math.max(peak*.11,6*floor)||fresh[i]>.03*peak&&flux[i]>Math.max(peak*.058,4*floor))hits.push((i-padding)/100);
+  }
   return hits;
 }
 
 // For a short gap between plucks, keep the attack but attenuate other
 // strings in the tail. Never apply the comb to a clear isolated take.
-function isolate(raw,hz,until){
+function isolate(raw,hz,until,lead){
   const n=4096,fft=new Fourier(n),out=new Float32Array(raw.length);
   for(let i=-3*n/4;i<raw.length;i+=n/4){
     fft.analyze(raw,i);
-    const t=(i+n/2)/48000;
-    const contact=Math.max(0,1-Math.abs(t-.075)/.065);
+    const t=(i+n/2)/48000-lead;
+    // The contact itself is broadband. Admit its full spectrum first,
+    // then narrow the filter as the string takes over.
+    const contact=Math.min(1,Math.max(0,(t+.035)/.025),Math.max(0,(.10-t)/.07));
     for(let k=0;k<n;k++){
       const f=Math.min(k,n-k)*48000/n;
       const distance=Math.abs(f-hz*Math.max(1,Math.round(f/hz)));
       const mask=Math.exp(-((distance/Math.max(16,.012*f))**4));
-      const gain=mask+(1-mask)*contact*(f>1300?.9:.13);
+      const gain=mask+(1-mask)*contact;
       fft.re[k]*=gain;fft.im[k]*=gain;
     }
     const frame=fft.inverse();
@@ -102,7 +115,7 @@ function isolate(raw,hz,until){
   }
   for(let i=0;i<center+n/2;i++){
     const a=Math.min(1,Math.max(0,(i-begin)/n));
-    const onset=Math.min(1,Math.max(0,(i/48000-.048)/.014));
+    const onset=Math.min(1,Math.max(0,(i/48000-lead+.025)/.012));
     tail[i]=onset*(a*tail[i]+(1-a)*(out[i]??0));
   }
   for(let i=1;i<=4800;i++)tail[tail.length-i]*=i/4800;
@@ -139,10 +152,14 @@ export async function scanPlucks(source,{cleanup,channel}={}){
     let length=Math.min(3,(times[i+1]??seconds)-.025-start);
     if(length<.145)continue;
     let raw=await excerpt(source,start,length,channel);
-    const next=changes(raw)[0];
+    const residual=await separateStrings(source,start,time,raw,channel);
+    const original=raw;
+    if(residual)raw=residual;
+    const lead=time-start;
+    const next=changes(raw,lead)[0];
     // Include the next distinct attack if a ringing string hid it from
     // the level detector. Revisit it as its own candidate on this pass.
-    if(next&&next>=.17&&(!times[i+1]||times[i+1]-start-next>.112))
+    if(next&&next>=lead+.109&&(!times[i+1]||times[i+1]-start-next>.112))
       times.splice(i+1,0,start+next);
     const mixed=!!next||length<.58&&i+1<times.length||time-times[i-1]<.4;
     let clipped=false;
@@ -151,15 +168,15 @@ export async function scanPlucks(source,{cleanup,channel}={}){
       // A shared subharmonic of a chord can masquerade as a low note.
       // Require real energy in the first or second partial at the onset.
       length=next??length;
-      clipped=raw.subarray(0,Math.round(48000*length)).some(x=>Math.abs(x)>.998);
+      clipped=original.subarray(0,Math.round(48000*length)).some(x=>Math.abs(x)>.998);
       const size=length<.28?4096:8192;
-      const end=Math.min(.215,length-size/96000-.006);
-      const rows=[0,1,2,3].map(i=>peaksAt(raw,Math.round(48000*(.087+(end-.087)*i/3))-size/2,size));
+      const first=lead+.027,end=Math.min(lead+.155,length-size/96000-.006);
+      const rows=[0,1,2,3].map(i=>peaksAt(raw,Math.round(48000*(first+(end-first)*i/3))-size/2,size));
       const early=pluckPitch([null,...rows]);
       if(!early||early.purity<.32||!rows.some(row=>row.peaks.slice(0,9).some(p=>
         Math.abs(p.hz/early.hz-1)<.033||Math.abs(p.hz/early.hz-2)<.035)))continue;
       confidence=early.purity;
-      raw=isolate(raw.subarray(0,Math.round(48000*length)),early.hz,length-.022);
+      raw=isolate(raw.subarray(0,Math.round(48000*length)),early.hz,length-.022,lead);
     }
     let result;
     try{result=fitSound(raw,cleanup,true);}
@@ -171,17 +188,37 @@ export async function scanPlucks(source,{cleanup,channel}={}){
     if(mixed){
       // The synthesized decay is not evidence of the recorded release.
       fit.capture={context:'mixed',clipped,lead:0,quiet:0,fade:0,frames:0,matches:0};
-      if(clipped&&!warnings.includes('Possible clipping'))warnings.push('Possible clipping');
     }
+    if(residual){
+      fit.capture.separated=true;
+      if(!mixed)fit.capture.clipped=original.some(v=>Math.abs(v)>.998);
+    }
+    if(fit.capture.clipped&&!warnings.includes('Possible clipping'))warnings.push('Possible clipping');
     const midi=detectedNote(fit);
     if(!series||series.frames<2||series.purity<(mixed?.72:.32)||midi<21||midi>108)continue;
+    // A little low-frequency handling noise under a chord can look like
+    // a bass fundamental. Ask for a low overtone too when a higher mode
+    // dominates a separated bass note.
+    if(residual&&fit.rootHz<55&&fit.modes[0][0]>6*fit.rootHz&&!fit.modes.some(([hz,level])=>{
+      const order=Math.round(hz/fit.rootHz);
+      return order>=2&&order<=5&&level>.05&&Math.abs(hz-order*fit.rootHz)<Math.max(3,hz*.018);
+    }))continue;
     if(series.purity<.6&&!fit.modes.some(([hz,level])=>level>.055&&
       (Math.abs(hz/fit.rootHz-1)<.035||Math.abs(hz/fit.rootHz-2)<.04)))continue;
     const quality=confidence*series.purity*Math.min(1,fit.duration/.8);
     if(mixed&&quality<.5&&!fit.modes.some(([hz,level])=>level>.09&&Math.abs(hz/fit.rootHz-1)<.03))continue;
-    if(!mixed)lateDecay(fit,result.clean.subarray(Math.round(result.metrics.onset*48000)),levels,time,times[i+1]??seconds);
+    if(!mixed&&!residual)lateDecay(fit,result.clean.subarray(Math.round(result.metrics.onset*48000)),levels,time,times[i+1]??seconds);
     const at=Math.round(time*100);
-    const level=Math.max(...levels.slice(at,at+10));
+    let level=Math.max(...levels.slice(at,at+10));
+    if(residual){
+      // Recover the strength of the incoming contact alone.
+      level=0;
+      for(let j=Math.round(lead*48000)-480;j+480<=Math.min(residual.length,length*48000,(lead+.1)*48000);j+=480){
+        let sum=0;
+        for(let k=j;k<j+480;k++)sum+=residual[k]**2;
+        level=Math.max(level,Math.sqrt(sum/480));
+      }
+    }
     const row={start,length,midi,fit,quality,warnings,mixed,level};
     const old=candidates.findIndex(item=>item.midi===midi);
     if(old<0)candidates.push(row);
@@ -191,7 +228,7 @@ export async function scanPlucks(source,{cleanup,channel}={}){
   // each strike independently makes lightly picked treble notes jump out.
   const median=candidates.map(n=>n.level).sort((a,b)=>a-b)[Math.floor(candidates.length/2)];
   for(const row of candidates){
-    if(row.mixed&&median>0)row.fit.strikeLevel=Math.round(1000*Math.max(.5,Math.min(1,(row.level/median)**.7)));
+    if((row.mixed||row.fit.capture.separated)&&median>0)row.fit.strikeLevel=Math.round(1000*Math.max(.5,Math.min(1,(row.level/median)**.7)));
     delete row.level;
   }
   return {notes:candidates.sort((a,b)=>a.midi-b.midi),limited:seconds<duration||times.length>120,attacks:times.length};

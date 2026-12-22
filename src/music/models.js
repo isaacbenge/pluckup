@@ -107,7 +107,8 @@ function checkFit(p,main=false) {
       within(p.duration,.008,3)&&within(p.attack,0,.5),'Invalid fitted profile');
     if(Object.hasOwn(p,'capture')){
       const c=p.capture;
-      check(c&&only(c,'lead','quiet','fade','clipped','frames','matches','context')&&
+      check(c&&only(c,'lead','quiet','fade','clipped','frames','matches','context','separated')&&
+        (!Object.hasOwn(c,'separated')||typeof c.separated==='boolean')&&
         ['single','mixed','linked'].includes(c.context)&&typeof c.clipped==='boolean'&&
         integer(c.frames,0,64)&&integer(c.matches,0,c.frames)&&
         [c.lead,c.quiet,c.fade].every(t=>integer(t,0,3000)&&t%5===0)&&

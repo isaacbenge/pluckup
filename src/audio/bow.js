@@ -2,9 +2,9 @@ import {frequency,clamp} from '../music/definitions.js';
 import {sourceMix} from '../music/workshop.js';
 import {harmonicsOf} from '../music/resonances.js';
 import {detectedNote} from '../music/references.js';
-import {workshopResponse,measuredTake,detachedNote,columnLevels} from './workshopResponse.js';
+import {workshopResponse,measuredTake,detachedNote,columnLevels,attackColumn} from './workshopResponse.js';
 import {workshopSpectrum} from './workshopSpectrum.js';
-import {boreBand} from './boreMotion.js';
+import {columnBand} from './boreMotion.js';
 import {fitColumn} from './fitColumn.js';
 import {randomFor,usesBow} from '../music/expression.js';
 import {reconstruct} from './sourceDetail.js';
@@ -60,7 +60,8 @@ export function stringSpectrum(track,midi,velocity,voice,original){
   const parts=response?.sources??(profile?[{fit:profile,weight:1,steps:0}]:[]);
   const dominant=parts.length?parts.reduce((a,b)=>a.weight>=b.weight?a:b):null;
   const chosen=dominant&&measuredTake(track,midi,voice,dominant);
-  const column=chosen&&board.family==='bow'&&detail>.4?measured(chosen.fit):null;
+  const column=chosen&&board.family==='bow'&&detail>.4?
+    attackColumn(track,midi,voice,parts,chosen,dominant,measured(chosen.fit)):null;
   const detached=!!(column?.short&&detachedNote(voice));
   const base=profile?(board.keepTuning?profile.rootHz:frequency(detectedNote(profile)))*
     2**((board.unpitched?0:midi-board.root)/12):frequency(midi);
@@ -110,7 +111,7 @@ export function stringSpectrum(track,midi,velocity,voice,original){
   for(const layer of patch.layers){
     const n=layer.band,hz=base*layer.ratio*2**(layer.cents/1200);
     if(layer.mute||!weights[n-1]||hz>=21500)continue;
-    const band=bowed&&boreBand(column?.bands,n-1);
+    const band=bowed&&columnBand(column,n-1);
     const gain=power*weights[n-1]/norm*10**(layer.db/20)*(layer.invert?-1:1);
     const rise=continuous?.006:band?.005:bowed?.068/(1+pressure*.33):.002;
     const t={...common,hz,gain,mode:n,phase:layer.phase*Math.PI/180+(band?0:rng()*Math.PI),

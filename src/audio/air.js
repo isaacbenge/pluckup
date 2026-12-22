@@ -1,4 +1,4 @@
-import {measureBore,boreBand} from './boreMotion.js';
+import {measureBore,betweenColumns,columnPeak,columnBand} from './boreMotion.js';
 import {boreMotion} from './boreMotionData.js';
 import {attackFrames,reconstruct} from './sourceDetail.js';
 import {capturedWinds} from '../music/capturedWindData.js';
@@ -108,7 +108,8 @@ function movement(id,midi,custom,short){
   const bank=boreMotion[short?'short':id];
   if(!bank)return;
   const key=Object.keys(bank).reduce((a,b)=>Math.abs(a-midi)<Math.abs(b-midi)?a:b);
-  return {...bank[key],key:+key};
+  const column={...bank[key],key:+key};
+  return short?betweenColumns(column,+key,midi,Object.entries(bank)):column;
 }
 
 export function airSpectrum(track,midi,velocity,voice) {
@@ -138,11 +139,10 @@ export function airSpectrum(track,midi,velocity,voice) {
   if(mode==='jet')return jetSpectrum(common,base,p.layers,power,p,seed);
   const short=(id==='trombone'||custom?.column?.short)&&detachedNote(voice);
   const column=custom?.column||movement(id,sounding,custom,short);
-  const motion=column?.bands;
   if(id==='trombone'&&(short||sounding>=71)){
     // The four detached notes have different spectra, including weak
     // fundamentals. The high, held note has its own softer register.
-    strengths=strengths.map((h,i)=>h.map(x=>.08*x+.92*(motion[i]?.[0]??0)));
+    strengths=strengths.map((h,i)=>h.map(x=>.08*x+.92*columnPeak(column,i)));
   }
   const tones=[];
   const norm=Math.sqrt(strengths.reduce((s,h)=>s+Math.max(...h)**2,0))||1;
@@ -163,7 +163,7 @@ export function airSpectrum(track,midi,velocity,voice) {
     const softness=source.breath?.76/n**.22:1;
     const gain=weight*peak/norm*color(n,hz,mode)*softness;
     const contour=peak?h.map(x=>.13+.87*x/peak):positions.map(()=>1);
-    const band=boreBand(motion,n-1);
+    const band=columnBand(column,n-1);
     const t={...common,hz,mode:n,phase:l.phase*Math.PI/180+phase*n+.4*random(),gain,
       offset:l.delay/1000,attack:common.attack*(1+Math.min(.42,n*.045)),contour,
       flutter,wah:mode==='wah',shade:mode==='bisbigliando',swell:tonguing==='swell',
@@ -200,7 +200,7 @@ export function airSpectrum(track,midi,velocity,voice) {
     const drive=tonguing==='hard'?1.35:tonguing==='soft'?.61:1;
     for(const onset of custom.onsets){
       tones.push({...common,mode:1,hz:base,fixed:true,attack:.002,phase:0,
-        gain:power*onset.level*drive*p.click/(motion?220:85),damp:16,
+        gain:power*onset.level*drive*p.click/(column?.bands?220:85),damp:16,
         detail:{...onset,frames:attackFrames(onset.frames)}});
     }
   }

@@ -2,7 +2,7 @@ import {clamp,frequency} from '../music/definitions.js';
 import {harmonicsOf} from '../music/resonances.js';
 import {detectedNote} from '../music/references.js';
 import {sourceMix} from '../music/workshop.js';
-import {workshopResponse,measuredTake,columnLevels} from './workshopResponse.js';
+import {workshopResponse,measuredTake,columnLevels,attackColumn} from './workshopResponse.js';
 
 // A short or old fit may have no sustained segment. Map the measured
 // resonances to harmonics of the pipe rather than substituting a preset.
@@ -88,7 +88,7 @@ export function workshopWind(track,midi,velocity,voice){
   const main=parts.reduce((a,b)=>a.weight>=b.weight?a:b);
   const dominant=main.fit;
   const chosen=measuredTake(track,midi,voice,main);
-  const column=mix>.4&&chosen.fit.column;
+  const column=mix>.4&&attackColumn(track,midi,voice,parts,chosen,main,chosen.fit.column);
   if(column){
     const tilt=model.edge*(pressure+force)-.75*warmth;
     const blend=clamp((mix-.4)/.56,0,1);

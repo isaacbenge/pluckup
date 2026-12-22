@@ -14,7 +14,7 @@ export function takeEvidence(fit,expected=detectedNote(fit)){
     Math.abs(cents)>=35?'Between keys':!c?'Unverified':c.context==='mixed'?'Overlap':
     c.frames<3?'Brief':c.matches<.75*c.frames?'Unsteady':'Clear';
   const attack=!c?'Unverified':c.clipped?'Clipping risk':c.context==='linked'?'Connected':
-    c.context==='mixed'?'Overlap':c.lead<5?'At start':'Clear';
+    c.separated?'Separated':c.context==='mixed'?'Overlap':c.lead<5?'At start':'Clear';
   const release=!c?'Unverified':c.context==='mixed'?'Estimated':c.quiet<20?
     (fit.ringOut?'Long decay':'At end'):c.fade<15?'Abrupt':'Captured';
   return {pitch,attack,release,cents};

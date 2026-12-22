@@ -6,6 +6,8 @@ import {scanSustains} from '../src/audio/scanSustains.js';
 import {frequency,makePatch,builtins} from '../src/music/definitions.js';
 import {maxInstrumentBytes,withTake} from '../src/music/references.js';
 import {audition} from '../src/audio/performance.js';
+import {boreBand,columnBand,columnPeak,betweenColumns} from '../src/audio/boreMotion.js';
+import {workshopWind} from '../src/audio/workshopWind.js';
 import {Renderer,voiceSpectrum,RATE} from '../src/audio/synthesis.js';
 
 function exercise(parts){
@@ -57,6 +59,35 @@ test('scan separates short and held takes on one key, restores a weak fundamenta
     const before=api.save();
     assert.throws(()=>api.open(bad));
     assert.deepEqual(api.save(),before);
+  }
+});
+
+test('unrecorded short notes use neighboring short attacks without changing the measured keys',async()=>{
+  const {notes}=await scanSustains(exercise([[72,1.8],[36,.22],[60,.24]]));
+  const api=blank();
+  for(const family of ['brass','wind','reed','bow']){
+    const data=api.buildScanned('Exercise',notes,family);
+    const t=api.inspectBoard(data);
+    const original=JSON.stringify(t.profile);
+    const played=audition(t,[48],{accent:'staccato'},.2);
+    const [a,b]=t.profile.references.styles.map(s=>s.fit.column);
+    const middle=betweenColumns(a,36,48,[[60,b]]);
+    const band=columnBand(middle,0),low=boreBand(a.bands,0),high=boreBand(b.bands,0);
+    const power=({values,peak},i)=>peak**2*(values[i]**2+values[i+1]**2);
+    assert.equal(columnPeak(middle,0),band.peak);
+    assert.ok(Math.abs(power(band,6)-.5*(power(low,6)+power(high,6)))<.2);
+    assert.deepEqual(band.values.slice(20),low.values.slice(20));
+    const tones=voiceSpectrum(played.notes[0]);
+    assert.ok(tones.some(t=>t.bore?.detached&&t.mode===1&&t.bore.peak===band.peak),family);
+    if(family!=='bow'){
+      const at=midi=>workshopWind(t,midi,.85,played.notes[0]).column;
+      assert.equal(at(48).weight,.5);
+      for(const k of [32,36,60,75])assert.ok(!at(k).neighbor);
+      assert.ok(!workshopWind(t,48,.85,{connected:true,gate:.12}).column.neighbor);
+    }
+    const signalAll=signal(played,0,7600);
+    assert.ok(signal(played,1357).every((v,i)=>Math.abs(v-signalAll[1357+i])<1e-6));
+    assert.equal(JSON.stringify(t.profile),original);
   }
 });
 

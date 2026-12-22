@@ -111,6 +111,12 @@ function pluckGain(p,t){
   const upper=p.upper?1.6*Math.exp(-Math.max(0,t-.1)/.35)-1.12:0;
   return (1+p.attack*Math.exp(-t/.046))*Math.exp(p.upper*upper-p.loss*t/(1+t*.8));
 }
+// The first 24 ms belong to a single pick. Crossfade smoothly to the
+// complete set of resonances by 100 ms, including when seeking mid-note.
+function contactGain(initial,t){
+  const x=clamp((t-.024)/.076,0,1);
+  return initial+(1-initial)*x*x*(3-2*x);
+}
 // The detached brass measurement already includes the dying lip pulse.
 // A second immediate exponential fade would erase it.
 function releaseGain(tone,time,gate,release){
@@ -127,6 +133,7 @@ export function component(tone,age,gate,signal=false) {
   const fade = releaseGain(tone,local,gate,tone.release);
   if(signal&&tone.ring?.levels)alignedPhase(tone);
   const gain = tone.gain * rise * fade * (tone.draw?bowGain(tone.draw,t):1)* (tone.damp?Math.exp(-tone.damp*t):1)*dropGain(tone,local*RATE)*
+    (tone.contactGain===undefined?1:contactGain(tone.contactGain,t))*
     (tone.ring?ringGain(tone.ring,t):1)*(tone.pluck?pluckGain(tone.pluck,t):1)*
     (tone.vibrato?bodyGain(tone.vibrato,tone.hz,tone.fixed,t):1);
   if(tone.drum){
@@ -302,13 +309,14 @@ function mixTone(left,right,frame,voice,tone) {
     if(tone.draw)a*=bowGain(tone.draw,t);
     if(tone.ring)a*=ringGain(tone.ring,t);
     if(tone.pluck)a*=pluckGain(tone.pluck,t);
+    if(tone.contactGain!==undefined)a*=contactGain(tone.contactGain,t);
     if(tone.vibrato)a*=bodyGain(tone.vibrato,hz,tone.fixed,t);
     if(tone.repedal)a*=1-.55*Math.exp(-(((t-.161)/.034)**2));
     if(tone.flutterPedal)a*=.67+.33*Math.cos(38*t);
     if(voice.ramp)a*=rampGain(voice,t+tone.offset);
     return a;
   };
-  const animated=shape||bore||tone.draw||tone.ring||tone.pluck||tone.vibrato||tone.repedal||tone.flutterPedal||voice.ramp;
+  const animated=tone.contactGain!==undefined||shape||bore||tone.draw||tone.ring||tone.pluck||tone.vibrato||tone.repedal||tone.flutterPedal||voice.ramp;
   let part;
   for (let i=first;i<last;i++,j++) {
     if(curve&&j>=knot){
