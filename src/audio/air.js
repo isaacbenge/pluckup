@@ -1,6 +1,8 @@
+import {measureBore,boreBand} from './boreMotion.js';
+import {boreMotion} from './boreMotionData.js';
+import {attackFrames,reconstruct} from './sourceDetail.js';
 import {capturedWinds} from '../music/capturedWindData.js';
 import {workshopWind,workshopTrace} from './workshopWind.js';
-import {attackFrames} from './sourceDetail.js';
 import {windMotion} from './windData.js';
 import {ensembleData} from './ensembleData.js';
 import {clamp,frequency} from '../music/definitions.js';
@@ -91,6 +93,23 @@ function preset(id,sounding,velocity){
   });
   return {rise:lerp(ref.attack,upper.attack,fraction),tail:ref.tail,strengths};
 }
+const measuredMotion=new WeakMap();
+function movement(id,midi,custom,short){
+  if(custom){
+    const fit=custom.motion;
+    if(!fit?.frames)return;
+    if(!measuredMotion.has(fit.frames)){
+      const raw=reconstruct(fit.frames);
+      measuredMotion.set(fit.frames,measureBore(raw,fit.rootHz,Math.min(1.7,fit.duration*.84)));
+    }
+    return {bands:measuredMotion.get(fit.frames)};
+  }
+  const bank=boreMotion[short?'short':id];
+  if(!bank)return;
+  const key=Object.keys(bank).reduce((a,b)=>Math.abs(a-midi)<Math.abs(b-midi)?a:b);
+  return {...bank[key],key:+key};
+}
+
 export function airSpectrum(track,midi,velocity,voice) {
   track=withCapture(track);
   const {patch:p}=track,playing=voice?.playing??baseline;
@@ -116,6 +135,15 @@ export function airSpectrum(track,midi,velocity,voice) {
   const common={pan,release:voice?.release??p.release/1000,attack:Math.min(gate*.55,p.attack/1000+attack),offset:0,decay:0};
   if(tonguing==='key'||mode==='slap')return contactSpectrum(common,id,base,tonguing==='key'?'key':mode,power,p,seed);
   if(mode==='jet')return jetSpectrum(common,base,p.layers,power,p,seed);
+  const short=id==='trombone'&&!voice?.connected&&
+    (gate<.18||playing.accent==='staccato'||playing.accent==='short');
+  const column=movement(id,sounding,custom,short);
+  const motion=column?.bands;
+  if(short||id==='trombone'&&sounding>=71){
+    // The four detached notes have different spectra, including weak
+    // fundamentals. The high, held note has its own softer register.
+    strengths=strengths.map((h,i)=>h.map(x=>.08*x+.92*(motion[i]?.[0]??0)));
+  }
   const tones=[];
   const norm=Math.sqrt(strengths.reduce((s,h)=>s+Math.max(...h)**2,0))||1;
   const source=windSource(id,sounding,mode,tonguing,p.click,custom?.air);
@@ -135,11 +163,19 @@ export function airSpectrum(track,midi,velocity,voice) {
     const softness=source.breath?.76/n**.22:1;
     const gain=weight*peak/norm*color(n,hz,mode)*softness;
     const contour=peak?h.map(x=>.13+.87*x/peak):positions.map(()=>1);
+    const band=boreBand(motion,n-1);
     const t={...common,hz,mode:n,phase:l.phase*Math.PI/180+phase*n+.4*random(),gain,
       offset:l.delay/1000,attack:common.attack*(1+Math.min(.42,n*.045)),contour,
       flutter,wah:mode==='wah',shade:mode==='bisbigliando',swell:tonguing==='swell',
       ripple:random()*Math.PI,whistle,pressure:voice?.trace?.pressure,split,hard:tonguing==='hard',connected:voice?.connected};
     if(peak){
+      if(band){
+        const speed=short?clamp(.085/gate,.91,1.34):voice?.connected?1:
+          clamp(1/({soft:1.48,hard:.67,tongued:.76,separate:.79,legato:.65}[tonguing]??1),.67,1.6);
+        t.bore={...band,speed,detached:short,skip:voice?.connected?.22:0};
+        t.phase=l.phase*Math.PI/180;
+        t.attack=Math.min(t.attack,.007);
+      }
       tones.push(t);
       if(n<=5&&(split||mode==='growl')){
         const interval=split?(id==='clarinet'?1.627:1.487):.741;
@@ -154,11 +190,17 @@ export function airSpectrum(track,midi,velocity,voice) {
     const response=source.through?1:clamp(color(n,hz,mode),0,1.25);
     if(!whistle)addWind(tones,t,source,weight*response,random);
   }
+  if(column?.frames&&tones.length&&p.click&&!voice?.connected&&(!mode||mode==='normal')&&!source.breath){
+    const drive=tonguing==='hard'?1.2:tonguing==='soft'?.62:1;
+    tones.push({...common,mode:1,hz:base,fixed:true,attack:.002,phase:0,
+      gain:power*column.level*drive*p.click/45,
+      detail:{frames:column.frames,shift:clamp(base/frequency(column.key),.65,1.54),centers:[]}});
+  }
   if(custom&&tones.length&&ratio===1&&!whistle&&p.click){
     const drive=tonguing==='hard'?1.35:tonguing==='soft'?.61:1;
     for(const onset of custom.onsets){
       tones.push({...common,mode:1,hz:base,fixed:true,attack:.002,phase:0,
-        gain:power*onset.level*drive*p.click/85,damp:16,
+        gain:power*onset.level*drive*p.click/(motion?220:85),damp:16,
         detail:{...onset,frames:attackFrames(onset.frames)}});
     }
   }
@@ -169,7 +211,8 @@ export function airPitch(v,t){
   const {ornament:o,fluteTone,reedTone,brassTone}=v.playing;
   const progress=clamp(t/v.gate,0,1);
   let cents=(v.connected?0:-9*Math.exp(-48*t))+2.1*Math.sin(t*12)+1.5*Math.sin(t*31);
-  if(v.trace){
+  if(v.measured)cents=0;
+  else if(v.trace){
     const depth=o==='vibrato'||o==='fast'?.22:.74;
     cents+=traceAt(v.trace.pitch,t)*depth*Math.min(1,t*17);
   }
@@ -202,10 +245,11 @@ export function airGain(t,age,gate) {
     let n=0;
     while(n<4&&age>positions[n+1])n++;
     gain=n===4?h[4]:lerp(h[n],h[n+1],clamp((age-positions[n])/(positions[n+1]-positions[n]),0,1));
+    if(t.bore)gain=.87+.13*gain;
     // Small, uneven breath pulses vary the upper partials more than the fundamental.
     const pressure=t.pressure?traceAt(t.pressure,age)*.008:0;
     const drift=.017*Math.sin(16.7*age)+.012*Math.sin(23.5*age+.41)+.009*Math.sin(47*age);
-    gain*=1+(pressure+drift)*Math.min(2.25,.8+t.mode*.18)+.019*Math.sin(18*age+t.ripple);
+    gain+=(t.bore?.16:1)*gain*((pressure+drift)*Math.min(2.25,.8+t.mode*.18)+.019*Math.sin(18*age+t.ripple));
     if(t.shade){
       const alternate=.5-.5*Math.tanh(3*Math.cos(36*age));
       gain*=1+alternate*(t.mode===1?-.19:t.mode%2?-.62:.92);

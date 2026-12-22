@@ -78,6 +78,9 @@ Philharmonia Orchestra sound samples. Flute, clarinet, French horn and trombone.
 https://philharmonia.co.uk/resources/sound-samples/
 MP3 distribution at https://github.com/skratchdot/philharmonia-samples
 
+Detached trombone notes and high sustained C
+Harmonic motion and attack measurements from the supplied trombone exercise.
+
 Percussion measurements
 CC0 1.0 recordings distributed by Audizer, with mic balancing, trimming
 and level adjustments by Intuzu.
@@ -96,7 +99,7 @@ Piccolo, oboe, trumpet and tuba
 Four Breaths Workshop measurements from Versilian Studios Chamber Orchestra
 2 Community Edition (CC0), Sam Gossner and contributors.
 https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e
-Uses low, middle and high notes plus a strong oboe and soft trumpet take.
+Uses low, middle and high notes plus strong oboe and tuba takes and a soft trumpet take.
 
 Typography
 Bravura, DM Sans and Fraunces. See their license files in this folder.

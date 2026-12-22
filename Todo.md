@@ -252,6 +252,11 @@ Follow [From a three-second sound to a playable instrument](Custom-instruments.m
 
 ### Brass
 
+- [x] ~~Measure harmonic amplitude and phase through attacks and sustained playing in horn and trombone. Model four registers of detached trombone and a held high C. Keep late reflections independent of the tongue.~~
+- [x] ~~Use fitted harmonic motion in Workshop brass and reeds, including the oboe. Add a loud tuba reference and test soft, medium and strong dynamics.~~
+- [ ] Compare detached horn, oboe and tuba with new recordings. Check the change between a held note and a detached one at several pitches and dynamics, including very quick repeated notes.
+- [ ] Compare trombone releases in a dry room and a hall. Measure multiple attacks at each pitch, intermediate registers and held low notes. Check transitions with players.
+
 - [x] ~~French horn and trombone with register and dynamic interpolation, tongue attacks, double, triple, flutter and doodle tonguing, shakes, bends, slides and lip trills.~~
 - [x] ~~Horn and brass colors including stopped, half valve, cuivré, bells up, open, straight, bucket, cup, practice, solotone, plunger, echo and harmon.~~
 - [x] ~~Replace the shared looping hiss with resonances matched to the horn and trombone registers, model a short mechanical tap, and refine lip trills, rips and wah motion.~~

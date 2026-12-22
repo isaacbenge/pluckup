@@ -353,6 +353,67 @@ test('wind pressure follows the register and breath keeps a pitched core without
   }
 });
 
+test('trombone detached notes develop across four registers and decay after the tongue stops',()=>{
+  const track=blank('trombone').getSnapshot().track;
+  // Time to 78% of peak 10 ms RMS from the 7.5% onset in the four recorded attacks.
+  for(const [midi,target] of [[36,90],[48,50],[60,40],[72,50]]){
+    const plan=audition(track,[midi],{...baseline,accent:'staccato'},.2);
+    const [l,r]=new Renderer(plan).render(0,Math.ceil(plan.length*RATE)+100);
+    const mono=l.map((v,i)=>(v+r[i])*.5);
+    const levels=Array.from({length:90},(_,i)=>Math.sqrt(power(mono.subarray(i*480,(i+1)*480))/480));
+    const peak=Math.max(...levels);
+    const first=f=>levels.findIndex(x=>x>peak*f);
+    assert.ok(peak>.001&&Math.abs(10*(first(.78)-first(.075))-target)<=20,'attack '+midi);
+    assert.ok(levels.slice(30,48).some(x=>x>peak*.065),'body '+midi);
+    assert.ok(levels[89]<peak*.025,'release '+midi);
+    assert.equal(power(l.slice(-98)),0);
+  }
+});
+
+test('measured brass and double reed motion sustains through ties, seeks and room tails',()=>{
+  for(const [id,midi] of Object.entries({trombone:72,horn:53,tuba:46,oboe:74})){
+    const track=blank(id).getSnapshot().track;
+    const plan=audition(track,[midi],baseline,3.05);
+    const partials=voiceSpectrum(plan.notes[0]);
+    assert.ok(partials.filter(t=>t.bore&&!t.reflection).length>=3,id);
+    assert.ok(partials.every(t=>!t.cloud||!t.bore));
+    const [l,r]=new Renderer(plan).render(0,Math.ceil(plan.length*RATE)+100);
+    assert.ok(l.every(Number.isFinite)&&r.every(Number.isFinite)&&power(l.slice(2.88*RATE,3*RATE))>.0001,id);
+    const end=Math.ceil(plan.notes[0].end*RATE);
+    assert.ok(power(l.subarray(end))>0&&l.subarray(end).some((x,i)=>x!==r[end+i]),id);
+    for(const frame of [7031,134593,end+1331]){
+      const seek=render(plan,1901,frame);
+      assert.ok(seek.every((x,i)=>Math.abs(x-l[frame+i])<1e-6),id+' seek '+frame);
+    }
+    const dry=audition({...track,patch:{...track.patch,release:0}},[midi],baseline,.4);
+    assert.equal(dry.length,dry.notes[0].end);
+    assert.equal(power(render(dry,2400,Math.ceil(dry.length*RATE)+1)),0);
+  }
+});
+
+test('a later attack does not change the preceding room tail across render blocks',()=>{
+  const a=blank('horn');
+  place(a,0,53);place(a,4,60);
+  const plan=sequence(a.getSnapshot());
+  const n=RATE*2.3;
+  const full=render(plan,n);
+  const renderer=new Renderer(plan);
+  for(let pos=0;pos<n;pos+=4811){
+    const block=renderer.render(pos,Math.min(4811,n-pos))[0];
+    assert.ok(block.every((x,i)=>Math.abs(x-full[pos+i])<1e-6),'block at '+pos);
+  }
+});
+
+test('the louder tuba take brings out upper harmonics independently of playback gain',()=>{
+  const t=blank('tuba').getSnapshot().track;
+  const edge=dynamic=>{
+    const tones=voiceSpectrum(listen(t,{dynamic},[46]).notes[0]).filter(x=>x.contour&&!x.cloud);
+    return power(tones.filter(x=>x.mode>=4).map(x=>x.gain))/power(tones.map(x=>x.gain));
+  };
+  assert.ok(edge('f')>edge('p')*2);
+  assert.ok(edge('fff')>edge('f')*1.3);
+});
+
 test('jet whistle has a pitched rise and return, a finite burst and stable random access',()=>{
   const track=blank('flute').getSnapshot().track;
   const plan=audition(track,[62],{...baseline,fluteTone:'jet'},2);

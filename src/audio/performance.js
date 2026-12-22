@@ -1,6 +1,6 @@
 import {playableString} from '../music/captures.js';
 import {gracePitch} from '../music/rhythm.js';
-import {ampTail} from '../music/amplifiers.js';
+import {boreRoom,effectTail} from './Room.js';
 import {pattern,adjustGate} from './gestures.js';
 import {stringContact} from './strings.js';
 import {stringShift} from './stringResponse.js';
@@ -135,7 +135,17 @@ function playNote(out,track,event,when,duration,index,count,lowest) {
       const gain=t=>from*(to/from)**t;
       voice.ramp={from:gain(a),to:gain(b),span:gate};
     }
-    if(voice.air&&track.patch.resonance)voice.trace=windTrace(voice);
+    if(voice.air&&track.patch.resonance){
+      voice.trace=windTrace(voice);
+      const family=instrumentInfo[track.instrument].family;
+      if(boreRoom(track,voice)&&attacks===1&&!voice.connected&&!follow){
+        // Stop the lip or reed drive at the gate. Leave room for the
+        // resonating column and early reflections after a detached attack.
+        const detached=gate<.18||accent==='staccato'||accent==='short';
+        const factor=track.instrument==='trombone'&&detached?2.25:family==='brass'?1.32:1.12;
+        voice.release=Math.min(.6,track.patch.release/1000*factor);
+      }
+    }
     adjustGate(voice,track);
     if(event.slur&&i===attacks-1){
       voice.gate+=Math.min(.042,span*.14);
@@ -170,7 +180,7 @@ export function audition(track,pitches,playing=baseline,gate=.85,take=0,pad,scal
     playChord(notes,track,events,beat*span,()=>scale&&beat===count-1?span*2:span);
   }
   notes.sort((a,b)=>a.start-b.start);
-  return {notes,level:track.patch.volume,length:notes.reduce((max,n)=>Math.max(max,n.end+ampTail(track)),gate)};
+  return {notes,level:track.patch.volume,length:notes.reduce((max,n)=>Math.max(max,n.end+effectTail(track,n)),gate)};
 }
 
 export function pitchRatio(voice,t) {

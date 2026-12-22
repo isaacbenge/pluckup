@@ -1,3 +1,4 @@
+import {Room} from './Room.js';
 import {ampTail} from '../music/amplifiers.js';
 
 // Two-pole sections in transposed direct form II. Each speaker has its own
@@ -74,35 +75,6 @@ function channel(p,rate) {
     for(let j=0;j<eq.length;j++)x=eq[j](x);
     return x;
   };
-}
-
-// Four unequal paths with an energy-preserving sum/difference matrix.
-// Loss at every round trip is set from the requested decay time.
-function delay(samples,decay){
-  const buffer=new Float32Array(samples);
-  const feedback=10**(-3*samples/decay);
-  let i=0,loss=0;
-  return x=>{
-    const y=buffer[i];
-    loss+=.64*(y-loss);
-    buffer[i]=x;
-    if(++i===samples)i=0;
-    return loss*feedback;
-  };
-}
-class Room {
-  constructor(rate,duration){
-    this.paths=[.0197,.0272,.0349,.0431].map(t=>delay(Math.round(rate*t),rate*duration));
-    this.l=this.r=this.c=this.d=0;
-  }
-  step(l,r){
-    const a=this.l,b=this.r,c=this.c,d=this.d;
-    const p=this.paths;
-    this.l=p[0](l+(a+b+c+d)*.5);
-    this.r=p[1](r+(a-b+c-d)*.5);
-    this.c=p[2](r+(a+b-c-d)*.5);
-    this.d=p[3](l+(a-b-c+d)*.5);
-  }
 }
 
 export class Amp {

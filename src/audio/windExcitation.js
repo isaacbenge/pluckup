@@ -30,7 +30,7 @@ export function addWind(tones,t,source,weight,random){
     if(f<20||f>=21500)continue;
     tones.push({...t,hz:f,phase:t.phase+random()*Math.PI,gain,
       pan:t.pan+random()*.18,attack:t.attack*(through?.53:.72),
-      cloud:true,ripple:random()*Math.PI});
+      bore:undefined,cloud:true,ripple:random()*Math.PI});
   }
 }
 

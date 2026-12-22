@@ -1,5 +1,28 @@
 # Performance comparisons
 
+## Brass and reed motion
+
+The [Bell and Reed score](examples/Bell-and-Reed.pluck.json) introduces French horn, trombone, tuba and oboe in that order. The four instruments then play together. Use the same volume for comparisons.
+
+The old bank held the last of five spectral shapes after 720 ms. The new [calibration](tools/fitBoreMotion.mjs) measures the amplitude and phase of up to 36 harmonics every 10 ms. It uses eleven French horn and eight trombone forte notes from the Philharmonia bank, a high sustained C and four detached Cs from the supplied exercise. Removing the fitted harmonics leaves a short tongue and lip transient. We keep spectral peaks from its first 160 ms. Resonance, pressure, tonguing, articulation, pitch gestures, harmonic edits and room decay are still synthesized. Long tones traverse the settled part of the measured motion. This can sound repetitive on a very long tie.
+
+For Workshop reeds and brass, the renderer derives harmonic motion from the dominant fitted take above 40% source detail. On the VSCO tuba, the strong B-flat take has much more energy in harmonics four through seven than the original main take. The oboe already had a stronger take. Dynamics now reach those takes before the extreme end of the range. Unmarked notes preserve the main reference.
+
+### Trombone exercise
+
+10 ms RMS windows on the mono fold, measured from the first window above 7.5% of that note’s maximum. Rise is time to the first window above 78%. End is the last window above 7.5%. These are calibration examples, including the actual notes used to build the model. They measure timing on those notes. They do not measure realism on unfamiliar material.
+
+| Note | Recording rise | Previous rise | New rise | Recording end | New end |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| C2 | 90 ms | 50 ms | 90 ms | 550 ms | 460 ms |
+| C3 | 50 ms | 40 ms | 50 ms | 600 ms | 450 ms |
+| C4 | 40 ms | 20 ms | 40 ms | 590 ms | 480 ms |
+| C5 | 50 ms | 20 ms | 60 ms | 530 ms | 480 ms |
+
+The isolated tests used a 200 ms written note with Staccato. The old tails ended after 110–120 ms. The held C5 reached 78% in 120 ms on the recording and the new model, compared with 20 ms previously. Peak windows occurred at 2.17 s, 2.16 s and 0.05 s respectively. The long reference and test notes have different durations. The remaining difference in short releases could include the recording room.
+
+On the 22 held-out notes in [Sound check](#sound-check), the current version measured mean errors of 2.30 cents, 79 ms rise, 1.61 dB at 200 ms and .167 spectral distance. Speed change measured 2.57 cents, 134 ms, 1.82 dB and .181 respectively. The model had lower spectral distance on 12 of 22 notes. The higher oboe note worsened from .246 in the early study to .357, with a 745 ms rise error. More varied examples and blind listening are still needed. The earlier tables below describe the versions they originally tested.
+
 ## Plucked string scan
 
 The four supplied performances are also the calibration set. Their WAVs stay outside the repository. The released presets include compact Fourier measurements that can reproduce their individual notes. No model training or online analysis is involved.

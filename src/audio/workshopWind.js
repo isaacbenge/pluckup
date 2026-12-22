@@ -21,7 +21,14 @@ function envelope(row,k){
   return (row[i]*(1-x+i)+(row[i+1]??0)*(x-i));
 }
 function sources(track,midi,velocity,voice){
-  const response=workshopResponse(track,midi,velocity,voice?.seed,voice);
+  // A quiet main take and a loud take bracket a player's useful dynamic
+  // range. Bring in the bell or reed edge between mf and fff for written
+  // dynamics. The unmarked preview remains the original reference.
+  const dynamic=voice?.playing?.dynamic;
+  const strong=track.profile.references?.takes?.hard;
+  const drive=strong&&dynamic&&dynamic!=='normal'&&velocity>.55?
+    .85+clamp((velocity-.55)/.49,0,1)*.19:velocity;
+  const response=workshopResponse(track,midi,drive,voice?.seed,voice);
   return response.sources?.length?response.sources:[{fit:track.profile,weight:1,ratio:1}];
 }
 
@@ -78,6 +85,7 @@ export function workshopWind(track,midi,velocity,voice){
   const harmonic=rows[4],norm=Math.hypot(...harmonic)||1;
   const shape=harmonic.map((v,i)=>(Math.min(fringe[i]*mix,100)+model.air*v)/norm);
   const amount=Math.hypot(...shape)||1;
-  return {base,onsets,rows,attack:attack*clamp(1-pressure*.55-force*.3,.45,1.8),
+  const dominant=parts.reduce((a,b)=>a.weight>=b.weight?a:b).fit;
+  return {base,onsets,rows,motion:mix>.4&&b.family!=='wind'&&dominant.bore?dominant:null,attack:attack*clamp(1-pressure*.55-force*.3,.45,1.8),
     air:{shape:shape.map(v=>v/amount),level:clamp(amount,.009,.16)*clamp(1+pressure+.32*force,.05,2)}};
 }

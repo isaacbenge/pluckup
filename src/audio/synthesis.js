@@ -2,8 +2,10 @@ import {playableString} from '../music/captures.js';
 import {performed} from '../music/navigation.js';
 import {phraseEvents} from '../music/rhythm.js';
 import {Amp} from './Amp.js';
-import {ampTail,ampActive} from '../music/amplifiers.js';
+import {ampActive} from '../music/amplifiers.js';
+import {AirSpace,boreRoom,effectTail} from './Room.js';
 import {rakeContacts} from './strings.js';
+import {borePoint} from './boreMotion.js';
 import {airSpectrum,airGain} from './air.js';
 import {drumWave} from './drumResonance.js';
 import {drumSpectrum} from './drums.js';
@@ -101,13 +103,20 @@ function pluckGain(p,t){
   const upper=p.upper?1.6*Math.exp(-Math.max(0,t-.1)/.35)-1.12:0;
   return (1+p.attack*Math.exp(-t/.046))*Math.exp(p.upper*upper-p.loss*t/(1+t*.8));
 }
+// The detached brass measurement already includes the dying lip pulse.
+// A second immediate exponential fade would erase it.
+function releaseGain(tone,time,gate,release){
+  if(time<=gate)return 1;
+  const x=(time-gate)/release;
+  return tone.bore?.detached?1-x**5:(1-x)**3;
+}
 export function component(tone,age,gate,signal=false) {
   gate-=tone.gateTrim??0;
   const t = age-tone.offset;
   if (t < 0 || age<0 || t >= gate+tone.release || age>=gate+tone.release+Math.max(0,tone.offset)) return 0;
   const local=tone.span?age:t;
   const rise = tone.attack ? Math.min(1,local/Math.min(tone.attack,gate)) : 1;
-  const fade = local <= gate ? 1 : (1-(local-gate)/tone.release)**3;
+  const fade = releaseGain(tone,local,gate,tone.release);
   if(signal&&tone.ring?.levels)alignedPhase(tone);
   const gain = tone.gain * rise * fade * (tone.damp?Math.exp(-tone.damp*t):1)*dropGain(tone,local*RATE)*
     (tone.ring?ringGain(tone.ring,t):1)*(tone.pluck?pluckGain(tone.pluck,t):1)*
@@ -133,7 +142,12 @@ export function component(tone,age,gate,signal=false) {
   }
   const weight=tone.span ? (t>=tone.span?0:Math.sin(Math.PI*t/tone.span)) : Math.exp(-tone.decay*t);
   if(signal&&tone.grain)return gain*weight*tone.grain[(tone.from+Math.round(t*RATE))&8191];
-  return gain*weight*(tone.contour?airGain(tone,t,gate):1)*(signal?Math.sin(phase):1);
+  let wave=signal?Math.sin(phase):1;
+  if(tone.bore){
+    const {a,b}=borePoint(tone.bore,t);
+    wave=signal?a*wave+b*Math.cos(phase):Math.hypot(a,b);
+  }
+  return gain*weight*(tone.contour?airGain(tone,t,gate):1)*wave;
 }
 export const envelope = (tone,age,gate) => component(tone,age,gate);
 export function mixTracks(snapshot) {
@@ -187,7 +201,7 @@ export function sequence(snapshot,written=false) {
     }
   }
   for(const n of notes) {
-    length=Math.max(length,n.end+ampTail(n.track));
+    length=Math.max(length,n.end+effectTail(n.track,n));
     level=Math.max(level,n.track.patch.volume);
   }
   return {notes,level,length,frames:Math.ceil(length*RATE)};
@@ -269,6 +283,10 @@ function mixTone(left,right,frame,voice,tone) {
   let amp=decay?Math.exp(-decay*j/RATE):1;
   let knot=0,aliased=false;
   const shape=tone.contour;
+  // Interpolate complex harmonic motion at the same knots as the
+  // pitch curve. Every render block derives its phase from absolute time.
+  const bore=tone.bore;
+  let real=0,imag=0,dr=0,di=0;
   let mod=1,slope=0;
   const modulation=at=>{
     const t=at/RATE;
@@ -294,12 +312,17 @@ function mixTone(left,right,frame,voice,tone) {
     }
     if(animated&&(i===first||j%STRIDE===0)){
       const offset=j%STRIDE;
+      if(bore){
+        const a=borePoint(bore,(j-offset)/RATE),b=borePoint(bore,(j-offset+STRIDE)/RATE);
+        dr=(b.a-a.a)/STRIDE;di=(b.b-a.b)/STRIDE;
+        real=a.a+offset*dr;imag=a.b+offset*di;
+      }
       mod=modulation(j-offset);
       slope=(modulation(j-offset+STRIDE)-mod)/STRIDE;mod+=offset*slope;
     }
     const local=i+frame-base;
-    const f=local>gate ? 1-(local-gate)/release:1;
-    const gateLevel=mod*(i>cut?1-(i-cut)/576:1)*(aliased?0:amp)*(local<attack?local/attack:f*f*f)*(drop?dropGain(tone,local):1);
+    const fade=releaseGain(tone,local,gate,release);
+    const gateLevel=mod*(i>cut?1-(i-cut)/576:1)*(aliased?0:amp)*(local<attack?local/attack:fade)*(drop?dropGain(tone,local):1);
     mod+=slope; amp*=damping;
     if(amp<1e-8)break;
     let sample;
@@ -307,6 +330,10 @@ function mixTone(left,right,frame,voice,tone) {
       const sampleNow=detail[j+skip];
       const edge=pickFilter?(sampleNow-(detail[Math.max(0,j+skip-3)]??0))*.77*pickFilter:0;
       sample=(sampleNow-edge)*gateLevel;
+    }
+    else if(bore){
+      sample=(y*real+x*imag)*gateLevel;
+      real+=dr;imag+=di;
     }
     else if(band) {
       if(!part || j>=part.end) {
@@ -336,7 +363,7 @@ export function limit(v) {
 
 // Sequential block renderer with a bounded set of sounding voices.
 // Keep compressor memory through rests even when the room is bypassed.
-const historyFrames=track=>Math.ceil(Math.max(1.65,ampTail(track)+.85)*RATE);
+const historyFrames=track=>Math.ceil(Math.max(1.65,effectTail(track)+.85)*RATE);
 export class Renderer {
   constructor(plan) {
     this.plan = plan;
@@ -347,7 +374,7 @@ export class Renderer {
     this.history=0;
     for(const n of plan.notes){
       const track=n.track??plan.track;
-      if(ampActive(track))this.history=Math.max(this.history,historyFrames(track));
+      if(ampActive(track)||boreRoom(track,n))this.history=Math.max(this.history,historyFrames(track));
     }
   }
   render(frame,count) {
@@ -374,10 +401,13 @@ export class Renderer {
       const n = notes[this.next++];
       if (n.end > time) {
         const v={...n,track:n.track??track};
-        if(warming&&!ampActive(v.track))continue;
+        if(warming&&!ampActive(v.track)&&!boreRoom(v.track,v))continue;
         const partials=voiceSpectrum(v),trim=channelTrim(v.track);
         for(const tone of partials)tone.gain*=trim;
-        this.active.push({...v,partials,curve:pitchCurve(v,RATE)});
+        // A measured partial's phase already contains the player's pitch drift.
+        // Apply written bends and vibrato once, without doubling that drift.
+        const measured=!!v.air&&partials.some(t=>t.bore);
+        this.active.push({...v,partials,curve:pitchCurve(measured?{...v,measured}:v,RATE)});
       }
     }
     const left = new Float32Array(count), right = new Float32Array(count);
@@ -390,20 +420,23 @@ export class Renderer {
     for(const voice of this.active){
       const t=voice.track;
       let l=left,r=right;
-      if(ampActive(t)){
+      if(ampActive(t)||boreRoom(t,voice)){
         let bus=this.buses.get(t);
         if(!bus){
-          bus={amp:new Amp(t,RATE),until:0,left:new Float32Array(count),right:new Float32Array(count)};
+          bus={effect:ampActive(t)?new Amp(t,RATE):new AirSpace(t,RATE),until:0,left:new Float32Array(count),right:new Float32Array(count)};
           this.buses.set(t,bus);
         }
+        // Keep the same filter history through rests for any block size.
+        // The nominal decay is still audible at the lowest playback levels.
         bus.until=Math.max(bus.until,Math.ceil(voice.end*RATE)+historyFrames(t));
         l=bus.left;r=bus.right;
       }
       for(const tone of voice.partials)mixTone(l,r,frame,voice,tone);
     }
     for(const bus of this.buses.values()){
-      bus.amp.process(bus.left,bus.right);
-      if(!warming)for(let i=0;i<count;i++){
+      bus.effect.process(bus.left,bus.right);
+      const remaining=Math.ceil((this.plan.length??Infinity)*RATE)-frame;
+      if(!warming)for(let i=0;i<Math.min(count,remaining);i++){
         left[i]+=bus.left[i];
         right[i]+=bus.right[i];
       }
