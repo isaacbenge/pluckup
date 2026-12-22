@@ -25,7 +25,13 @@ When the recording contains several separate scrapes, choose **Use first scrape*
 
 ### Test a note before saving
 
-Open **Sound check** from **Shape instrument**. Choose a separate recording of the same instrument at a pitch you left out of the build. Use one isolated note with the same microphone position. Check the suggested key. The recording stays in the open dialog and is excluded from saved instruments and scores.
+**Next recording** suggests one recording to improve. For example, if the low notes were all staccato it may suggest recording a low held note. Follow the button to review the recording, add an example or replace the indicated key. Check the suggested mapping before accepting. A single take is still enough to play.
+
+Open **Sound check** from **Shape instrument**. Expand **Check individual takes** to see pitch, attack and release evidence for each take, separate ranges for held notes and other articulations, and the largest pitch gap. These are recording checks. They cannot guarantee that a generated note will sound right. Older instruments without those measurements show **Unverified**.
+
+With at least three clear, separate pitches played the same way, **Leave out** temporarily removes all examples at one interior key and plays it from the remaining notes. When the main take is left out, the comparison uses a new root and automatic resonance tracking. Regular playback and saves keep all the selected notes. One cleaned example from the scan is kept in memory until the Workshop closes. A **Saved take** uses the stored Fourier reconstruction when that cleaned recording is unavailable.
+
+For an independent test, choose a separate recording of the same instrument at a pitch you left out of the build. Use one isolated note with the same microphone position. Check the suggested key. That separate recording stays in the open dialog and is excluded from saved instruments and scores.
 
 Compare **Cleaned take**, **Instrument** and **Pitch shift** at matched loudness. For a blind comparison, check **Start comparisons blind** before choosing the file. Listen to the recording, then A and B. Your selection reveals the identities locally. The key selector lets you check octave errors. The playback-speed comparison uses the cleaned main take from this session, or the reconstructed main take for a saved instrument. Legacy instruments without Fourier detail offer the first two sounds only.
 
@@ -205,6 +211,8 @@ With the ensemble and VSCO catalogs below in place, run `node tools/bowRefs.mjs`
 With development dependencies installed, use `node tools/ensembleRefs.mjs` for the Philharmonia set and `node tools/workshopWindRefs.mjs` for the VSCO set. Run `node tools/compareWorkshopWinds.mjs` to analyze the local sustained notes, compare held-out recordings and render every semitone between the low and high takes. Add `--examples` to write portable numerical fits under `output/ensemble`. The comparison leaves built-in instruments unchanged. See [results and limits](Technique-comparisons.md#workshop-wind-recordings).
 
 ### Ensemble calibration
+
+Run `node tools/checkRecordingGuide.mjs sustain "path/to/solo.wav"` for a wind or bowed recording or replace `sustain` with `pluck`. The tool prints the evidence summary and writes the first eligible three-way comparison under `output/quality`. See the [recording guide](Technique-comparisons.md#recording-guide) for thresholds and limits.
 
 Run `node tools/checkWorkshop.mjs` with the local VSCO, guitar and nylon references for the [22-note Sound check study](Technique-comparisons.md#sound-check). It verifies the main wind measurements against the recordings, then compares each unused note with both the rendered instrument and a speed change of its cleaned main take.
 

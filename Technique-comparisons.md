@@ -1,5 +1,21 @@
 # Performance comparisons
 
+## Recording guide
+
+**Sound check** reports evidence in the selected audio. Pitch needs at least three measured windows, 75% support for the fitted pitch and less than 35 cents of rounded deviation from the nearest key. The sustained scanner checks agreement of fundamental estimates. Other takes use the power in harmonic peaks. A clear attack has at least one quiet 5 ms block at the start and no clipping warning or known overlap. A captured ending has at least 15 ms between the last 30% and 5% peak RMS crossings, then at least 20 ms below 5%. These heuristics can confuse damping, background noise, edited fades and a player's natural release. They do not establish musical intent.
+
+Register coverage counts distinct mapped keys by articulation. A gap of seven semitones or more is sparse. Less than an octave with smaller gaps is narrow. Fixed sounds need no pitch range. The recommendation gives priority to recording problems and missing held notes. A scanned pitch with an estimated tail cannot supply an automatic test. Keep recording a separate performance for an independent check.
+
+The [comparison tool](tools/checkRecordingGuide.mjs) uses the first eligible interior pitch in the Workshop. Preference goes to complete endings, then wider gaps between the neighbours. The temporary build excludes that pitch and its other articulations. The renderer receives the test pitch, articulation and duration. The simple speed-change control uses a single remaining main take. Both predictions share the test recording's loudness target and a conservative peak ceiling. The three WAV excerpts play in table order. The listening file uses one additional shared gain.
+
+| Recording and test | Rise in ms, recording / prediction / shift | End in ms, same order | Spectrum gap, prediction / shift |
+|---|---|---|---|
+| Trombone, staccato C3 | 40 / 70 / 480 | 580 / 605 / — | 0.386 / 0.779 |
+| Kayagum, B2 | 10 / 20 / 35 | 1130 / 1655 / 1750 | 0.318 / 0.398 |
+| Oud, D3 | 5 / 10 / 5 | 965 / 1055 / 1335 | 0.216 / 0.191 |
+
+Smaller spectrum gaps are closer. The trombone kept a short articulation, though its predicted attack sounded brighter. The speed change slowed a sustained C5 to C3 and never reached the end in the preview. The kayagum lost some of the crisp opening pluck and rang longer. The oud's speed change was closer in spectrum while the predicted ending was closer in time. These are single examples from the supplied performances. The overlapping notes in the koto and Irish harp scans had estimated tails throughout. Those scans suggest isolated A3 and B3 respectively and keep the separate recording option available.
+
 ## Automatic sustained instruments
 
 The Workshop and the trombone preset builder now use the same harmonic and attack analysis. The Workshop finds the notes from the waveform and keeps a separate held and detached take at the same pitch. In the supplied 13.47 s exercise it found six regions. The longer sustained C5 replaced a clipped C5 at the beginning. Review showed a held C5 at 1.71 s and four short attacks at 8.43, 9.60, 10.80 and 11.99 s.

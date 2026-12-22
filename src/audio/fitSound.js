@@ -1,3 +1,4 @@
+import {captureEvidence} from './captureEvidence.js';
 import {pluckPitch} from './pluckFit.js';
 import {scrapeGroups} from './ridgedScrape.js';
 import {breathFit} from './breathFit.js';
@@ -263,7 +264,9 @@ export function fitSound(samples,cleanup=55,strings=false) {
     profile.ridges=groups.flat().slice(0,96).map(([ms,level])=>[ms-begin/48,level]);
   }
   const warnings=[];
-  if(raw.some(v=>Math.abs(v)>.998))warnings.push('Possible clipping');
+  const clipped=samples.some(v=>Math.abs(v)>.998);
+  profile.capture=captureEvidence(before,max,clipped,windows,rootHz);
+  if(clipped)warnings.push('Possible clipping');
   if(last>=env.length-2)warnings.push('Tail reaches the edge');
   if(groups.length>1)warnings.push(groups.length+' separate scrapes. Try one stroke per key');
   else if(!groups.length&&!breath&&pulses.length>1)warnings.push('Multiple attacks');

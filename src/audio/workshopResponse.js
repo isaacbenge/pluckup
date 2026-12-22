@@ -1,3 +1,4 @@
+import {scanFamilies} from '../music/references.js';
 import {clamp} from '../music/definitions.js';
 import {humanAmount} from '../music/expression.js';
 import {resonancePlan,close,harmonic} from '../music/resonances.js';
@@ -13,7 +14,7 @@ export const headMode=(hz,root)=>headRatios.some(r=>Math.abs(hz/(r*root)-1)<.055
 
 function prepare(profile,family,tracking,key) {
   const {sources,bands}=resonancePlan(profile);
-  if(family==='pluck'||family==='bow'||profile.column)for(const {fit,steps} of profile.references?.keys??[]){
+  if(family==='pluck'||scanFamilies.includes(family)||profile.column)for(const {fit,steps} of profile.references?.keys??[]){
     const observed=fit.rootHz/profile.rootHz;
     const ratio=Math.abs(12*Math.log2(observed)-steps)<.85?observed:2**(steps/12);
     sources['key'+steps]={fit,steps,ratio};
@@ -170,8 +171,10 @@ export function workshopResponse(track,midi,velocity,seed=0,voice){
   const bank=cached?.key===key?cached.sources:prepare(profile,board.family,tracking,key);
   const variation=bank.repeat?voice?.playing?.repeatMix??fraction(humanAmount(track)/100*1.65*(seed+1)/2):0;
   const short=voice?.follow&&!voice.grace&&!voice.linked?fraction(1-voice.gate/Math.min(.24,profile.duration*.36))*.32:0;
+  const map=board.family==='pluck'||board.family==='bow'||!!profile.column||
+    (scanFamilies.includes(board.family)&&!!profile.references?.keys);
   const parts=weights(bank,board.unpitched?0:midi-board.root,velocity*(voice?.ramp?.from??1),
-    voice?.playing??{},variation,short,board.family==='pluck'||board.family==='bow'||!!profile.column);
+    voice?.playing??{},variation,short,map);
   const average=fn=>parts.reduce((sum,s)=>sum+s.weight*fn(s.fit),0);
   const dominant=parts.reduce((a,b)=>a.weight>=b.weight?a:b);
   return {rootHz:profile.rootHz,modes:combineModes(parts),

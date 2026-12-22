@@ -13,7 +13,8 @@ Follow [From a three-second sound to a playable instrument](Custom-instruments.m
 - [x] ~~Transpose the recorded strike on Mallets & hollow hits and Scratch & brush. Test fixed pitch independently from one-shot playback and verify octave shifts on woodblocks.~~
 - [x] ~~Scan one file for plucked notes. Review pitches, hear original and built sounds, keep two or up to 24, and mark estimated tails. Check overlap on harp arpeggios and koto.~~
 - [x] ~~Track harmonics after noisy attacks, follow a long pluck past the dense capture and compare withheld keys across four plucked instruments. Ship the four presets and an editable example.~~
-- [ ] Report confidence separately for pitch, attack, natural release and register coverage. Suggest a specific missing recording and retain a held-out test take when enough pitches are available.
+- [x] ~~Report confidence separately for pitch, attack, natural release and register coverage. Suggest a specific missing recording and retain a held-out test take when enough pitches are available.~~ [Recording guide and listening results](Technique-comparisons.md#recording-guide)
+- [ ] Improve the first 100 ms of omitted notes. Check the brighter staccato C3 on trombone, muted B2 attack on kayagum and D3 on oud against independent performances. Keep the original, predicted and speed-change comparisons at matched loudness.
 - [ ] Improve separation when an open string rings through a new note. Compare koto attacks to clean solo takes, track paired oud strings, preserve the relative softness of harp treble notes and distinguish a damped ending from a cut.
 - [ ] Learn bow changes, contact, pressure, bridge position, bow noise and vibrato from sustained phrases. Test violin, viola, cello and double bass on new players, pitches and articulations.
 - [x] ~~Scan a recording for held and detached notes on wind, reed, brass and bowed strings. Save distinct articulations at the same pitch and let users correct the suggestions.~~

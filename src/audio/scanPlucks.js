@@ -145,11 +145,13 @@ export async function scanPlucks(source,{cleanup,channel}={}){
     if(next&&next>=.17&&(!times[i+1]||times[i+1]-start-next>.112))
       times.splice(i+1,0,start+next);
     const mixed=!!next||length<.58&&i+1<times.length||time-times[i-1]<.4;
+    let clipped=false;
     let confidence=1;
     if(mixed){
       // A shared subharmonic of a chord can masquerade as a low note.
       // Require real energy in the first or second partial at the onset.
       length=next??length;
+      clipped=raw.subarray(0,Math.round(48000*length)).some(x=>Math.abs(x)>.998);
       const size=length<.28?4096:8192;
       const end=Math.min(.215,length-size/96000-.006);
       const rows=[0,1,2,3].map(i=>peaksAt(raw,Math.round(48000*(.087+(end-.087)*i/3))-size/2,size));
@@ -166,6 +168,11 @@ export async function scanPlucks(source,{cleanup,channel}={}){
       throw e;
     }
     const {profile:fit,metrics:{series},warnings}=result;
+    if(mixed){
+      // The synthesized decay is not evidence of the recorded release.
+      fit.capture={context:'mixed',clipped,lead:0,quiet:0,fade:0,frames:0,matches:0};
+      if(clipped&&!warnings.includes('Possible clipping'))warnings.push('Possible clipping');
+    }
     const midi=detectedNote(fit);
     if(!series||series.frames<2||series.purity<(mixed?.72:.32)||midi<21||midi>108)continue;
     if(series.purity<.6&&!fit.modes.some(([hz,level])=>level>.055&&

@@ -1,10 +1,11 @@
+import {recordingGuide,comparisonTake} from '../music/recordingGuide.js';
 import {evidence} from '../music/resonances.js';
 import {captures} from '../music/captures.js';
 import ModelFactory from './ModelFactory.js';
 import Observer from './Observer.js';
 import ScoreWarehouse from './ScoreWarehouse.js';
 import {validateAmp} from '../music/amplifiers.js';
-import {takeExample,withTake,registerFor,mappedNotes,pluckedBoard,scannedBoard,removeStyle,removeKey} from '../music/references.js';
+import {setMappedPitch,withoutPitch,takeExample,withTake,registerFor,mappedNotes,pluckedBoard,scannedBoard,removeStyle,removeKey} from '../music/references.js';
 import {Composition,Track,Note,Rest,ExpressionMark,InstrumentProfile,SoundBoard} from '../music/models.js';
 
 export default class StudioInterface {
@@ -80,10 +81,37 @@ export default class StudioInterface {
     this.inspectBoard(draft);
     return draft;
   }
+  setMappedPitch(data,request,fit){
+    const {next}=recordingGuide(data);
+    if(!next.map||next.midi!==request.midi||next.replace!==request.replace)throw Error('Check the suggested key again.');
+    const profile=setMappedPitch(data.profile,next.midi-data.board.root,fit,next.replace);
+    const draft={...data,profile};
+    this.inspectBoard(draft);
+    return draft;
+  }
   removeMappedNote(data,steps){
     const draft={...data,profile:removeKey(data.profile,steps)};
     this.inspectBoard(draft);
     return draft;
+  }
+  recordingGuide(data,drum=false){return recordingGuide(data,drum);}
+  async keepTestTake(data,notes,channel,cleanup){
+    const [choice]=recordingGuide(data).tests;
+    if(!choice)return;
+    const fit=comparisonTake(data,choice);
+    const note=notes.find(n=>n.fit.frames?.data===fit.frames.data);
+    if(!note)return;
+    const {start,length}=note;
+    const {clean}=await this.analyze({op:'fit',start,length,channel,cleanup,strings:data.board.family==='pluck'});
+    return {clean,frames:fit.frames.data};
+  }
+  checkOmitted(data,choice,retained,main){
+    const profile=comparisonTake(data,choice);
+    const clean=retained?.frames===profile.frames.data?retained.clean:
+      data.profile.frames?.data===profile.frames.data?main:undefined;
+    const temporary=withoutPitch(data,choice.midi);
+    const source=temporary.board.root===data.board.root?main:undefined;
+    return this.checkSound(temporary,{profile,clean,style:choice.style},choice.midi,source);
   }
   checkRange({board,profile},key){
     const steps=key-board.root;

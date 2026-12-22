@@ -94,17 +94,27 @@ function review(view,{notes,limited,family},token){
     familyChange();
   }
   auto();
-  view.bind('wsBuild',()=>{
+  view.bind('wsBuild',async()=>{
     const chosen=selected();
     const data=api.buildScanned(view.name,chosen,chosenFamily());
     const held=chosen.filter(n=>n.style==='held');
     const primary=held.length?held:chosen.filter(n=>n.style!=='pizzicato');
     const windowFor=n=>({file,start:n.start,length:n.length,channel,cleanup});
+    // Keep just one clean example for this dialog. All selected notes
+    // still go into the player's instrument. Saved fits can be tested too.
+    view.view('<div class="wsBusy" role="status">Preparing instrument…</div>');
+    try{view.retained=await api.keepTestTake(data,chosen,channel,cleanup);}
+    catch(e){
+      if(view.serial!==token)return;
+      view.retained=null;
+    }
+    if(view.serial!==token)return;
     view.serial++;api.cancelAnalysis();
     view.check=view.fit=view.raw=view.audio=null;
     view.data=data;
     view.main=view.latest=windowFor(primary.find(n=>n.midi===data.board.root));
     view.windows={};
+    for(const n of chosen)view.scanWindows.set(n.fit.frames,windowFor(n));
     if(primary.length>2)view.windows.low=windowFor(primary[0]);
     if(primary.length>1)view.windows.high=windowFor(primary.at(-1));
     view.inbox=view.inbox.filter(f=>f!==file);

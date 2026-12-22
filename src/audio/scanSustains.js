@@ -119,6 +119,12 @@ export async function scanSustains(source,{cleanup=55,channel='mix',family}={}){
       const {profile:fit,warnings}=result;
       const hz=fit.bore&&Math.abs(pitch(fit.rootHz)-pitch(center.hz))<.6?fit.rootHz:center.hz;
       fit.rootHz=+hz.toFixed(4);fit.pitched=true;
+      const audible=points.filter(p=>p.k/100<time+length);
+      const loudest=Math.max(0,...audible.map(p=>p.mass));
+      const strong=audible.filter(p=>p.mass>=.08*loudest);
+      fit.capture.frames=strong.length;
+      fit.capture.matches=strong.filter(p=>Math.abs(pitch(p.hz)-pitch(hz))<.6).length;
+      if(connected)fit.capture.context='linked';
       const midi=detectedNote(fit);
       if(midi<21||midi>108)continue;
       // Detached low brass may be many harmonics away from the strongest

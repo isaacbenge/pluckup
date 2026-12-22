@@ -23,18 +23,24 @@ function aligned(samples){
 function measure(samples,fit){
   const {env,peak,start,signal}=aligned(samples);
   const rise=5*(env.findIndex(x=>x>=peak*.8)-start);
+  const last=env.findLastIndex(x=>x>=peak*.05);
+  const end=last>=env.length-4?null:5*(last-start+1);
   const tail=signal.length<44*block?null:
     Math.max(-80,20*Math.log10(rms(signal.subarray(36*block,44*block))/peak));
-  const meter=new Loudness();
-  meter.add([signal,signal]);
-  const {integrated,momentary,truePeak}=meter.result();
-  const level=Number.isFinite(integrated)?integrated:momentary;
+  const {level,truePeak}=loudness(signal);
   let profile=fit;
   if(!profile&&signal.length>=.015*RATE){
     // An unresolved pitch is still a useful listening comparison.
     try{profile=fitSound(signal,0).profile;}catch{}
   }
-  return {signal,rise,tail,level,truePeak,hz:profile?.pitched?profile.rootHz:null};
+  return {signal,rise,tail,end,level,truePeak,hz:profile?.pitched?profile.rootHz:null};
+}
+
+function loudness(signal){
+  const meter=new Loudness();
+  meter.add([signal,signal]);
+  const {integrated,momentary,truePeak}=meter.result();
+  return {level:Number.isFinite(integrated)?integrated:momentary,truePeak};
 }
 
 // Cosine distance between magnitude spectra, at four positions through
@@ -69,9 +75,11 @@ function resample(signal,ratio){
 
 export function soundCheck({track,reference,midi,main}){
   const {board,profile}=track;
-  const test=measure(reference.clean,reference.profile);
+  const test=measure(reference.clean??reconstruct(reference.profile.frames),reference.profile);
   const gate=reference.profile.duration;
-  const plan=audition({...track,humanize:0},[midi],{},gate);
+  const playing=reference.style==='staccato'?{accent:'staccato'}:
+    reference.style==='pizzicato'?{touch:'pizzicato'}:{};
+  const plan=audition({...track,humanize:0},[midi],playing,gate);
   const [left,right]=new Renderer(plan).render(0,Math.min(3*RATE,Math.ceil(plan.length*RATE)));
   const model=measure(left.map((v,i)=>(v+right[i])/2));
   const clips={test,model};
@@ -96,7 +104,16 @@ export function soundCheck({track,reference,midi,main}){
     for(let i=0;i<Math.min(signal.length/2,240);i++){
       signal[i]*=Math.min(1,i/24);signal[signal.length-i-1]*=i/240;
     }
-    result[id]={signal,cents,distance,rise:c.rise,tail:c.tail,hz:c.hz};
+    result[id]={signal,cents,distance,rise:c.rise,tail:c.tail,end:c.end,hz:c.hz};
+    if(id==='test'&&!reference.clean||id==='shift'&&!main)result[id].restored=true;
+  }
+  // A large gain change can move a quiet tail across the absolute LUFS
+  // gate. Re-meter the faded previews together, keeping the peak ceiling.
+  const checked=Object.values(result).map(c=>({...loudness(c.signal),clip:c}));
+  const common=Math.min(target,...checked.map(c=>-20+c.level-c.truePeak));
+  for(const {level,clip} of checked){
+    const gain=10**((common-level)/20);
+    if(Number.isFinite(gain))clip.signal=clip.signal.map(x=>x*gain);
   }
   return result;
 }

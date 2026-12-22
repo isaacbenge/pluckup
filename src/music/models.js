@@ -102,9 +102,17 @@ const nameOK=(s,limit)=>typeof s==='string'&&s.trim().length&&s.length<=limit;
 const only=(obj,...keys)=>Object.keys(obj).every(key=>keys.includes(key));
 const header=['schemaVersion','type','id'];
 function checkFit(p,main=false) {
-    check(p&&only(p,...(main?[...header,'references']:[]),'frames','bore','column','ridges','ringOut','strikeLevel','rootHz','duration','attack','modes','noise','pulses','pitched','suggestion')&&
+    check(p&&only(p,...(main?[...header,'references']:[]),'frames','bore','column','ridges','ringOut','strikeLevel','capture','rootHz','duration','attack','modes','noise','pulses','pitched','suggestion')&&
       typeof p.suggestion==='string'&&Object.hasOwn(families,p.suggestion)&&typeof p.pitched==='boolean'&&within(p.rootHz,20,12000)&&
       within(p.duration,.008,3)&&within(p.attack,0,.5),'Invalid fitted profile');
+    if(Object.hasOwn(p,'capture')){
+      const c=p.capture;
+      check(c&&only(c,'lead','quiet','fade','clipped','frames','matches','context')&&
+        ['single','mixed','linked'].includes(c.context)&&typeof c.clipped==='boolean'&&
+        integer(c.frames,0,64)&&integer(c.matches,0,c.frames)&&
+        [c.lead,c.quiet,c.fade].every(t=>integer(t,0,3000)&&t%5===0)&&
+        c.lead+c.quiet+c.fade<=3000,'Invalid recording measurements');
+    }
     if(Object.hasOwn(p,'strikeLevel'))check(integer(p.strikeLevel,500,1000),'Invalid relative strike level');
     if(Object.hasOwn(p,'ringOut')){
       const t=p.ringOut;

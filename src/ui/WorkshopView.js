@@ -1,5 +1,6 @@
 import {clamp,pitchName} from '../music/definitions.js';
 import {families,sourceMix,defaultBoard,padPitch,safeText as esc} from '../music/workshop.js';
+import {showNext} from './WorkshopGuide.js';
 import {findNotes} from './WorkshopScan.js';
 import {takeRoles,mappedNotes,pluckDetail,maxInstrumentBytes,fittedSteps,detectedNote,registerFor,replaceMain} from '../music/references.js';
 import {showCheck,checkTake} from './WorkshopCheck.js';
@@ -29,13 +30,13 @@ export default class WorkshopView {
     this.existing=!add&&track.board;
     this.drumSlot=38;
     this.pitchedDrum=this.existing?.family==='skin';
-    this.name='New instrument';this.main=this.latest=null;this.windows={};this.inbox=[];
+    this.name='New instrument';this.main=this.latest=null;this.windows={};this.inbox=[];this.scanWindows=new WeakMap();
     this.cleanup=55;this.channel='mix';
     dialogs.show('Instrument Workshop','<div id="workshop"></div>',true);
     this.root=dialogs.body.querySelector('#workshop');
     dialogs.dialog.addEventListener('close',()=>{
       this.serial++;this.closed=true;clearTimeout(this.timer);this.api.cancelAnalysis();
-      this.check=this.raw=this.fit=this.audio=this.main=this.latest=this.file=this.prior=null;
+      this.retained=this.check=this.raw=this.fit=this.audio=this.main=this.latest=this.file=this.prior=null;
       this.windows={};this.inbox=[];
     },{once:true});
     const copy=!add&&!track.board&&this.api.presetBoard(track.instrument);
@@ -59,8 +60,9 @@ export default class WorkshopView {
   }
   choose(){
     if(this.data){
-      const {data,main,latest,windows,pad,inbox}=this;
-      this.prior={data,main,latest,windows,pad,inbox};
+      const {data,main,latest,windows,pad,inbox,retained,check}=this;
+      this.prior={data,main,latest,windows,pad,inbox,retained,check};
+      this.retained=this.check=null;
       this.data=this.main=this.latest=null;this.windows={};this.pad=0;
     }
     this.linked=null;this.role=null;
@@ -122,7 +124,8 @@ export default class WorkshopView {
   back(){
     this.serial++;clearTimeout(this.timer);this.api.cancelAnalysis();
     this.fit=this.raw=this.audio=null;
-    if(this.role==='check')showCheck(this);
+    if(this.role==='pitch')this.design();
+    else if(this.role==='check')showCheck(this);
     else if(this.role)showReferences(this,this.role);
     else if(this.data)this.design();
     else this.choose();
@@ -160,8 +163,9 @@ export default class WorkshopView {
   }
   trim(){
     const {duration,channels,sampleRate}=this.audio;
-    const role=this.role,main=role==='main',definition=main?mainTake:role==='check'?checkTake:takeRoles[role];
-    const action=role==='check'?'Compare note':main?'Use main take':role?(this.data.profile.references?.takes[role]?'Replace':'Add')+' '+definition.label.toLowerCase():
+    const role=this.role,main=role==='main',pitch=role==='pitch'?this.pitchRequest:null;
+    const definition=pitch?{label:pitchName(pitch.midi),guide:pitch.text}:main?mainTake:role==='check'?checkTake:takeRoles[role];
+    const action=pitch?(pitch.replace?'Replace ':'Add ')+definition.label:role==='check'?'Compare note':main?'Use main take':role?(this.data.profile.references?.takes[role]?'Replace':'Add')+' '+definition.label.toLowerCase():
       this.linked?'Add source detail':'Shape instrument';
     this.view(`<div class="wsRow"><strong>${role?definition.label+' · ':''}${esc(this.name)}</strong><button id="wsAnother" class="outlined">${role||this.retrim||this.linked?'Cancel':'Change file'}</button></div>
       <div class="wsLead">${time(duration)} · ${sampleRate/1000} kHz · ${channels===1?'Mono':'Stereo'} · Drag the window to choose one sound</div>
@@ -230,6 +234,12 @@ export default class WorkshopView {
         this.check={clean,profile,warnings,name:this.name};
         this.back();return;
       }
+      if(pitch){
+        this.data=this.api.setMappedPitch(this.data,pitch,profile);
+        this.latest=selection;
+        this.scanWindows.set(profile.frames,selection);
+        this.back();return;
+      }
       if(role&&!main){
         this.data=this.api.changeReference(this.data,role,profile,this.previousInterval);
         this.windows[role]=this.latest=selection;
@@ -239,7 +249,7 @@ export default class WorkshopView {
       const replacing=this.retrim||main&&this.data;
       const fitted=replacing?replaceMain(this.data.profile,profile):profile;
       selection.clean=this.fit.clean;
-      this.check=null;
+      this.retained=this.check=null;
       this.api.cancelAnalysis();this.audio=this.raw=this.fit=null;
       this.main=selection;
       if(!this.retrim&&!main){this.latest=null;this.windows={};}
@@ -300,7 +310,7 @@ export default class WorkshopView {
         const {raw}=await this.api.analyze({op:'window',...request});
         if(id!==this.serial)return;
         this.raw=raw;this.draw(this.el('wsDetail'),raw);this.el('wsRaw').disabled=false;
-        const strings=this.data?.board.family==='pluck'&&['low','high','repeat','soft','hard'].includes(this.role);
+        const strings=this.data?.board.family==='pluck'&&['low','high','repeat','soft','hard','pitch'].includes(this.role);
         const result=await this.api.analyze({op:'fit',...request,strings});
         if(id!==this.serial)return;
         this.fit=result;const {profile:p,warnings}=result;
@@ -317,6 +327,11 @@ export default class WorkshopView {
           const {profile}=this.data;
           if(this.role==='check'){
             title=p.pitched?'Test note · '+pitchName(clamp(detectedNote(p),21,108)):'Test note · check the key';
+          }else if(this.role==='pitch'){
+            const key=this.pitchRequest.midi;
+            const guess=this.data.board.root+fittedSteps(profile,p);
+            title='Map to '+pitchName(key)+' · '+p.rootHz.toFixed(1)+' Hz';
+            if(!p.pitched||guess!==key)warnings.unshift('Check the note before mapping it to '+pitchName(key));
           }else if(takeRoles[this.role].direction){
             const {estimated,relative}=registerFor(profile,this.role,p);
             if(relative&&profile.pitched&&p.pitched)warnings.unshift('No clear change in the chosen direction. Try a different note');
@@ -324,9 +339,12 @@ export default class WorkshopView {
           }else if(this.role!=='mute'&&Math.abs(fittedSteps(profile,p))>1)warnings.unshift('Pitch differs from the main note');
           if(families[this.data.board.family].engine==='air'&&!p.bore)warnings.unshift('No steady tone. Try holding a note for 1–2 seconds');
           const duplicate=Object.entries(profile.references?.takes??{}).find(([role,t])=>role!==this.role&&t.fit.frames.data===p.frames.data);
+          const mapped=[...profile.references?.keys??[],...profile.references?.styles??[]];
+          const active=mapped.map(t=>this.scanWindows.get(t.fit.frames));
           if(profile.frames?.data===p.frames.data)warnings.unshift('Same audio as the main take');
           else if(duplicate)warnings.unshift('Same audio as '+takeRoles[duplicate[0]].label);
-          else if(this.role==='check'&&[this.main,...Object.values(this.windows)].some(w=>
+          else if(this.role==='check'&&mapped.some(t=>t.fit.frames.data===p.frames.data))warnings.unshift('Same audio as a mapped note');
+          else if(this.role==='check'&&[this.main,...Object.values(this.windows),...active].some(w=>
             w&&w.file.name===this.file.name&&w.file.size===this.file.size&&w.file.lastModified===this.file.lastModified&&
             Math.min(w.start+w.length,this.start+this.length)-Math.max(w.start,this.start)>.01)){
             warnings.unshift('This section overlaps a recording used to build the sound. Try another note');
@@ -340,7 +358,7 @@ export default class WorkshopView {
   }
   edit(data){
     const track=this.api.inspectBoard(data);
-    this.check=this.linked=this.main=this.latest=this.role=null;
+    this.retained=this.check=this.linked=this.main=this.latest=this.role=null;
     this.windows={};this.inbox=[];
     this.data={format,board:{...track.board,id:data.board.id},profile:track.profile};
     this.design();
@@ -352,6 +370,7 @@ export default class WorkshopView {
     this.view(`<div class="wsRow"><button class="outlined" id="wsReturn">${icon('left',14)}${this.main?'Trim main recording':'Choose another sound'}</button>
       <button class="outlined" id="wsCheck">${icon('wave',16)}Sound check</button>
       <button class="outlined" id="wsTakes">${icon(count?'layers':'plus',16)}${count?'Manage recordings · '+(1+count):'Add recordings'}</button></div>
+      <div id="wsNext" class="wsAdvice"></div>
       ${p.frames?`<div class="wsSource">
         ${range('wsMix','Source detail',sourceMix(p,b))}
         <div class="wsRow">${preview('wsModel','Model only')}${preview('wsCombined','My sound')}</div>
@@ -442,6 +461,7 @@ export default class WorkshopView {
       };
     }
     const refresh=()=>{
+      showNext(this,drum());
       const slot=pieces.find(p=>p.midi===this.drumSlot).label;
       this.el('wsDrums').hidden=b.family!=='skin';
       this.el('wsDrumPads').hidden=this.pitchedDrum;

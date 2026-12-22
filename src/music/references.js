@@ -101,6 +101,26 @@ export function scannedBoard(name,notes,family){
     profile:withKeys(main,references?.takes??{},references?.keys,extras)};
 }
 
+// Omit the entire key, not just the take under test. A temporary model
+// needs a new root if the reference was the main recording.
+export function withoutPitch(data,midi){
+  const {board,profile}=data;
+  const {references:r,...main}=profile;
+  const step=midi-board.root;
+  const keep=t=>t.steps!==step;
+  const takes=Object.fromEntries(Object.entries(r.takes).filter(([,t])=>keep(t)));
+  const keys=(r.keys??[]).filter(keep),styles=(r.styles??[]).filter(keep);
+  if(step)return {...data,profile:withKeys(main,takes,keys,styles)};
+  const remaining=[...Object.values(takes),...keys].map(t=>({...t,midi:t.steps+midi}));
+  const base=pluckedBoard(board.name,remaining);
+  const {references,...newMain}=base.profile;
+  const {tracking,...settings}=board;
+  const root=base.board.root;
+  return {...data,board:{...settings,root},
+    profile:withKeys(newMain,references?.takes??{},references?.keys,
+      styles.map(t=>({...t,steps:t.steps+midi-root})))};
+}
+
 export function removeStyle(profile,index){
   const {references,...main}=profile;
   return withKeys(main,references.takes,references.keys,references.styles.filter((_,i)=>i!==index));
@@ -109,6 +129,20 @@ export function removeStyle(profile,index){
 export function mappedNotes(profile,includeKeys=true){
   return [0,...Object.values(profile.references?.takes??{}).map(t=>t.steps),
     ...(includeKeys?profile.references?.keys??[]:[]).map(t=>t.steps)].sort((a,b)=>a-b).filter((v,i,list)=>!i||v!==list[i-1]);
+}
+
+export function setMappedPitch(profile,steps,fit,replace=false){
+  const {references,...main}=profile;
+  const keys=references?.keys??[];
+  const index=keys.findIndex(t=>t.steps===steps);
+  const count=mappedNotes(profile).length+(references?.styles?.length??0);
+  if(replace!==(index>=0)||!steps||!Number.isInteger(steps)||Math.abs(steps)>87)
+    throw Error('Select a different key in Recordings.');
+  if(!replace&&(count>=maxPitchNotes||keys.length>=maxPitchNotes-3))
+    throw Error('Remove another mapped note to make room.');
+  const next=keys.slice();
+  next[index<0?keys.length:index]={steps,fit};
+  return withKeys(main,references?.takes??{},next.sort((a,b)=>a.steps-b.steps),references?.styles);
 }
 
 export function removeKey(profile,steps){
