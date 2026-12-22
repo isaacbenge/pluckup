@@ -18,7 +18,7 @@ function harmonics(peaks,root){
   return {bins,hz:mass?sum/mass:root,mass};
 }
 
-function fundamental(peaks){
+export function fundamental(peaks){
   const total=peaks.reduce((a,p)=>a+p.level**2,0);
   let best=0,fit;
   for(const p of peaks.slice(0,5))for(let k=1;k<=14;k++){

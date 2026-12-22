@@ -38,6 +38,7 @@ export function boreRoom(track,voice){
   const info=instrumentInfo[track?.instrument];
   if(info?.engine!=='air'||!track.patch.resonance||!track.patch.release)return 0;
   const factor=Math.min(1.2,track.patch.release/info.defaults.release);
+  if(info.family==='wind'&&track.profile?.column)return factor*.68;
   if(info.family==='brass')return factor*1.05;
   if(info.family==='reed'&&track.instrument!=='clarinet')return factor*.74;
   return 0;

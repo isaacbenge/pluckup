@@ -1,3 +1,5 @@
+import {usesBow} from '../music/expression.js';
+import {stringSpectrum,bowGain} from './bow.js';
 import {playableString} from '../music/captures.js';
 import {performed} from '../music/navigation.js';
 import {phraseEvents} from '../music/rhythm.js';
@@ -34,6 +36,12 @@ export function spectrum(track, midi, velocity = .86,voice) {
   track=playableString(track);
   const engine=instrumentInfo[track.instrument].engine;
   if(engine&&track.patch.resonance)return engine==='air'?airSpectrum(track,midi,velocity,voice):drumSpectrum(track,midi,velocity,voice);
+  const bow=voice?.bowed??usesBow(track,voice?.playing);
+  if(track.patch.resonance&&(bow||track.board?.family==='bow')){
+    const id=track.instrument;
+    const source=track.profile?null:profiles[id][anchors[id].reduce((a,b)=>Math.abs(a-midi)<Math.abs(b-midi)?a:b)].bands;
+    return stringSpectrum(track,midi,velocity,voice,source);
+  }
   if(track.profile&&track.patch.resonance)return workshopSpectrum(track,midi,velocity,voice?.pad,voice?.seed,voice);
   const bankId=track.profile||engine?'guitar':track.instrument;
   const profile = INSTRUMENTS[bankId];
@@ -118,7 +126,7 @@ export function component(tone,age,gate,signal=false) {
   const rise = tone.attack ? Math.min(1,local/Math.min(tone.attack,gate)) : 1;
   const fade = releaseGain(tone,local,gate,tone.release);
   if(signal&&tone.ring?.levels)alignedPhase(tone);
-  const gain = tone.gain * rise * fade * (tone.damp?Math.exp(-tone.damp*t):1)*dropGain(tone,local*RATE)*
+  const gain = tone.gain * rise * fade * (tone.draw?bowGain(tone.draw,t):1)* (tone.damp?Math.exp(-tone.damp*t):1)*dropGain(tone,local*RATE)*
     (tone.ring?ringGain(tone.ring,t):1)*(tone.pluck?pluckGain(tone.pluck,t):1)*
     (tone.vibrato?bodyGain(tone.vibrato,tone.hz,tone.fixed,t):1);
   if(tone.drum){
@@ -291,6 +299,7 @@ function mixTone(left,right,frame,voice,tone) {
   const modulation=at=>{
     const t=at/RATE;
     let a=shape?airGain(tone,t,voice.gate):1;
+    if(tone.draw)a*=bowGain(tone.draw,t);
     if(tone.ring)a*=ringGain(tone.ring,t);
     if(tone.pluck)a*=pluckGain(tone.pluck,t);
     if(tone.vibrato)a*=bodyGain(tone.vibrato,hz,tone.fixed,t);
@@ -299,7 +308,7 @@ function mixTone(left,right,frame,voice,tone) {
     if(voice.ramp)a*=rampGain(voice,t+tone.offset);
     return a;
   };
-  const animated=shape||tone.ring||tone.pluck||tone.vibrato||tone.repedal||tone.flutterPedal||voice.ramp;
+  const animated=shape||bore||tone.draw||tone.ring||tone.pluck||tone.vibrato||tone.repedal||tone.flutterPedal||voice.ramp;
   let part;
   for (let i=first;i<last;i++,j++) {
     if(curve&&j>=knot){

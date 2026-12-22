@@ -9,6 +9,9 @@ self.onmessage=async({data})=>{
       const {soundCheck}=await import('./soundCheck.js');
       const result=soundCheck(data);
       postMessage({id,result},Object.values(result).map(c=>c.signal.buffer));
+    }else if(op==='sustain'){
+      const {scanSustains}=await import('./scanSustains.js');
+      postMessage({id,result:await scanSustains(source,data)});
     }else if(op==='scan'){
       const {scanPlucks}=await import('./scanPlucks.js');
       postMessage({id,result:await scanPlucks(source,data)});

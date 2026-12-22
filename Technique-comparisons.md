@@ -1,5 +1,29 @@
 # Performance comparisons
 
+## Automatic sustained instruments
+
+The Workshop and the trombone preset builder now use the same harmonic and attack analysis. The Workshop finds the notes from the waveform and keeps a separate held and detached take at the same pitch. In the supplied 13.47 s exercise it found six regions. The longer sustained C5 replaced a clipped C5 at the beginning. Review showed a held C5 at 1.71 s and four short attacks at 8.43, 9.60, 10.80 and 11.99 s.
+
+Using the RMS thresholds under **Trombone exercise** below, with 200 ms gates for the four detached notes, the rise times in milliseconds were as follows.
+
+| Note | Recording | Preset | Automatic build | Recording end | Automatic end |
+|---|---:|---:|---:|---:|---:|
+| Held C5 | 120 | 120 | 140 | — | — |
+| Detached C2 | 90 | 90 | 80 | 550 | 460 |
+| Detached C3 | 50 | 50 | 40 | 600 | 420 |
+| Detached C4 | 40 | 40 | 40 | 590 | 450 |
+| Detached C5 | 50 | 60 | 50 | 530 | 460 |
+
+The short attacks are within one 10 ms measurement window. The automatic releases end 70–180 ms earlier than the recording. The preset has eight additional sustained examples in lower registers. To improve a home build, leave space around each attack and record a few steady long tones at different pitches.
+
+[Range check](tools/checkSustains.mjs) assembled five single-instrument exercises from 37 flute, clarinet, horn, oboe and tuba notes. All five family suggestions matched. 36 pitches agreed with the source labels. A high flute labeled C6 measured near 1084 Hz and the nearest key was C♯6. Check flagged pitches in review. The test rendered every semitone between the anchors in two articulations for these five instruments, the supplied trombone, violin and cello. All 486 renders were finite and audible by RMS. These are calibration checks. Realism on unfamiliar performances still needs listening tests.
+
+### Bow and pluck
+
+The [bow fitting tool](tools/fitBows.mjs) used [VSCO 2 CE solo violin](https://github.com/sgossner/VSCO-2-CE) and [Philharmonia cello](https://philharmonia.co.uk/resources/sound-samples/) performances. The presets include eight bowed and seven plucked violin notes, ten bowed and eight plucked cello notes. Pizzicato labels came from the source libraries. For mixed home recordings, mark the plucks during review.
+
+On the calibration recordings, the suggested family was bowed for 10 of 10 violin, 10 of 13 cello and two of three electric guitar examples. The cello misses were E4, G2 and G3. Guitar listening references were johnnypanic’s [D](https://freesound.org/people/johnnypanic/sounds/30141/), [E](https://freesound.org/people/johnnypanic/sounds/30145/) and [high strings](https://freesound.org/people/johnnypanic/sounds/30146/). They are local tests only. Multiple simultaneous strings are difficult to identify. Compare the estimated guitar bow with the two measured string instruments in [Horsehair and Steel](examples/Horsehair-and-Steel.pluck.json). Missing playing styles are estimated from the available string response.
+
 ## Brass and reed motion
 
 The [Bell and Reed score](examples/Bell-and-Reed.pluck.json) introduces French horn, trombone, tuba and oboe in that order. The four instruments then play together. Use the same volume for comparisons.

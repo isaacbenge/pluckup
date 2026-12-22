@@ -16,7 +16,8 @@ Follow [From a three-second sound to a playable instrument](Custom-instruments.m
 - [ ] Report confidence separately for pitch, attack, natural release and register coverage. Suggest a specific missing recording and retain a held-out test take when enough pitches are available.
 - [ ] Improve separation when an open string rings through a new note. Compare koto attacks to clean solo takes, track paired oud strings, preserve the relative softness of harp treble notes and distinguish a damped ending from a cut.
 - [ ] Learn bow changes, contact, pressure, bridge position, bow noise and vibrato from sustained phrases. Test violin, viola, cello and double bass on new players, pitches and articulations.
-- [ ] Extend one-file detection to wind, reed and brass. Separate breath attacks, slurs, repeated tonguing, changes of register, overblowing, valves and natural releases. Verify against unseen notes and held-out dynamics.
+- [x] ~~Scan a recording for held and detached notes on wind, reed, brass and bowed strings. Save distinct articulations at the same pitch and let users correct the suggestions.~~
+- [ ] Improve separation of slurs, rapid repeated tonguing, register changes, overblowing, valves and natural releases. Verify against unseen notes and held-out dynamics. Test ambiguous cello and brass, sharp high flutes and repeated notes of different lengths.
 - [ ] Compare reconstructions with independent performances on the same instrument at matched loudness. Report the weakest notes and listening results alongside spectral measures.
 
 1. **Multiple recordings of an instrument**
@@ -38,7 +39,7 @@ Follow [From a three-second sound to a playable instrument](Custom-instruments.m
    - [x] ~~Recognize short runs of ridged contacts inside Scratch & brush. Isolate one stroke, save its timing and relative force, and excite measured resonances without a continuous noise layer. Check the six frog güiro strokes, chimes, drums, drops, voices and sustained winds.~~
    - [ ] Check different güiros, scrapers and speeds, overlapping strokes, noisy rooms and quiet strokes. Fit acceleration on extended strokes and distinguish struck tongue drums from steady flute tones.
    - [ ] Compare a pen tap with a pen drag and a zipper. Separate pitched resonance from moving contact speed, tooth spacing, pressure and roughness. Compare isolated droplets, rain and ringing chimes with a common resonator and separate exciters.
-   - [ ] Add sustained friction for bowed tin and strings. Separate a kazoo's buzzing membrane from the driving voice, then test the analyzer with wind and reed examples.
+   - [ ] Add sustained friction for bowed tin. Separate a kazoo's buzzing membrane from the driving voice, then test the analyzer with wind and reed examples.
    - [ ] Separate excitation, vibrating material, body and damping into editable parts. Drive a second object's resonances with a captured strike, breath, scrape or spoken sound.
    - [ ] Add material and mute controls for wood, glass, metal, cloth, rubber and water. Provide portable component recipes, shared fits, level-matched comparisons and an editable mug-to-piano example.
 3. **Sound changes on the score**
@@ -238,13 +239,17 @@ Follow [From a three-second sound to a playable instrument](Custom-instruments.m
 
 ### Bowed strings
 
+- [x] ~~Build editable Violin and Cello presets from measured bow and pizzicato references. Add a Bowed strings family and Arco and Pizzicato choices on string staves.~~
+- [x] ~~Estimate a continuous bow from plucked string modes and a released pluck from sustained string harmonics. Compare against bowed guitar, cello and violin.~~
+- [ ] Learn pluck position, bow response and bow changes on paired recordings of the same instrument. Separate successive pizzicato and staccato takes at the same pitch automatically.
+
 - [ ] Set bow direction, change point, bow length, speed, hair angle, pressure, bridge distance and contact region from frog through tip. Maintain continuous bow energy across slurs and string changes.
 - [ ] Implement détaché, grand détaché, martelé, martellato, legato, portato, louré, hooked strokes, collé, accented attack, on-string staccato and slurred staccato.
 - [ ] Implement spiccato, sautillé, flying staccato, flying spiccato, ricochet, jeté, saltando, rebounding arpeggios, bariolage and circular bow.
 - [ ] Support measured and unmeasured bow tremolo, fingered tremolo, alternating strings, tremolo ponticello, bow vibrato, finger vibrato, progressive vibrato and non vibrato.
 - [ ] Support sul ponticello, molto ponticello, ordinario, sul tasto, flautando, over fingerboard, moving contact, subharmonics, overpressure scratch, airy bow and bow crunch.
 - [ ] Add con sordino, senza sordino, metal practice mute, hand mute, bridge mute, scordatura, open strings, position shifts, string indications, portamento and finger substitution.
-- [ ] Add pizzicato, arco reset, left-hand and nail pizzicato, Bartók snap, pizzicato tremolo, two-hand pizzicato, strummed pizzicato, secco and ringing jazz pizzicato.
+- [ ] Add left-hand and nail pizzicato, Bartók snap, pizzicato tremolo, two-hand pizzicato, strummed pizzicato, secco and ringing jazz pizzicato.
 - [ ] Add natural, artificial and double harmonics, touch fourth and fifth, harmonic trill, harmonic glissando, false harmonics, whistles, multiphonics and sympathetic open strings.
 - [ ] Add double, triple and quadruple stops with crossing time, broken chords, divisi, unison, solo and section balance. Constrain fingering by instrument and tuning.
 - [ ] Add col legno battuto and tratto, bow behind bridge or on tailpiece, bowed wood, vertical scrape, fingerboard knocks, tapping the body, tuning pegs, bow stick clicks and scratch crescendos.
@@ -1074,13 +1079,13 @@ The following entries cover the 646 unique instrument IDs in [MuseScore Studio 4
 
 - [ ] Strings · `strings`
 - [ ] double-bass · `double-bass`
-- [ ] Violin · `violin`
+- [x] ~~Violin · `violin`~~
 - [ ] Violins (section) · `violins`
 - [ ] Viola · `viola`
 - [ ] Violas (section) · `violas`
-- [ ] Violoncello · `violoncello`
+- [x] ~~Violoncello · `violoncello`~~ → Cello
 - [ ] Violoncellos (section) · `violoncellos`
-- [x] ~~Contrabass · `contrabass`~~ → Upright Bass, plucked only
+- [x] ~~Contrabass · `contrabass`~~ → Upright Bass, with estimated arco
 - [ ] Contrabasses (section) · `contrabasses`
 - [ ] Treble Viol · `treble-viol`
 - [ ] Alto Viol · `alto-viol`

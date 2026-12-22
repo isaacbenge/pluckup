@@ -11,11 +11,11 @@ export const controls={
     normal:['Normal','ord.'],accent:['Accent','>'],marcato:['Marcato','^'],staccato:['Staccato','stacc.'],
     short:['Staccatissimo','stacciss.'],tenuto:['Tenuto','ten.'],ring:['Let ring','l.r.']}},
   touch:{label:'String sound',string:true,items:{
-    normal:['Open tone','ord.'],light:['Light palm mute · warm','P.M. light'],chug:['Tight palm mute · chug','P.M.'],
+    normal:['Default string sound','ord.'],arco:['Arco · bow','arco'],pizzicato:['Pizzicato · pluck','pizz.'],light:['Light palm mute · warm','P.M. light'],chug:['Tight palm mute · chug','P.M.'],
     chunk:['Chunk · percussive chop','chuck'],dead:['Dead note','×'],choke:['Chord mute · quick stop','choke'],
     harmonic:['Natural harmonic · octave','harm.'],grazed:['Attempted harmonic · soft catch','(harm.)'],artificial:['Artificial harmonic · fifth above octave','A.H.'],
     pinch:['Pinch harmonic','P.H.'],snap:['Snap pizzicato','snap'],scrape:['Pick slide / scrape','scrape'],
-    swelled:['Bowed attack','arco'],ebow:['Sustained magnetic swell','E-bow'],bridge:['Pick near bridge','pont.'],
+    swelled:['Slow swell','swell'],ebow:['Sustained magnetic swell','E-bow'],bridge:['Pick near bridge','pont.'],
     neck:['Pick over neck','tasto'],behind:['Behind the nut','nut']}},
   stroke:{label:'Picking & chords',string:true,items:{
     normal:['Normal pick','ord.'],down:['Downpick','↓'],up:['Uppick','↑'],alternate:['Alternate picking','↓↑'],
@@ -37,6 +37,13 @@ export const baseline=Object.fromEntries(fields.map(k=>[k,k==='interval'?'2':'no
 export const chordStrokes=['strumDown','strumUp','sweepDown','sweepUp','arpeggio','double'];
 export const pitchedMotions=['bendUp','bendDown','bendReturn','hammer','pull','slideUp','slideDown','bottle','trill'];
 export const stringed=instrument=>instrumentInfo[instrument].family==='plucked';
+export function usesBow(track,playing=baseline){
+  if(!track.patch.resonance||!stringed(track.instrument))return false;
+  if(playing.touch==='arco')return true;
+  const bow=track.board?.family==='bow'||instrumentInfo[track.instrument].bowed;
+  return !!bow&&['normal','bridge','neck','harmonic'].includes(playing.touch??'normal')&&
+    ['normal','double'].includes(playing.stroke??'normal');
+}
 export function validateExpression(obj) {
   const validCurve=c=>c&&typeof c==='object'&&Object.keys(c).length===4&&['from','to'].every(k=>
     typeof c[k]==='string'&&Object.hasOwn(levels,c[k]))&&c.from!==c.to&&Number.isFinite(c.a)&&Number.isFinite(c.b)&&c.a>=0&&c.a<=c.b&&c.b<=1;

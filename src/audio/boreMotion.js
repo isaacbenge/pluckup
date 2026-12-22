@@ -59,6 +59,20 @@ export function borePoint(motion,time){
   const {values,skip,speed}=motion;
   let pos=(time*speed+skip)*100;
   const end=values.length/2-1;
+  // A tongue stop is a single event. Never reverse its recorded release.
+  if(motion.detached&&pos>end){
+    const fade=Math.max(0,1-(pos-end)/3);
+    return {a:values[2*end]*fade,b:values[2*end+1]*fade};
+  }
+  if(motion.extend){
+    // A short take has no sustained region. Hold near the strongest
+    // part of its initial pulse, avoiding the recorded fall to silence.
+    const center=Math.min(10,end*.46);
+    if(pos>center){
+      const t=(pos-center)*.01;
+      pos=center+.65*Math.sin(9.7*t)+.32*Math.sin(15.1*t)+.24*Math.sin(4.9*t);
+    }
+  }
   if(pos>end){
     const span=Math.min(end*.55,end-5);
     pos=end-Math.abs(((pos-end+span)%(span*2))-span);

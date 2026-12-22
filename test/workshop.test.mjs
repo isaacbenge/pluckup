@@ -553,6 +553,7 @@ test('short contacts release quickly and long notes ring past the recording on e
     const long=audition(track,[57],{},4.2);
     const tones=voiceSpectrum(long.notes[0]);
     if(families[family].engine==='air')assert.ok(tones.some(t=>t.contour&&t.decay===0),family);
+    else if(family==='bow')assert.ok(tones.some(t=>t.draw&&t.decay===0),family);
     else assert.ok(tones.some(t=>t.ring&&!t.ring.fade),family);
     const end=Math.ceil(long.length*RATE);
     const y=new Renderer(long).render(0,end+4800)[0];

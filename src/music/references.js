@@ -38,19 +38,20 @@ export function withTake(profile,role,fit,steps) {
   const takes={...references?.takes};
   if(fit)takes[role]={steps,fit};
   else delete takes[role];
-  return withKeys(main,takes,references?.keys);
+  return withKeys(main,takes,references?.keys,references?.styles);
 }
 
-function withKeys(main,takes,keys=[]){
+function withKeys(main,takes,keys=[],styles=[]){
   const occupied=new Set([0,...Object.values(takes).map(t=>t.steps)]);
   for(const {steps} of keys){
     if(!Number.isInteger(steps)||Math.abs(steps)>87||occupied.has(steps))
       throw Error('Each pitch needs a separate key. Check the mapped notes in Recordings.');
     occupied.add(steps);
   }
-  if(!Object.keys(takes).length&&!keys.length)return main;
+  if(!Object.keys(takes).length&&!keys.length&&!styles.length)return main;
   const references={version:1,takes};
   if(keys.length)references.keys=keys;
+  if(styles.length)references.styles=styles;
   return {...main,references};
 }
 
@@ -75,6 +76,36 @@ export function pluckedBoard(name,notes) {
     board:{...defaultBoard(name,'pluck',root),detail:pluckDetail}};
 }
 
+// Sustains and detached attacks may occupy the same key. Keep the main
+// register map independent of the articulation selected by the player.
+export const scanFamilies=['wind','reed','brass','bow'];
+export function scannedBoard(name,notes,family){
+  if(family==='pluck')return pluckedBoard(name,notes);
+  if(!scanFamilies.includes(family)||!notes.length||notes.length>maxPitchNotes)
+    throw Error('Choose up to '+maxPitchNotes+' sounds and a family.');
+  notes=notes.map(n=>{
+    if(!Number.isInteger(n.midi)||n.midi<21||n.midi>108||
+      !['held','staccato','pizzicato'].includes(n.style)||n.style==='pizzicato'&&family!=='bow')
+      throw Error('Check the key and articulation of each note.');
+    const fit=n.fit.column?{...n.fit,column:{...n.fit.column,short:n.style==='staccato'}}:n.fit;
+    return {...n,fit};
+  });
+  const held=notes.filter(n=>n.style==='held');
+  const primary=held.length?held:notes.filter(n=>n.style==='staccato');
+  if(!primary.length)throw Error('Keep at least one held or short note.');
+  const base=pluckedBoard(name,primary);
+  const root=base.board.root;
+  const extras=notes.filter(n=>!primary.includes(n)).map(n=>({steps:n.midi-root,style:n.style,fit:n.fit}));
+  const {references,...main}=base.profile;
+  return {format:base.format,board:{...defaultBoard(name,family,root),detail:96},
+    profile:withKeys(main,references?.takes??{},references?.keys,extras)};
+}
+
+export function removeStyle(profile,index){
+  const {references,...main}=profile;
+  return withKeys(main,references.takes,references.keys,references.styles.filter((_,i)=>i!==index));
+}
+
 export function mappedNotes(profile,includeKeys=true){
   return [0,...Object.values(profile.references?.takes??{}).map(t=>t.steps),
     ...(includeKeys?profile.references?.keys??[]:[]).map(t=>t.steps)].sort((a,b)=>a-b).filter((v,i,list)=>!i||v!==list[i-1]);
@@ -82,7 +113,7 @@ export function mappedNotes(profile,includeKeys=true){
 
 export function removeKey(profile,steps){
   const {references,...main}=profile;
-  return withKeys(main,references.takes,references.keys.filter(t=>t.steps!==steps));
+  return withKeys(main,references.takes,(references.keys??[]).filter(t=>t.steps!==steps),references.styles);
 }
 
 // Re-estimate automatic intervals when the main selection changes. A
@@ -92,10 +123,11 @@ export function replaceMain(profile,fit){
     const automatic=registerFor(profile,role,take.fit).steps===take.steps;
     fit=withTake(fit,role,take.fit,automatic?undefined:take.steps);
   }
-  if(!profile.references?.keys)return fit;
+  if(!profile.references?.keys&&!profile.references?.styles)return fit;
   const {references,...main}=fit;
   const shift=fittedSteps(fit,profile);
-  return withKeys(main,references?.takes??{},profile.references.keys.map(t=>({...t,steps:t.steps+shift})));
+  const adjust=t=>({...t,steps:t.steps+shift});
+  return withKeys(main,references?.takes??{},profile.references.keys?.map(adjust),profile.references.styles?.map(adjust));
 }
 
 export function takeExample(board,role,steps){

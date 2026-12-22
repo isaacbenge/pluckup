@@ -34,7 +34,8 @@ export function showReferences(view,selected){
   view.api.stopPreview();
   const {profile,board}=view.data??{};
   const takes=profile?{main:{fit:profile,steps:0},...profile.references?.takes}:{};
-  const keys=profile?.references?.keys??[];
+  const mapped=profile?.references?.keys??[];
+  const keys=[...mapped,...(profile?.references?.styles??[])];
   const role=selected??'main',main=role==='main';
   const def=roles[role],current=takes[role],root=board?.root;
   const item=key=>{
@@ -85,14 +86,14 @@ export function showReferences(view,selected){
       ${current&&!main?`<button id="wsRemoveTake">${icon('trash',15)}Remove take</button>`:''}
     </section></div>
     ${keys.length?`<details class="wsMapped"><summary>Other mapped notes · ${keys.length}</summary>
-      ${keys.map(({steps},i)=>`<div class="wsRow"><button class="outlined" id="wsKey${i}" ${inRange(root+steps)?'':'disabled'}>${icon('play',12)}${noteAt(root+steps)}</button>
+      ${keys.map(({steps,style},i)=>`<div class="wsRow"><button class="outlined" id="wsKey${i}" ${inRange(root+steps)?'':'disabled'}>${icon('play',12)}${noteAt(root+steps)}${style?' · '+style:''}</button>
         <button class="outlined" id="wsRemoveKey${i}">Remove</button></div>`).join('')}</details>`:''}
     <div class="wsFooter"><small>${view.inbox.length?view.inbox.length+' unassigned · Only accepted takes are saved.':'Local processing · Saved files can contain recognizable audio.'}</small>
       <button class="accent" id="wsTakesDone" ${profile?'':'disabled'}>Shape instrument ${icon('right',14)}</button></div>`);
-  keys.forEach(({steps},i)=>{
-    view.bind('wsKey'+i,()=>view.api.previewBoard(view.data,root+steps));
+  keys.forEach(({steps,style},i)=>{
+    view.bind('wsKey'+i,()=>style?view.api.previewStyle(view.data,root+steps,style):view.api.previewBoard(view.data,root+steps));
     view.bind('wsRemoveKey'+i,()=>{
-      view.data=view.api.removeMappedNote(view.data,steps);
+      view.data=style?view.api.removeStyle(view.data,i-mapped.length):view.api.removeMappedNote(view.data,steps);
       showReferences(view,role);
       const more=view.root.querySelector('.wsMapped');
       if(more)more.open=true;

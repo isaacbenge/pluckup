@@ -2,7 +2,7 @@ import {clamp,frequency} from '../music/definitions.js';
 import {harmonicsOf} from '../music/resonances.js';
 import {detectedNote} from '../music/references.js';
 import {sourceMix} from '../music/workshop.js';
-import {workshopResponse} from './workshopResponse.js';
+import {workshopResponse,measuredTake,columnLevels} from './workshopResponse.js';
 
 // A short or old fit may have no sustained segment. Map the measured
 // resonances to harmonics of the pipe rather than substituting a preset.
@@ -85,7 +85,22 @@ export function workshopWind(track,midi,velocity,voice){
   const harmonic=rows[4],norm=Math.hypot(...harmonic)||1;
   const shape=harmonic.map((v,i)=>(Math.min(fringe[i]*mix,100)+model.air*v)/norm);
   const amount=Math.hypot(...shape)||1;
-  const dominant=parts.reduce((a,b)=>a.weight>=b.weight?a:b).fit;
-  return {base,onsets,rows,motion:mix>.4&&b.family!=='wind'&&dominant.bore?dominant:null,attack:attack*clamp(1-pressure*.55-force*.3,.45,1.8),
+  const main=parts.reduce((a,b)=>a.weight>=b.weight?a:b);
+  const dominant=main.fit;
+  const chosen=measuredTake(track,midi,voice,main);
+  const column=mix>.4&&chosen.fit.column;
+  if(column){
+    const tilt=model.edge*(pressure+force)-.75*warmth;
+    const blend=clamp((mix-.4)/.56,0,1);
+    const levels=columnLevels(parts,chosen,main,column);
+    for(let i=0;i<36;i++){
+      const strength=(levels[i]??0)*clamp((i+1)**tilt,.1,3.6);
+      for(const row of rows)row[i]+=blend*(strength-row[i]);
+    }
+  }
+  return {base,onsets:column?[]:onsets,rows,
+    column:column?{...column,key:detectedNote(chosen.fit)}:null,
+    motion:mix>.4&&b.family!=='wind'&&dominant.bore?dominant:null,
+    attack:attack*clamp(1-pressure*.55-force*.3,.45,1.8),
     air:{shape:shape.map(v=>v/amount),level:clamp(amount,.009,.16)*clamp(1+pressure+.32*force,.05,2)}};
 }

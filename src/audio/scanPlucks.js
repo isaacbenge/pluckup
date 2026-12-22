@@ -6,7 +6,7 @@ import {detectedNote} from '../music/references.js';
 
 // Walk the source by range. Keep a 10 ms level trace, never a decoded
 // copy of the entire performance. The per-note fitter runs only at attacks.
-async function attacks(source,channel,seconds){
+export async function levelTrace(source,channel,seconds){
   const levels=[],rate=source.sampleRate;
   for(let i=0;i<seconds;i+=4){
     const n=Math.min(source.frames-i*rate,4*rate);
@@ -19,6 +19,11 @@ async function attacks(source,channel,seconds){
       levels.push(Math.sqrt(power/(end-start)));
     }
   }
+  return levels;
+}
+
+async function attacks(source,channel,seconds){
+  const levels=await levelTrace(source,channel,seconds);
   const max=Math.max(...levels),times=[];
   for(let i=0;i<levels.length;i++){
     // A new attack must rise from a trough after the previous pluck.

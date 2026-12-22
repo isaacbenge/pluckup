@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 150" role="img" aria-label="Violin and bow">
+  <defs>
+    <pattern id="grain" width="3" height="3" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".6" fill="#f2e5d1" opacity=".45"/></pattern>
+    <path id="hole" d="M-11 -6c-6-3-6 9-9 11q-6 4-3-1m4-4h6" fill="none"/>
+  </defs>
+  <circle cx="150" cy="75" r="64" fill="#c86d3f"/><circle cx="150" cy="75" r="64" fill="url(#grain)"/>
+  <g stroke="#3a3128" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" fill="#f2e5d1">
+    <g transform="translate(133 80) rotate(65) scale(.96 1)">
+
+      <path d="M0-39C-25-40-31-22-23-10q16 6-4 19C-44 36-25 54 0 54S44 36 27 9q-20-13-4-19C31-22 25-40 0-39Z" fill="#3a3128" transform="translate(3 2)"/>
+      <path d="M0-39C-25-40-31-22-23-10q16 6-4 19C-44 36-25 54 0 54S44 36 27 9q-20-13-4-19C31-22 25-40 0-39Z" fill="#f2e5d1"/>
+      <path d="M0-36C-22-36-27-22-21-12Q-6-3-25 12C-39 35-22 51 0 51S39 35 25 12Q6-3 21-12C27-22 22-36 0-36Z" fill="none" stroke="#c86d3f" stroke-width="1"/>
+      <path d="M-3-84l-3 79H6L3-84zM-6 21L0 51 6 21Z" fill="#3a3128"/>
+      <path d="M-7-73H7M-7-67H7" stroke-width="3"/>
+      <path d="M-3-85q-5-10 4-9c7 0 6 12-2 9l-2 5h6l1-8"/>
+      <use href="#hole"/><use href="#hole" transform="scale(-1 1)"/>
+      <path d="M-9 7Q0 5 9 7" stroke-width="3"/>
+      <path d="M-3-77L-5 24M-1-77l-1 101M1-77l1 101M3-77l5 101" stroke="#f2e5d1" stroke-width=".6"/>
+      <ellipse cx="-16" cy="39" rx="13" ry="8" fill="#3a3128" transform="rotate(20 -16 39)"/>
+    </g>
+    <g transform="translate(155 77) rotate(39)">
+      <path d="M-97 2L92 2" stroke="#f2e5d1" stroke-width="4"/>
+      <path d="M-97 2l-3-6Q-12-1 94-5l2 4M-97 3H91" fill="none"/>
+      <path d="M-97-5h18v8h-18Z" fill="#3a3128"/><circle cx="-88" cy="-1" r="1.8" stroke="none"/>
+    </g>
+  </g>
+</svg>

@@ -101,5 +101,14 @@ Four Breaths Workshop measurements from Versilian Studios Chamber Orchestra
 https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e
 Uses low, middle and high notes plus strong oboe and tuba takes and a soft trumpet take.
 
+Violin and cello
+Violin arco vibrato and pizzicato measurements from the Solo Violin in
+Versilian Studios Chamber Orchestra 2 Community Edition (CC0).
+https://github.com/sgossner/VSCO-2-CE
+Cello measurements from the Philharmonia Orchestra sound samples.
+The pizzicato anchors come from two phrases, the bowed notes from arco-normal.
+https://philharmonia.co.uk/resources/sound-samples/
+https://github.com/skratchdot/philharmonia-samples/tree/master/audio/cello
+
 Typography
 Bravura, DM Sans and Fraunces. See their license files in this folder.

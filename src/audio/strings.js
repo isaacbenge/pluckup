@@ -19,7 +19,7 @@ export function rakeContacts(v,excite){
     const midi=clamp(v.midi+shift,21,108);
     const at=v.jitter+gap*[0,.37,.7][i];
     const playing={...v.playing,touch:'dead',stroke:reverse?'up':'down',motion:'normal'};
-    const cross={...v,midi,playing,rake:0,crossing:true,vibrato:null,jitter:0,pick:reverse?-1:1,linked:false};
+    const cross={...v,midi,playing,bowed:false,rake:0,crossing:true,vibrato:null,jitter:0,pick:reverse?-1:1,linked:false};
     for(const t of excite(cross)){
       // Negative-offset analysis windows mustn't pre-echo the previous string.
       if(t.offset<0)continue;

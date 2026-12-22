@@ -1,6 +1,6 @@
 import {clamp,pitchName} from '../music/definitions.js';
 import {families,sourceMix,defaultBoard,padPitch,safeText as esc} from '../music/workshop.js';
-import {findPlucks} from './WorkshopScan.js';
+import {findNotes} from './WorkshopScan.js';
 import {takeRoles,mappedNotes,pluckDetail,maxInstrumentBytes,fittedSteps,detectedNote,registerFor,replaceMain} from '../music/references.js';
 import {showCheck,checkTake} from './WorkshopCheck.js';
 import {showReferences,mainTake} from './WorkshopReferences.js';
@@ -14,7 +14,7 @@ const opt=(key,label,selected)=>`<option value="${key}" ${selected?'selected':''
 const range=(id,label,value,min=0,max=100)=>`<label class="wsRange"><span>${label}</span><output>${value}</output>
   <input id="${id}" type="range" min="${min}" max="${max}" value="${value}" aria-label="${label}"></label>`;
 const preview=(id,text)=>`<button class="outlined" id="${id}">${icon('play',13)}${text}</button>`;
-const stepName={pluck:'Related peaks suggest a vibrating string.',hollow:'A short impact excites several resonances.',
+const stepName={bow:'Sustained harmonics suggest a bowed string.',pluck:'Related peaks suggest a vibrating string.',hollow:'A short impact excites several resonances.',
   wind:'A stable, clear tone suggests an air jet.',reed:'A sustained harmonic pattern suggests a reed.',brass:'A sustained stack of harmonics suggests brass.',
   skin:'Low modes ring after a strike.',chime:'Narrow peaks carry on after the attack.',
   drops:'Brief high-frequency contacts suggest droplets.',scratch:'A noisy texture changes through the clip.'};
@@ -70,7 +70,7 @@ export default class WorkshopView {
       <div class="wsChoices">
       <button id="wsDrop"><img src="./assets/workshop.svg" alt=""><strong>Choose a recording</strong>
         <span>Drop a file here or browse</span>
-        <small>Trim a sound or find several plucked notes in one file.</small></button>
+        <small>Trim one sound or find plucked, bowed and wind notes in one file.</small></button>
       <button id="wsMultiple"><span class="takeStack" aria-hidden="true">${icon('layers',49)}</span>
         <strong>Multiple recordings</strong><span>Start with a main take</span>
         <small>Add different notes, dynamics or mutes from one file or several.</small></button>
@@ -154,6 +154,7 @@ export default class WorkshopView {
         const p=this.data.profile,prev=p.references.takes[role];
         if(registerFor(p,role,prev.fit).steps!==prev.steps)this.previousInterval=prev.steps;
       }
+      this.autoScan=!window&&!linked&&!this.data&&!this.inbox.length&&(!role||role==='main')&&audio.duration>3;
       this.fit=null;this.trim();
     }catch(e){if(token===this.serial){this.back();this.error(e);}}
   }
@@ -166,7 +167,10 @@ export default class WorkshopView {
       <div class="wsLead">${time(duration)} · ${sampleRate/1000} kHz · ${channels===1?'Mono':'Stereo'} · Drag the window to choose one sound</div>
       ${main?`<small>${definition.guide}</small>`:role?`<small>${definition.guide} Main note · ${pitchName(this.data.board.root)} (${this.data.profile.rootHz.toFixed(1)} Hz)</small>`:''}
       ${this.linked?'<small>Match the original sound. Your tuning, resonances and pads will stay in place.</small>':''}
-      ${(!role||main)&&!this.data&&!this.linked&&duration>=.65?`<div class="wsScan"><button class="outlined" id="wsScan">${icon('layers',16)}Find plucked notes</button><small>Pluck normally and let each note ring before the next. Fast runs work too, with estimated tails. Scans up to 3 minutes.</small></div>`:''}
+      ${(!role||main)&&!this.data&&!this.linked&&duration>=.65?`<div class="wsScan">
+        <button class="outlined" id="wsSustain">${icon('layers',16)}Find held &amp; short notes</button>
+        <small>Wind, reed, brass or bowed strings. Include the start of each note. Leave a brief pause between notes.</small>
+        <button class="outlined" id="wsScan">${icon('layers',16)}Find plucked notes</button><small>Pluck normally and let each note ring before the next. Fast runs work too, with estimated tails. Scans up to 3 minutes.</small></div>`:''}
       <canvas id="wsWave" aria-label="Recording overview"></canvas>
       <input type="range" id="wsPosition" aria-label="Selection position" min="0" step="0.001">
       <div class="wsWindow settings">
@@ -183,7 +187,10 @@ export default class WorkshopView {
         <button class="outlined" id="wsIsolate" hidden>Use first scrape</button>
         <button class="accent" id="wsDesign" disabled>${action} ${icon('right',14)}</button></div>`);
     this.bind('wsAnother',()=>role||this.retrim||this.linked?this.back():this.choose());
-    if(this.el('wsScan'))this.bind('wsScan',()=>findPlucks(this));
+    if(this.el('wsScan')){
+      this.bind('wsScan',()=>findNotes(this,'scan'));
+      this.bind('wsSustain',()=>findNotes(this,'sustain'));
+    }
     const input=this.el('wsPosition'),wave=this.el('wsWave');
     const change=(start,len)=>{
       this.length=clamp(len||.015,.015,Math.min(3,duration));
@@ -194,6 +201,12 @@ export default class WorkshopView {
       this.draw(wave,this.audio.peaks,this.start/duration,this.length/duration);
       this.schedule();
     };
+    // Once the user starts trimming, stay on the waveform.
+    for(const field of [wave,input,this.el('wsStart'),this.el('wsLength'),this.el('wsCleanup'),this.el('wsChannel')]){
+      const manual=()=>{this.autoScan=false;};
+      field.addEventListener('pointerdown',manual);
+      field.addEventListener('keydown',manual);
+    }
     input.oninput=()=>change(+input.value,this.length);
     this.el('wsStart').onchange=e=>change(+e.target.value,this.length);
     this.el('wsLength').onchange=e=>change(this.start,+e.target.value);
@@ -291,6 +304,11 @@ export default class WorkshopView {
         const result=await this.api.analyze({op:'fit',...request,strings});
         if(id!==this.serial)return;
         this.fit=result;const {profile:p,warnings}=result;
+        if(this.autoScan&&p.bore&&this.el('wsSustain')){
+          this.autoScan=false;
+          return findNotes(this,'sustain');
+        }
+        this.autoScan=false;
         for(const el of this.root.querySelectorAll('#wsCompare button,#wsDesign'))el.disabled=false;
         this.el('wsIsolate').hidden=!(result.metrics.stroke?.count>1);
         const extra=this.role&&this.role!=='main';
@@ -330,7 +348,7 @@ export default class WorkshopView {
   design(){
     const {board:b,profile:p}=this.data;
     this.role=this.prior=null;
-    const count=Object.keys(p.references?.takes??{}).length+(p.references?.keys?.length??0);
+    const count=Object.keys(p.references?.takes??{}).length+(p.references?.keys?.length??0)+(p.references?.styles?.length??0);
     this.view(`<div class="wsRow"><button class="outlined" id="wsReturn">${icon('left',14)}${this.main?'Trim main recording':'Choose another sound'}</button>
       <button class="outlined" id="wsCheck">${icon('wave',16)}Sound check</button>
       <button class="outlined" id="wsTakes">${icon(count?'layers':'plus',16)}${count?'Manage recordings · '+(1+count):'Add recordings'}</button></div>
@@ -354,6 +372,7 @@ export default class WorkshopView {
           ${range('wsBody','Body',b.body)}${range('wsTexture','Texture',b.texture)}
           <div id="wsKeys"></div>
           <small id="wsRangeNote"></small>
+          <div class="wsRow wsLengths" id="wsStringPreview" hidden><b>String sound</b>${preview('wsArco','Arco')}${preview('wsPizz','Pizzicato')}</div>
           <div class="wsRow wsLengths"><b>Preview</b>${preview('wsShort','Short')}${preview('wsLong','Long')}${preview('wsScale','Scale')}</div>
         </section>
         <section id="wsDrums" hidden>
@@ -375,6 +394,8 @@ export default class WorkshopView {
     this.bind('wsReturn',()=>this.main?this.open(this.main.file,{window:this.main}):this.choose());
     this.bind('wsCheck',()=>{this.api.stopPreview();showCheck(this);});
     this.bind('wsTakes',()=>showReferences(this));
+    this.bind('wsArco',()=>this.api.previewStyle(this.data,b.root,'arco'));
+    this.bind('wsPizz',()=>this.api.previewStyle(this.data,b.root,'pizzicato'));
     this.bind('wsShort',()=>this.api.previewLength(this.data,.125));
     this.bind('wsScale',()=>this.api.previewScale(this.data));
     this.bind('wsLong',()=>this.api.previewLength(this.data,4));
@@ -433,10 +454,12 @@ export default class WorkshopView {
         this.el('wsMix').value=sourceMix(p,b);
         this.el('wsMix').previousElementSibling.value=sourceMix(p,b);
       }
+      this.el('wsStringPreview').hidden=!['pluck','bow'].includes(b.family);
       const {engine,pitchedContact}=families[b.family];
       const air=engine==='air';
       this.el('wsPadHint').textContent=pitchedContact?'Semitones change pitch. One shot keeps the recorded length.':'Play a pad to edit its sound';
-      if(p.frames)this.el('wsDetailHint').textContent=air?
+      if(p.frames)this.el('wsDetailHint').textContent=b.family==='bow'?
+        'Keep the changing harmonics of the bow. Compare Arco and Pizzicato below.':air?
         'Source detail follows the recorded changes in tone, pressure and tuning. Use Scale to check the register.':
         pitchedContact?'At 100, hear the reconstructed recording alone on a natural hit. Longer notes add sustain.':
         'Raise detail to keep words and textures. Saved instruments and songs can contain recognizable speech.';
@@ -444,7 +467,7 @@ export default class WorkshopView {
         'Fixed pitch keeps your original tuning on every key. Turn it off to transpose the whole sound.':
         b.family==='scratch'&&p.ridges?
         'Ridged scrape · '+p.ridges.length+' contacts. Each strike excites the body. Hold the key to continue the stroke.':
-        families[b.family].hint+(air&&!p.bore?' No steady tone detected. Try holding one clear note for 1–2 seconds.':'');
+        families[b.family].hint+(air&&!p.bore&&!p.column?' No steady tone detected. Try holding one clear note for 1–2 seconds.':'');
       this.el('wsScale').disabled=b.unpitched;
       const axes=families[b.family].axes;
       this.el('wsBody').parentElement.firstChild.textContent=axes[0];
@@ -453,10 +476,15 @@ export default class WorkshopView {
       this.el('wsTexture').setAttribute('aria-label',axes[1]);
       const midi=[-12,-5,0,7,12].map(x=>b.root+x).filter(m=>m>=21&&m<=108);
       this.el('wsKeys').innerHTML=midi.map(m=>`<button data-listen="${m}" aria-pressed="${m===b.root}">${pitchName(m)}</button>`).join('');
-      const notes=mappedNotes(p,b.family==='pluck').map(n=>n+b.root).filter(n=>n>=21&&n<=108);
-      this.el('wsRangeNote').textContent=notes.length>1?'Recorded keys · '+notes.map(pitchName).join(', ')+(b.family==='pluck'?' · Other notes are estimated.':''):
+      const notes=mappedNotes(p).map(n=>n+b.root).filter(n=>n>=21&&n<=108);
+      this.el('wsRangeNote').textContent=notes.length>1?'Recorded keys · '+notes.map(pitchName).join(', ')+' · Other notes are estimated.':
         pitchedContact?'Pitch follows keys · '+pitchName(b.root)+' plays the main hit.':
         'A0 to C8 · Best near '+pitchName(b.root)+'. Distant keys are estimates.';
+      const styles=p.references?.styles??[];
+      const detached=styles.filter(t=>t.style==='staccato').map(t=>t.steps+b.root).filter(n=>n>=21&&n<=108).sort((a,b)=>a-b);
+      if(detached.length&&(air||b.family==='bow')){
+        this.el('wsRangeNote').textContent='Held · '+notes.map(pitchName).join(', ')+' / Staccato · '+detached.map(pitchName).join(', ')+'. Other notes are estimated.';
+      }
       for(const el of this.root.querySelectorAll('[data-listen]'))el.onclick=()=>this.play(+el.dataset.listen);
       this.el('wsTune').disabled=b.unpitched;
       if(b.unpitched){
@@ -497,7 +525,7 @@ export default class WorkshopView {
     const p=this.data.board.pads[this.pad];
     const allHold=this.data.board.pads.every(p=>p.gate==='hold');
     const bulk=this.el('wsAllHold');
-    bulk.hidden=allHold&&!families[this.data.board.family].pitchedContact&&this.data.board.family!=='pluck';
+    bulk.hidden=allHold&&!families[this.data.board.family].pitchedContact&&!['pluck','bow'].includes(this.data.board.family);
     bulk.textContent=allHold?'Set all to One shot':'All pads follow score';
     this.el('wsPadEditor').innerHTML=`<div class="wsPadLine">
       <label>Pad ${this.pad+1}<input id="wsPadLabel" type="text" maxlength="18" value="${esc(p.label)}"></label>

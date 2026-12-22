@@ -12,9 +12,9 @@ Use Node 18 or later. Run `npm start` and open the HTTP address printed by the s
 
 ## Make a custom instrument
 
-1. Open **Add staff → Instrument Workshop** or **Instrument Settings → Instrument Workshop**. Choose **Choose a recording** for a single sound or a file of plucks. Choose **Multiple recordings** to start with a main take and add examples. Files stay on your device.
+1. Open **Add staff → Instrument Workshop** or **Instrument Settings → Instrument Workshop**. Choose **Choose a recording** for a single sound or a solo performance. Choose **Multiple recordings** to start with a main take and add examples. Files stay on your device.
 2. Drag the selection across the waveform or enter a start and length. Choose **15 ms to 3 seconds** with a single clean attack and as much decay as possible. For background hiss, include a little quiet room tone. Compare **Original**, **Cleaned** and **Removed noise**. Lower Cleanup if it removes the sound you want. For a stereo clip try one side if the mix sounds hollow.
-3. Click **Shape instrument**. The suggested family is a starting point. Choose plucked strings, wind, reed, brass, mallets and hollow hits, drums, windchime, scratch and brush, or drops and rain. Set the root key and listen to nearby notes. **Keep tuning** preserves the measured detuning. **Fixed pitch** triggers the same nominal pitch on every key.
+3. Click **Shape instrument**. The suggested family is a starting point. Choose plucked strings, bowed strings, wind, reed, brass, mallets and hollow hits, drums, windchime, scratch and brush, or drops and rain. Set the root key and listen to nearby notes. **Keep tuning** preserves the measured detuning. **Fixed pitch** triggers the same nominal pitch on every key.
 4. Compare **Short** (⅛ second) and **Long** (4 seconds) on the root key. Short notes release quickly. Long notes keep the initial strike and continue the ringing frequencies beyond the recording. The three-second limit applies only to the source selection. Clicking a Workshop note on the staff previews its written duration at the local tempo, up to eight seconds. Use Play to hear full ties and longer holds.
 5. Play a pad to edit its name, semitone offset, velocity, hardness and trigger. New pads **Follow score**. **One shot** plays the recorded span even on a short note. For an older instrument, click **All pads follow score** to switch the whole board. Use a shared choke group to stop the previous sound when another pad plays.
 6. Apply to the staff or save the instrument as a portable file. **Pads** below the staff changes the keyboard to eight pads. In this mode **1–8** trigger pads. Select mode auditions them, and the pencil enters score notes. Each note keeps its pitch and pad slot. **Instrument Settings → Edit instrument & pads** reopens the design.
@@ -30,6 +30,22 @@ Open **Sound check** from **Shape instrument**. Choose a separate recording of t
 Compare **Cleaned take**, **Instrument** and **Pitch shift** at matched loudness. For a blind comparison, check **Start comparisons blind** before choosing the file. Listen to the recording, then A and B. Your selection reveals the identities locally. The key selector lets you check octave errors. The playback-speed comparison uses the cleaned main take from this session, or the reconstructed main take for a saved instrument. Legacy instruments without Fourier detail offer the first two sounds only.
 
 **Resonances** shows supporting takes for the main frequencies. A match is evidence from another recording, never a probability. Low and high notes help reveal whether a peak shifts. **Pin to body** keeps a modeled resonance steady. **Follow pitch** moves it with the key. Listen an octave away with less Source detail, then raise it to check the whole sound. **Auto** restores the inferred behavior. Trimming a new main take clears those choices. For blown instruments the table shows which takes share each harmonic. Their harmonics already move with pitch.
+
+### Scan a solo performance
+
+Open **Instrument Workshop → Choose a recording**. If the opening sounds sustained and the file exceeds three seconds, the Workshop can take you straight to review. Otherwise click **Find held & short notes**. **Trim one sound** returns to the waveform. Use **Find plucked notes** for a series of plucks.
+
+Play one note at a time with a short pause between notes. A held note and a detached attack can share a key. The scanner checks up to three minutes or 120 attacks, then keeps one candidate per pitch and articulation. It measures up to three seconds per note and keeps up to 24 selected takes. It can also separate a steady change of pitch without a pause. Check rapid runs, vibrato and overlapping notes by ear.
+
+1. Confirm **Sound family** and use **Original** and **Built** to compare each note. Correct the pitch or change **Held** to **Staccato** if necessary. A note near a pitch boundary is flagged.
+2. Choose **Build instrument**. The map lists the notes actually captured. **Short** and **Long** audition the root. Use **Manage recordings → Other mapped notes** to inspect or remove other articulations.
+3. Use **Staccato** or **Staccatissimo** on the score to trigger the closest detached example. A gate shorter than 180 ms also favors detached attacks unless connected. With no held take nearby the model estimates the sustain from a short note. Recording additional held notes in different registers improves that estimate.
+
+### Bow and pluck the same instrument
+
+Choose **Violin** or **Cello** under **Add staff**, or choose **Bowed strings** when reviewing a recording. For a mixed performance, mark recovered plucks as **Pizzicato** before building. A single bow recording is enough to estimate a pluck. Both presets have recorded plucked and bowed examples.
+
+Right-click a note or position on a string staff and choose **String sound → Arco · bow** or **Pizzicato · pluck**. Return to **Default string sound** to hear the staff’s normal technique. On a guitar or another plucked instrument, Arco estimates continuous bow pressure from its measured string response. On these instruments Pizzicato gives a shorter, damped finger pluck. Compare both in the Workshop. The [Horsehair and Steel score](examples/Horsehair-and-Steel.pluck.json) demonstrates violin, cello and guitar in turn.
 
 ### Make a wind, reed or brass instrument
 
@@ -179,6 +195,10 @@ Use **Tone editor → Single sine** for an isolated oscillator. Duplicate and in
 Run `node tools/checkPluckedStrings.mjs` to hold out each interior pitch in turn. The [comparison notes](Technique-comparisons.md#plucked-string-scan) distinguish this interpolation test from matching the input recording. Run `node tools/checkWorkshop.mjs --legacy` for the older default pluck mix. The default run uses new instrument settings.
 
 To recalibrate with authorized sources, pass the four WAV paths to `node tools/fitPluckedStrings.mjs` in kayagum, koto, oud, Irish harp order. Inspect the candidate lists under `output/kayagum` before rerunning with `--write`. The generated `src/music/capturedStringData.js` contains numerical profiles that reproduce individual notes. Source WAVs and analysis reports stay outside the build.
+
+### Sustained instruments and bowed strings
+
+With the ensemble and VSCO catalogs below in place, run `node tools/bowRefs.mjs` to retrieve the local bowed and plucked references. Run `node tools/fitBows.mjs` to review the scan report in `output/bow`. Add `--write` to rebuild the two string presets. Run `node tools/checkSustains.mjs "path/to/real_trombone.wav"` to check five wind exercises, both bowed presets and an optional supplied recording. The scan takes its timing and pitches from the audio. The separate preset calibration still requires the original exercise. See the [results and limits](Technique-comparisons.md#automatic-sustained-instruments).
 
 ### Workshop wind comparisons
 

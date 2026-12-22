@@ -2,38 +2,12 @@
 // Retain relative harmonic motion and attack spectra. No recorded audio files ship.
 import {readFileSync,writeFileSync} from 'node:fs';
 import {MPEGDecoder} from 'mpg123-decoder';
-import {captureFrames} from '../src/audio/sourceDetail.js';
-import {measureColumn,borePoint,boreBand} from '../src/audio/boreMotion.js';
+import {fitColumn as fit} from '../src/audio/fitColumn.js';
 import {wavSource,excerpt} from '../src/audio/clip.js';
 import {frequency} from '../src/music/definitions.js';
 const dir='output/ensemble/';
 const report=JSON.parse(readFileSync(dir+'analysis.json'));
 const result={horn:{},trombone:{},short:{}};
-// Subtract the fitted harmonics before measuring the first 160 ms.
-// Keep only the changing Fourier peaks of tongue and lip contact.
-function fit(x,root,stop){
-  const {bands,top}=measureColumn(x,root,stop);
-  const residual=x.slice(0,7680);
-  const norm=top*Math.hypot(...bands.map(b=>b?.[0]??0))/1000;
-  for(let k=0;k<bands.length;k++){
-    const band=boreBand(bands,k);
-    if(!band)continue;
-    const motion={...band,speed:1,skip:0};
-    for(let i=0;i<residual.length;i++){
-      const {a,b}=borePoint(motion,i/48000);
-      const phase=2*Math.PI*root*(k+1)*i/48000;
-      residual[i]-=top*band.peak/1000*(a*Math.sin(phase)+b*Math.cos(phase));
-    }
-  }
-  let power=0,peak=0;
-  for(let i=0;i<residual.length;i++){
-    residual[i]*=Math.min(1,(residual.length-i)/1900);
-    power+=residual[i]**2-(residual[i-960]??0)**2;
-    peak=Math.max(peak,power);
-  }
-  const level=Math.min(.4,Math.sqrt(peak/960)/(.77*norm));
-  return {bands,level:+level.toFixed(4),frames:captureFrames(residual)};
-}
 const mp3=new MPEGDecoder();
 await mp3.ready;
 for(const [key,meta] of Object.entries(report)){

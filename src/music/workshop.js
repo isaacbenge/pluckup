@@ -1,7 +1,8 @@
 // Catalog descriptions are shared by track validation, UI and the renderer.
 // Only numeric sound data and board settings travel with a song.
 export const families={
-  pluck:{label:'Plucked strings',family:'plucked',axes:['Body resonance','String weight'],hint:'Retune the string while the body keeps its resonances.'},
+  bow:{label:'Bowed strings',family:'plucked',axes:['Body resonance','Bow pressure'],hint:'Hold the bow for the written note. Use String sound on the score to switch between Arco and Pizzicato.'},
+  pluck:{label:'Plucked strings',family:'plucked',axes:['Body resonance','String weight'],hint:'Retune the string while the body keeps its resonances. Try Arco to hear a sustained bow.'},
   wind:{label:'Wind · flutes & whistles',family:'wind',engine:'air',axes:['Warmth','Air flow'],hint:'A focused air jet drives an open tube. Use a steady flute, piccolo or whistle note.'},
   reed:{label:'Reed · clarinet & oboe',family:'reed',engine:'air',axes:['Warmth','Reed pressure'],hint:'The reed drives the bore. Add lower and higher notes to capture register changes.'},
   brass:{label:'Brass · horns & trumpets',family:'brass',engine:'air',axes:['Warmth','Lip pressure'],hint:'Stronger lip pressure brings out upper harmonics. Add a loud note to capture the bell’s edge.'},
@@ -13,9 +14,9 @@ export const families={
 };
 export const workshopTypes=Object.fromEntries(Object.entries(families).map(([id,entry])=>['workshop-'+id,{
   ...entry,kind:id,family:entry.family??'percussion',spread:.48,
-  defaults:entry.engine==='air'?{volume:85,harmonics:36,attack:3,release:150,brightness:50,click:45}:{volume:84,harmonics:32,attack:1,release:id==='chime'?1550:410,brightness:50,click:50}
+  defaults:id==='bow'?{volume:85,harmonics:36,attack:3,release:240,brightness:50,click:45}:entry.engine==='air'?{volume:85,harmonics:36,attack:3,release:150,brightness:50,click:45}:{volume:84,harmonics:32,attack:1,release:id==='chime'?1550:410,brightness:50,click:50}
 }]));
-export const detailDefault=family=>({wind:82,reed:82,brass:82,hollow:78,skin:82,scratch:82,drops:86,pluck:38,chime:63})[family];
+export const detailDefault=family=>({bow:96,wind:82,reed:82,brass:82,hollow:78,skin:82,scratch:82,drops:86,pluck:38,chime:63})[family];
 export const sourceMix=(profile,board)=>profile.frames?(board.detail??detailDefault(board.family)):0;
 export const workshopType=family=>'workshop-'+family;
 export function defaultPads(root) {

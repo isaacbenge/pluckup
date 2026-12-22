@@ -198,6 +198,14 @@
 .wsDetected+.wsDetected{border-top:1px solid var(--line)}
 #workshop .wsDetected label{display:flex;align-items:center;gap:8px;font:600 14px var(--mono)}
 .wsDetected select{min-width:0}
+#workshop .wsScanFamily select,#workshop .wsDetected select{
+  border:1px solid var(--line);border-radius:6px;background:var(--panel);color:inherit;
+  min-height:32px;padding:4px 7px;font-family:inherit;font-size:13px;font-weight:600
+}
+#workshop .wsScanFamily{font-weight:600}
+#workshop .wsScanFamily,.wsDetected small:has(select){display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#workshop .wsScanFamily select{max-width:100%;width:auto}
+.wsDetected small select{width:auto;padding:4px 6px;font-size:12px}
 .wsMapped summary{cursor:pointer;margin:5px 0}
 .wsMapped .wsRow{display:inline-flex;margin:2px}
 @media(max-width:670px){

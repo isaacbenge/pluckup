@@ -4,7 +4,7 @@ import ModelFactory from './ModelFactory.js';
 import Observer from './Observer.js';
 import ScoreWarehouse from './ScoreWarehouse.js';
 import {validateAmp} from '../music/amplifiers.js';
-import {takeExample,withTake,registerFor,mappedNotes,pluckedBoard,removeKey} from '../music/references.js';
+import {takeExample,withTake,registerFor,mappedNotes,pluckedBoard,scannedBoard,removeStyle,removeKey} from '../music/references.js';
 import {Composition,Track,Note,Rest,ExpressionMark,InstrumentProfile,SoundBoard} from '../music/models.js';
 
 export default class StudioInterface {
@@ -62,6 +62,24 @@ export default class StudioInterface {
     this.inspectBoard(data);
     return data;
   }
+  buildScanned(name,notes,family){
+    const data=scannedBoard(name,notes,family);
+    this.inspectBoard(data);
+    return data;
+  }
+  previewStyle(data,midi,style){
+    const track=this.inspectBoard(data);
+    const short=style==='staccato';
+    const playing=short?{accent:'staccato'}:style==='pizzicato'||style==='arco'?{touch:style}:{};
+    track.humanize=0;
+    this.#player.stopPreview();
+    return this.#player.preview([midi],track,playing,undefined,0,short?.2:1.25);
+  }
+  removeStyle(data,index){
+    const draft={...data,profile:removeStyle(data.profile,index)};
+    this.inspectBoard(draft);
+    return draft;
+  }
   removeMappedNote(data,steps){
     const draft={...data,profile:removeKey(data.profile,steps)};
     this.inspectBoard(draft);
@@ -71,7 +89,7 @@ export default class StudioInterface {
     const steps=key-board.root;
     const side=steps<0?'low':'high';
     const take=profile.references?.takes[side];
-    const keys=mappedNotes(profile,board.family==='pluck');
+    const keys=mappedNotes(profile);
     const edge=board.root+(steps<0?keys[0]:keys.at(-1));
     const auto=take&&registerFor(profile,side,take.fit);
     const estimated=!!(steps&&auto?.estimated&&auto.steps===take.steps);

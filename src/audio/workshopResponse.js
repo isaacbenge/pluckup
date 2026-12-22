@@ -13,7 +13,7 @@ export const headMode=(hz,root)=>headRatios.some(r=>Math.abs(hz/(r*root)-1)<.055
 
 function prepare(profile,family,tracking,key) {
   const {sources,bands}=resonancePlan(profile);
-  if(family==='pluck')for(const {fit,steps} of profile.references?.keys??[]){
+  if(family==='pluck'||family==='bow'||profile.column)for(const {fit,steps} of profile.references?.keys??[]){
     const observed=fit.rootHz/profile.rootHz;
     const ratio=Math.abs(12*Math.log2(observed)-steps)<.85?observed:2**(steps/12);
     sources['key'+steps]={fit,steps,ratio};
@@ -137,6 +137,30 @@ function combineModes(parts){
   return modes;
 }
 
+export const detachedNote=(voice)=>!voice?.connected&&(voice?.gate<.18||
+  ['short','staccato'].includes(voice?.playing?.accent));
+
+// Preserve independent short and long takes at one key. A distant held
+// anchor can borrow the local attack spectrum from a closer short take.
+export function measuredTake(track,midi,voice,dominant){
+  const {profile,board}=track;
+  const at=board.unpitched?0:midi-board.root;
+  const short=detachedNote(voice);
+  const styles=profile.references?.styles?.filter(t=>t.style==='staccato')??[];
+  const nearest=styles.reduce((best,t)=>!best||Math.abs(t.steps-at)<Math.abs(best.steps-at)?t:best,null);
+  if(nearest&&(short||Math.abs(nearest.steps-at)+6<Math.abs(at-(dominant.steps??0))))return nearest;
+  return dominant;
+}
+
+// Blend harmonic power without averaging phase between unrelated notes.
+// The dominant take still supplies the contact and motion clock.
+export function columnLevels(parts,selected,main,column){
+  if(!column)return [];
+  if(selected!==main||parts.some(p=>!p.fit.column))return column.bands.map(b=>b?.[0]??0);
+  return Array.from({length:36},(_,i)=>Math.sqrt(parts.reduce((sum,p)=>
+    sum+p.weight*(p.fit.column.bands[i]?.[0]??0)**2,0)));
+}
+
 export function workshopResponse(track,midi,velocity,seed=0,voice){
   const {profile,board}=track;
   const tracking=board.tracking;
@@ -147,7 +171,7 @@ export function workshopResponse(track,midi,velocity,seed=0,voice){
   const variation=bank.repeat?voice?.playing?.repeatMix??fraction(humanAmount(track)/100*1.65*(seed+1)/2):0;
   const short=voice?.follow&&!voice.grace&&!voice.linked?fraction(1-voice.gate/Math.min(.24,profile.duration*.36))*.32:0;
   const parts=weights(bank,board.unpitched?0:midi-board.root,velocity*(voice?.ramp?.from??1),
-    voice?.playing??{},variation,short,board.family==='pluck');
+    voice?.playing??{},variation,short,board.family==='pluck'||board.family==='bow'||!!profile.column);
   const average=fn=>parts.reduce((sum,s)=>sum+s.weight*fn(s.fit),0);
   const dominant=parts.reduce((a,b)=>a.weight>=b.weight?a:b);
   return {rootHz:profile.rootHz,modes:combineModes(parts),

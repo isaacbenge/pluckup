@@ -102,7 +102,7 @@ const nameOK=(s,limit)=>typeof s==='string'&&s.trim().length&&s.length<=limit;
 const only=(obj,...keys)=>Object.keys(obj).every(key=>keys.includes(key));
 const header=['schemaVersion','type','id'];
 function checkFit(p,main=false) {
-    check(p&&only(p,...(main?[...header,'references']:[]),'frames','bore','ridges','ringOut','strikeLevel','rootHz','duration','attack','modes','noise','pulses','pitched','suggestion')&&
+    check(p&&only(p,...(main?[...header,'references']:[]),'frames','bore','column','ridges','ringOut','strikeLevel','rootHz','duration','attack','modes','noise','pulses','pitched','suggestion')&&
       typeof p.suggestion==='string'&&Object.hasOwn(families,p.suggestion)&&typeof p.pitched==='boolean'&&within(p.rootHz,20,12000)&&
       within(p.duration,.008,3)&&within(p.attack,0,.5),'Invalid fitted profile');
     if(Object.hasOwn(p,'strikeLevel'))check(integer(p.strikeLevel,500,1000),'Invalid relative strike level');
@@ -116,6 +116,21 @@ function checkFit(p,main=false) {
       check(Array.isArray(p.ridges)&&p.ridges.length>=4&&p.ridges.length<=96&&p.ridges.every((hit,i)=>
         Array.isArray(hit)&&hit.length===2&&integer(hit[0],0,3000)&&integer(hit[1],1,1000)&&
         (!i||hit[0]-p.ridges[i-1][0]>=6)),'Invalid scrape contacts');
+    }
+    if(Object.hasOwn(p,'column')){
+      const c=p.column;
+      check(c&&only(c,'short','bands','frames','level')&&typeof c.short==='boolean'&&within(c.level,0,.4)&&
+        validFrames(c.frames)&&c.frames.samples<=7680&&Array.isArray(c.bands)&&integer(c.bands.length,1,36)&&
+        c.bands.some(Boolean),'Invalid sustained tone');
+      let length=0;
+      for(const band of c.bands){
+        if(band===null)continue;
+        check(Array.isArray(band)&&band.length===2&&integer(band[0],1,1000)&&typeof band[1]==='string'&&
+          band[1].length<=720&&/^[A-Za-z0-9+/]+={0,2}$/.test(band[1]),'Invalid harmonic motion');
+        const count=atob(band[1]).length;
+        check(count>=32&&count<=540&&count%2===0&&(!length||length===count),'Invalid harmonic length');
+        length=count;
+      }
     }
     if(Object.hasOwn(p,'bore')){
       const b=p.bore,series=(values,n,min,max)=>Array.isArray(values)&&values.length===n&&values.every(x=>integer(x,min,max));
@@ -143,13 +158,25 @@ export class InstrumentProfile extends Record {
     checkFit(p,true);
     if(!Object.hasOwn(p,'references'))return;
     const r=p.references;
-    check(r&&only(r,'version','takes','keys')&&r.version===1&&r.takes&&typeof r.takes==='object'&&
-      !Array.isArray(r.takes)&&(Object.keys(r.takes).length||r.keys?.length),'Invalid reference set');
+    check(r&&only(r,'version','takes','keys','styles')&&r.version===1&&r.takes&&typeof r.takes==='object'&&
+      !Array.isArray(r.takes)&&(Object.keys(r.takes).length||r.keys?.length||r.styles?.length),'Invalid reference set');
     for(const [role,take] of Object.entries(r.takes)){
       check(Object.hasOwn(takeRoles,role)&&take&&only(take,'fit','steps')&&
         validInterval(role,take.steps),'Invalid reference take');
       checkFit(take.fit);
       check(take.fit.frames,'Missing reference detail');
+    }
+    if(Object.hasOwn(r,'styles')){
+      check(Array.isArray(r.styles)&&integer(r.styles.length,1,maxPitchNotes-1)&&
+        r.styles.length+(r.keys?.length??0)+1+Number(!!r.takes.low)+Number(!!r.takes.high)<=maxPitchNotes,'Invalid technique map');
+      const used=new Set();
+      for(const t of r.styles){
+        check(t&&only(t,'style','steps','fit')&&['pizzicato','staccato'].includes(t.style)&&integer(t.steps,-87,87)&&
+          !used.has(t.style+t.steps),'Invalid technique key');
+        used.add(t.style+t.steps);
+        checkFit(t.fit);
+        check(t.fit.frames,'Missing technique detail');
+      }
     }
     if(Object.hasOwn(r,'keys')){
       check(Array.isArray(r.keys)&&r.keys.length>0&&r.keys.length<=maxPitchNotes-3,'Invalid mapped keys');

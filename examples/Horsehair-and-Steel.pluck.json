@@ -1,0 +1,1980 @@
+{
+  "schemaVersion": 1,
+  "song": {
+    "schemaVersion": 1,
+    "title": "Horsehair and Steel",
+    "key": "D",
+    "meter": 4,
+    "bpm": 112,
+    "bars": 8,
+    "changes": [],
+    "type": "composition",
+    "id": "composition_1797960840543_fr1cud6kjnk"
+  },
+  "tracks": [
+    {
+      "schemaVersion": 1,
+      "instrument": "violin",
+      "muted": false,
+      "solo": false,
+      "humanize": null,
+      "take": 0,
+      "patch": {
+        "volume": 85,
+        "harmonics": 36,
+        "attack": 3,
+        "release": 240,
+        "brightness": 50,
+        "click": 45,
+        "resonance": true,
+        "layers": [
+          {
+            "band": 1,
+            "ratio": 1,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 2,
+            "ratio": 2,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 3,
+            "ratio": 3,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 4,
+            "ratio": 4,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 5,
+            "ratio": 5,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 6,
+            "ratio": 6,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 7,
+            "ratio": 7,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 8,
+            "ratio": 8,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 9,
+            "ratio": 9,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 10,
+            "ratio": 10,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 11,
+            "ratio": 11,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 12,
+            "ratio": 12,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 13,
+            "ratio": 13,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 14,
+            "ratio": 14,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 15,
+            "ratio": 15,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 16,
+            "ratio": 16,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 17,
+            "ratio": 17,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 18,
+            "ratio": 18,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 19,
+            "ratio": 19,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 20,
+            "ratio": 20,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 21,
+            "ratio": 21,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 22,
+            "ratio": 22,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 23,
+            "ratio": 23,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 24,
+            "ratio": 24,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 25,
+            "ratio": 25,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 26,
+            "ratio": 26,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 27,
+            "ratio": 27,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 28,
+            "ratio": 28,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 29,
+            "ratio": 29,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 30,
+            "ratio": 30,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 31,
+            "ratio": 31,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 32,
+            "ratio": 32,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 33,
+            "ratio": 33,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 34,
+            "ratio": 34,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 35,
+            "ratio": 35,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 36,
+            "ratio": 36,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          }
+        ]
+      },
+      "type": "track",
+      "id": "track_1797960840544_ey3aauxzmo"
+    },
+    {
+      "schemaVersion": 1,
+      "instrument": "cello",
+      "muted": false,
+      "solo": false,
+      "humanize": null,
+      "take": 0,
+      "patch": {
+        "volume": 85,
+        "harmonics": 36,
+        "attack": 3,
+        "release": 240,
+        "brightness": 50,
+        "click": 45,
+        "resonance": true,
+        "layers": [
+          {
+            "band": 1,
+            "ratio": 1,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 2,
+            "ratio": 2,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 3,
+            "ratio": 3,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 4,
+            "ratio": 4,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 5,
+            "ratio": 5,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 6,
+            "ratio": 6,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 7,
+            "ratio": 7,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 8,
+            "ratio": 8,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 9,
+            "ratio": 9,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 10,
+            "ratio": 10,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 11,
+            "ratio": 11,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 12,
+            "ratio": 12,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 13,
+            "ratio": 13,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 14,
+            "ratio": 14,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 15,
+            "ratio": 15,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 16,
+            "ratio": 16,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 17,
+            "ratio": 17,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 18,
+            "ratio": 18,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 19,
+            "ratio": 19,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 20,
+            "ratio": 20,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 21,
+            "ratio": 21,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 22,
+            "ratio": 22,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 23,
+            "ratio": 23,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 24,
+            "ratio": 24,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 25,
+            "ratio": 25,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 26,
+            "ratio": 26,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 27,
+            "ratio": 27,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 28,
+            "ratio": 28,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 29,
+            "ratio": 29,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 30,
+            "ratio": 30,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 31,
+            "ratio": 31,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 32,
+            "ratio": 32,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 33,
+            "ratio": 33,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 34,
+            "ratio": 34,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 35,
+            "ratio": 35,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 36,
+            "ratio": 36,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          }
+        ]
+      },
+      "type": "track",
+      "id": "track_1797960840545_epye98yqr8w"
+    },
+    {
+      "schemaVersion": 1,
+      "instrument": "guitar",
+      "muted": false,
+      "solo": false,
+      "humanize": null,
+      "take": 0,
+      "patch": {
+        "volume": 100,
+        "attack": 1,
+        "release": 340,
+        "brightness": 50,
+        "click": 55,
+        "harmonics": 48,
+        "resonance": true,
+        "layers": [
+          {
+            "band": 1,
+            "ratio": 1,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 2,
+            "ratio": 2,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 3,
+            "ratio": 3,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 4,
+            "ratio": 4,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 5,
+            "ratio": 5,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 6,
+            "ratio": 6,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 7,
+            "ratio": 7,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 8,
+            "ratio": 8,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 9,
+            "ratio": 9,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 10,
+            "ratio": 10,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 11,
+            "ratio": 11,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 12,
+            "ratio": 12,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 13,
+            "ratio": 13,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 14,
+            "ratio": 14,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 15,
+            "ratio": 15,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 16,
+            "ratio": 16,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 17,
+            "ratio": 17,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 18,
+            "ratio": 18,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 19,
+            "ratio": 19,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 20,
+            "ratio": 20,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 21,
+            "ratio": 21,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 22,
+            "ratio": 22,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 23,
+            "ratio": 23,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 24,
+            "ratio": 24,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 25,
+            "ratio": 25,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 26,
+            "ratio": 26,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 27,
+            "ratio": 27,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 28,
+            "ratio": 28,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 29,
+            "ratio": 29,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 30,
+            "ratio": 30,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 31,
+            "ratio": 31,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 32,
+            "ratio": 32,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 33,
+            "ratio": 33,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 34,
+            "ratio": 34,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 35,
+            "ratio": 35,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 36,
+            "ratio": 36,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 37,
+            "ratio": 37,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 38,
+            "ratio": 38,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 39,
+            "ratio": 39,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 40,
+            "ratio": 40,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 41,
+            "ratio": 41,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 42,
+            "ratio": 42,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 43,
+            "ratio": 43,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 44,
+            "ratio": 44,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 45,
+            "ratio": 45,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 46,
+            "ratio": 46,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 47,
+            "ratio": 47,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          },
+          {
+            "band": 48,
+            "ratio": 48,
+            "cents": 0,
+            "db": 0,
+            "phase": 0,
+            "delay": 0,
+            "invert": false,
+            "mute": false
+          }
+        ]
+      },
+      "type": "track",
+      "id": "track_1797960840545_kb4fwa6pwah"
+    }
+  ],
+  "events": [
+    {
+      "schemaVersion": 1,
+      "staff": 0,
+      "velocity": 0.85,
+      "string": null,
+      "flat": false,
+      "expression": {
+        "touch": "arco",
+        "dynamic": "f"
+      },
+      "type": "note",
+      "midi": 62,
+      "start": 0,
+      "duration": "half",
+      "trackId": "track_1797960840544_ey3aauxzmo",
+      "id": "note_1797960840546_ea1jii0uc5"
+    },
+    {
+      "schemaVersion": 1,
+      "staff": 0,
+      "velocity": 0.85,
+      "string": null,
+      "flat": false,
+      "expression": {
+        "touch": "arco",
+        "dynamic": "f"
+      },
+      "type": "note",
+      "midi": 69,
+      "start": 1920,
+      "duration": "eighth",
+      "trackId": "track_1797960840544_ey3aauxzmo",
+      "id": "note_1797960840547_8doeqdidfvw"
+    },
+    {
+      "schemaVersion": 1,
+      "staff": 0,
+      "velocity": 0.85,
+      "string": null,
+      "flat": false,
+      "expression": {
+        "touch": "arco",
+        "dynamic": "f"
+      },
+      "type": "note",
+      "midi": 71,
+      "start": 2400,
+      "duration": "eighth",
+      "trackId": "track_1797960840544_ey3aauxzmo",
+      "id": "note_1797960840547_a5kndx2pzwl"
+    },
+    {
+      "schemaVersion": 1,
+      "staff": 0,
+      "velocity": 0.85,
+      "string": null,
+      "flat": false,
+      "expression": {
+        "touch": "arco",
+        "dynamic": "f"
+      },
+      "type": "note",
+      "midi": 73,
+      "start": 2880,
+      "duration": "quarter",
+      "trackId": "track_1797960840544_ey3aauxzmo",
+      "id": "note_1797960840548_qqxbhv34jy"
+    },
+    {
+      "schemaVersion": 1,
+      "staff": 0,
+      "velocity": 0.85,
+      "string": null,
+      "flat": false,
+      "expression": {
+        "touch": "pizzicato",
+        "dynamic": "f"
+      },
+      "type": "note",
+      "midi": 62,
+      "start": 3840,
+      "duration": "half",
+      "trackId": "track_1797960840544_ey3aauxzmo",
+      "id": "note_1797960840549_d8zorh3y3wj"
+    },
+    {
+      "schemaVersion": 1,
+      "staff": 0,
+      "velocity": 0.85,
+      "string": null,
+      "flat": false,
+      "expression": {
+        "touch": "pizzicato",
+        "dynamic": "f"
+      },
+      "type": "note",
+      "midi": 69,
+      "start": 5760,
+      "duration": "eighth",
+      "trackId": "track_1797960840544_ey3aauxzmo",
+      "id": "note_1797960840550_w275xferazk"
+    },
+    {
+      "schemaVersion": 1,
+      "staff": 0,
+      "velocity": 0.85,
+      "string": null,
+      "flat": false,
+      "expression": {
+        "touch": "pizzicato",
+        "dynamic": "f"
+      },
+      "type": "note",
+      "midi": 71,
+      "start": 6240,
+      "duration": "eighth",
+      "trackId": "track_1797960840544_ey3aauxzmo",
+      "id": "note_1797960840550_j5h5o3w5u"
+    },
+    {
+      "schemaVersion": 1,
+      "staff": 0,
+      "velocity": 0.85,
+      "string": null,
+      "flat": false,
+      "expression": {
+        "touch": "pizzicato",
+        "dynamic": "f"
+      },
+      "type": "note",
+      "midi": 73,
+      "start": 6720,
+      "duration": "quarter",
+      "trackId": "track_1797960840544_ey3aauxzmo",
+      "id": "note_1797960840551_12drzmpbwn09"
+    },
+    {
+      "schemaVersion": 1,
+      "staff": 1,
+      "velocity": 0.85,
+      "string": null,
+      "flat": false,
+      "expression": {
+        "touch": "arco",
+        "dynamic": "f"
+      },
+      "type": "note",
+      "midi": 50,
+      "start": 7680,
+      "duration": "half",
+      "trackId": "track_1797960840545_epye98yqr8w",
+      "id": "note_1797960840554_kl84akn03lj"
+    },
+    {
+      "schemaVersion": 1,
+      "staff": 1,
+      "velocity": 0.85,
+      "string": null,
+      "flat": false,
+      "expression": {
+        "touch": "arco",
+        "dynamic": "f"
+      },
+      "type": "note",
+      "midi": 57,
+      "start": 9600,
+      "duration": "eighth",
+      "trackId": "track_1797960840545_epye98yqr8w",
+      "id": "note_1797960840554_0490xh6ji4bz"
+    },
+    {
+      "schemaVersion": 1,
+      "staff": 1,
+      "velocity": 0.85,
+      "string": null,
+      "flat": false,
+      "expression": {
+        "touch": "arco",
+        "dynamic": "f"
+      },
+      "type": "note",
+      "midi": 59,
+      "start": 10080,
+      "duration": "eighth",
+      "trackId": "track_1797960840545_epye98yqr8w",
+      "id": "note_1797960840555_btdi4z0kgu"
+    },
+    {
+      "schemaVersion": 1,
+      "staff": 0,
+      "velocity": 0.85,
+      "string": null,
+      "flat": false,
+      "expression": {
+        "touch": "arco",
+        "dynamic": "f"
+      },
+      "type": "note",
+      "midi": 61,
+      "start": 10560,
+      "duration": "quarter",
+      "trackId": "track_1797960840545_epye98yqr8w",
+      "id": "note_1797960840555_58dd1b9gqf4"
+    },
+    {
+      "schemaVersion": 1,
+      "staff": 1,
+      "velocity": 0.85,
+      "string": null,
+      "flat": false,
+      "expression": {
+        "touch": "pizzicato",
+        "dynamic": "f"
+      },
+      "type": "note",
+      "midi": 50,
+      "start": 11520,
+      "duration": "half",
+      "trackId": "track_1797960840545_epye98yqr8w",
+      "id": "note_1797960840556_8p5iekomh79"
+    },
+    {
+      "schemaVersion": 1,
+      "staff": 1,
+      "velocity": 0.85,
+      "string": null,
+      "flat": false,
+      "expression": {
+        "touch": "pizzicato",
+        "dynamic": "f"
+      },
+      "type": "note",
+      "midi": 57,
+      "start": 13440,
+      "duration": "eighth",
+      "trackId": "track_1797960840545_epye98yqr8w",
+      "id": "note_1797960840556_44m8n5pcjfu"
+    },
+    {
+      "schemaVersion": 1,
+      "staff": 1,
+      "velocity": 0.85,
+      "string": null,
+      "flat": false,
+      "expression": {
+        "touch": "pizzicato",
+        "dynamic": "f"
+      },
+      "type": "note",
+      "midi": 59,
+      "start": 13920,
+      "duration": "eighth",
+      "trackId": "track_1797960840545_epye98yqr8w",
+      "id": "note_1797960840556_vtf0fv618id"
+    },
+    {
+      "schemaVersion": 1,
+      "staff": 0,
+      "velocity": 0.85,
+      "string": null,
+      "flat": false,
+      "expression": {
+        "touch": "pizzicato",
+        "dynamic": "f"
+      },
+      "type": "note",
+      "midi": 61,
+      "start": 14400,
+      "duration": "quarter",
+      "trackId": "track_1797960840545_epye98yqr8w",
+      "id": "note_1797960840557_hwr9cyrdiav"
+    },
+    {
+      "schemaVersion": 1,
+      "staff": 1,
+      "velocity": 0.85,
+      "string": null,
+      "flat": false,
+      "expression": {
+        "touch": "arco",
+        "dynamic": "f"
+      },
+      "type": "note",
+      "midi": 50,
+      "start": 15360,
+      "duration": "half",
+      "trackId": "track_1797960840545_kb4fwa6pwah",
+      "id": "note_1797960840558_gw93h96js"
+    },
+    {
+      "schemaVersion": 1,
+      "staff": 1,
+      "velocity": 0.85,
+      "string": null,
+      "flat": false,
+      "expression": {
+        "touch": "arco",
+        "dynamic": "f"
+      },
+      "type": "note",
+      "midi": 57,
+      "start": 17280,
+      "duration": "eighth",
+      "trackId": "track_1797960840545_kb4fwa6pwah",
+      "id": "note_1797960840558_0g4ul5zn3uf7"
+    },
+    {
+      "schemaVersion": 1,
+      "staff": 1,
+      "velocity": 0.85,
+      "string": null,
+      "flat": false,
+      "expression": {
+        "touch": "arco",
+        "dynamic": "f"
+      },
+      "type": "note",
+      "midi": 59,
+      "start": 17760,
+      "duration": "eighth",
+      "trackId": "track_1797960840545_kb4fwa6pwah",
+      "id": "note_1797960840559_pzg1pxx9qbs"
+    },
+    {
+      "schemaVersion": 1,
+      "staff": 0,
+      "velocity": 0.85,
+      "string": null,
+      "flat": false,
+      "expression": {
+        "touch": "arco",
+        "dynamic": "f"
+      },
+      "type": "note",
+      "midi": 61,
+      "start": 18240,
+      "duration": "quarter",
+      "trackId": "track_1797960840545_kb4fwa6pwah",
+      "id": "note_1797960840559_3o1wr2wuqta"
+    },
+    {
+      "schemaVersion": 1,
+      "staff": 1,
+      "velocity": 0.85,
+      "string": null,
+      "flat": false,
+      "expression": {
+        "touch": "pizzicato",
+        "dynamic": "f"
+      },
+      "type": "note",
+      "midi": 50,
+      "start": 19200,
+      "duration": "half",
+      "trackId": "track_1797960840545_kb4fwa6pwah",
+      "id": "note_1797960840560_79g5a3csqr8"
+    },
+    {
+      "schemaVersion": 1,
+      "staff": 1,
+      "velocity": 0.85,
+      "string": null,
+      "flat": false,
+      "expression": {
+        "touch": "pizzicato",
+        "dynamic": "f"
+      },
+      "type": "note",
+      "midi": 57,
+      "start": 21120,
+      "duration": "eighth",
+      "trackId": "track_1797960840545_kb4fwa6pwah",
+      "id": "note_1797960840560_e3u8zh1y7m6"
+    },
+    {
+      "schemaVersion": 1,
+      "staff": 1,
+      "velocity": 0.85,
+      "string": null,
+      "flat": false,
+      "expression": {
+        "touch": "pizzicato",
+        "dynamic": "f"
+      },
+      "type": "note",
+      "midi": 59,
+      "start": 21600,
+      "duration": "eighth",
+      "trackId": "track_1797960840545_kb4fwa6pwah",
+      "id": "note_1797960840561_swze5l4o8ia"
+    },
+    {
+      "schemaVersion": 1,
+      "staff": 0,
+      "velocity": 0.85,
+      "string": null,
+      "flat": false,
+      "expression": {
+        "touch": "pizzicato",
+        "dynamic": "f"
+      },
+      "type": "note",
+      "midi": 61,
+      "start": 22080,
+      "duration": "quarter",
+      "trackId": "track_1797960840545_kb4fwa6pwah",
+      "id": "note_1797960840561_fiegzkkv3bm"
+    },
+    {
+      "schemaVersion": 1,
+      "staff": 0,
+      "velocity": 0.85,
+      "string": null,
+      "flat": false,
+      "expression": {
+        "touch": "arco",
+        "dynamic": "f"
+      },
+      "type": "note",
+      "midi": 76,
+      "start": 23040,
+      "duration": "quarter",
+      "trackId": "track_1797960840544_ey3aauxzmo",
+      "id": "note_1797960840562_eu90vy8thy4"
+    },
+    {
+      "schemaVersion": 1,
+      "staff": 0,
+      "velocity": 0.85,
+      "string": null,
+      "flat": false,
+      "expression": {
+        "touch": "arco",
+        "dynamic": "f"
+      },
+      "type": "note",
+      "midi": 74,
+      "start": 24000,
+      "duration": "eighth",
+      "trackId": "track_1797960840544_ey3aauxzmo",
+      "id": "note_1797960840563_jp7mzgd7d"
+    },
+    {
+      "schemaVersion": 1,
+      "staff": 0,
+      "velocity": 0.85,
+      "string": null,
+      "flat": false,
+      "expression": {
+        "touch": "arco",
+        "dynamic": "f"
+      },
+      "type": "note",
+      "midi": 73,
+      "start": 24480,
+      "duration": "eighth",
+      "trackId": "track_1797960840544_ey3aauxzmo",
+      "id": "note_1797960840563_81h4b1z8bed"
+    },
+    {
+      "schemaVersion": 1,
+      "staff": 0,
+      "velocity": 0.85,
+      "string": null,
+      "flat": false,
+      "expression": {
+        "touch": "arco",
+        "dynamic": "f"
+      },
+      "type": "note",
+      "midi": 71,
+      "start": 24960,
+      "duration": "quarter",
+      "trackId": "track_1797960840544_ey3aauxzmo",
+      "id": "note_1797960840564_0eie5khe5tbg"
+    },
+    {
+      "schemaVersion": 1,
+      "staff": 0,
+      "velocity": 0.85,
+      "string": null,
+      "flat": false,
+      "expression": {
+        "touch": "arco",
+        "dynamic": "f"
+      },
+      "type": "note",
+      "midi": 69,
+      "start": 25920,
+      "duration": "quarter",
+      "trackId": "track_1797960840544_ey3aauxzmo",
+      "id": "note_1797960840564_ilfq31o6zz"
+    },
+    {
+      "schemaVersion": 1,
+      "staff": 1,
+      "velocity": 0.85,
+      "string": null,
+      "flat": false,
+      "expression": {
+        "touch": "pizzicato",
+        "dynamic": "f"
+      },
+      "type": "note",
+      "midi": 43,
+      "start": 23040,
+      "duration": "quarter",
+      "trackId": "track_1797960840545_epye98yqr8w",
+      "id": "note_1797960840565_n0wlgp48r3"
+    },
+    {
+      "schemaVersion": 1,
+      "staff": 1,
+      "velocity": 0.85,
+      "string": null,
+      "flat": false,
+      "expression": {
+        "touch": "pizzicato",
+        "dynamic": "f"
+      },
+      "type": "note",
+      "midi": 50,
+      "start": 24000,
+      "duration": "quarter",
+      "trackId": "track_1797960840545_epye98yqr8w",
+      "id": "note_1797960840566_gwlx3fyijmp"
+    },
+    {
+      "schemaVersion": 1,
+      "staff": 1,
+      "velocity": 0.85,
+      "string": null,
+      "flat": false,
+      "expression": {
+        "touch": "pizzicato",
+        "dynamic": "f"
+      },
+      "type": "note",
+      "midi": 45,
+      "start": 24960,
+      "duration": "quarter",
+      "trackId": "track_1797960840545_epye98yqr8w",
+      "id": "note_1797960840566_xmz4cwp0ns"
+    },
+    {
+      "schemaVersion": 1,
+      "staff": 1,
+      "velocity": 0.85,
+      "string": null,
+      "flat": false,
+      "expression": {
+        "touch": "pizzicato",
+        "dynamic": "f"
+      },
+      "type": "note",
+      "midi": 52,
+      "start": 25920,
+      "duration": "quarter",
+      "trackId": "track_1797960840545_epye98yqr8w",
+      "id": "note_1797960840567_6ah5ldl7sic"
+    },
+    {
+      "schemaVersion": 1,
+      "staff": 1,
+      "velocity": 0.85,
+      "string": null,
+      "flat": false,
+      "expression": {
+        "touch": "arco",
+        "dynamic": "mf"
+      },
+      "type": "note",
+      "midi": 59,
+      "start": 23040,
+      "duration": "half",
+      "trackId": "track_1797960840545_kb4fwa6pwah",
+      "id": "note_1797960840568_6yc4iihg7t9"
+    },
+    {
+      "schemaVersion": 1,
+      "staff": 0,
+      "velocity": 0.85,
+      "string": null,
+      "flat": false,
+      "expression": {
+        "touch": "arco",
+        "dynamic": "mf"
+      },
+      "type": "note",
+      "midi": 61,
+      "start": 24960,
+      "duration": "half",
+      "trackId": "track_1797960840545_kb4fwa6pwah",
+      "id": "note_1797960840568_it0jbx0liuj"
+    },
+    {
+      "schemaVersion": 1,
+      "staff": 0,
+      "velocity": 0.85,
+      "string": null,
+      "flat": false,
+      "expression": {
+        "touch": "arco",
+        "dynamic": "mf"
+      },
+      "type": "note",
+      "midi": 74,
+      "start": 26880,
+      "duration": "half",
+      "trackId": "track_1797960840544_ey3aauxzmo",
+      "id": "note_1797960840569_ckkcwvyugsa"
+    },
+    {
+      "schemaVersion": 1,
+      "staff": 1,
+      "velocity": 0.85,
+      "string": null,
+      "flat": false,
+      "expression": {
+        "touch": "arco",
+        "dynamic": "mf"
+      },
+      "type": "note",
+      "midi": 38,
+      "start": 26880,
+      "duration": "half",
+      "trackId": "track_1797960840545_epye98yqr8w",
+      "id": "note_1797960840570_c262jkof32i"
+    },
+    {
+      "schemaVersion": 1,
+      "staff": 1,
+      "velocity": 0.85,
+      "string": null,
+      "flat": false,
+      "expression": {
+        "touch": "pizzicato",
+        "dynamic": "mf"
+      },
+      "type": "note",
+      "midi": 50,
+      "start": 26880,
+      "duration": "eighth",
+      "trackId": "track_1797960840545_kb4fwa6pwah",
+      "id": "note_1797960840573_5h3ucl1jtoq"
+    },
+    {
+      "schemaVersion": 1,
+      "staff": 1,
+      "velocity": 0.85,
+      "string": null,
+      "flat": false,
+      "expression": {
+        "touch": "pizzicato",
+        "dynamic": "mf"
+      },
+      "type": "note",
+      "midi": 57,
+      "start": 27360,
+      "duration": "eighth",
+      "trackId": "track_1797960840545_kb4fwa6pwah",
+      "id": "note_1797960840574_xd0ivp8p7b"
+    },
+    {
+      "schemaVersion": 1,
+      "staff": 0,
+      "velocity": 0.85,
+      "string": null,
+      "flat": false,
+      "expression": {
+        "touch": "pizzicato",
+        "dynamic": "mf"
+      },
+      "type": "note",
+      "midi": 62,
+      "start": 27840,
+      "duration": "quarter",
+      "trackId": "track_1797960840545_kb4fwa6pwah",
+      "id": "note_1797960840574_uumyv3y9s6"
+    },
+    {
+      "schemaVersion": 1,
+      "staff": 0,
+      "velocity": 0.85,
+      "string": null,
+      "flat": false,
+      "expression": {
+        "touch": "pizzicato",
+        "dynamic": "mf"
+      },
+      "type": "note",
+      "midi": 66,
+      "start": 28800,
+      "duration": "quarter",
+      "trackId": "track_1797960840545_kb4fwa6pwah",
+      "id": "note_1797960840575_8m339pwi8kr"
+    }
+  ],
+  "marks": [],
+  "activeId": "track_1797960840544_ey3aauxzmo"
+}

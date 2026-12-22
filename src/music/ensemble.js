@@ -9,10 +9,12 @@ const wind=(label,family,preview,low,high)=>({label,family,preview,low,high,spre
 function captured(id,label){
   const {board:{root,family},profile:{references:{takes}}}=captures[id];
   const {engine,defaults,spread,family:group}=workshopTypes['workshop-'+family];
-  return {family:group,engine,defaults,spread,label,capture:true,preview:root,tuning:[],
+  return {family:group,engine,defaults,spread,label,capture:true,preview:root,tuning:[],bowed:family==='bow',
     low:root+takes.low.steps,high:root+takes.high.steps};
 }
 export const ensemble={
+  violin:captured('violin','Violin'),
+  cello:captured('cello','Cello'),
   kayagum:captured('kayagum','Kayagum Zither'),
   koto:captured('koto','Koto'),
   oud:captured('oud','Oud'),

@@ -9,7 +9,7 @@ import {airPitch,windTrace} from './air.js';
 import {sourceMix} from '../music/workshop.js';
 import {recordingSpan} from '../music/references.js';
 import {single,paired} from './touch-data.js';
-import {baseline,levels,humanAmount,randomFor,touchVelocity,stringed} from '../music/expression.js';
+import {baseline,levels,humanAmount,randomFor,touchVelocity,stringed,usesBow} from '../music/expression.js';
 import {clamp,instrumentInfo} from '../music/definitions.js';
 
 // Time and pitch are relative to the written note. The score never gains
@@ -48,7 +48,8 @@ function playNote(out,track,event,when,duration,index,count,lowest) {
   const delay=Math.max(...track.patch.layers.map(l=>l.delay))/1000;
   const strength=humanAmount(track)/100;
   const random=randomFor(`${track.take}.${event.id}.${event.midi}`);
-  const finger=strength>0&&stringed(track.instrument);
+  const bowed=usesBow(track,playing);
+  const finger=!bowed&&strength>0&&stringed(track.instrument);
   const together=finger&&count>1&&!spread;
   const shared=together?randomFor(track.take+'-hand-'+lowest.id):null;
   const direction=strokes[stroke]??(stroke==='alternate'?(event.upstroke?-1:1):0);
@@ -57,7 +58,7 @@ function playNote(out,track,event,when,duration,index,count,lowest) {
   const trill=motion==='trill';
   const repeat=stroke==='tremolo'||trill;
   const grace=event.grace||playing.grace;
-  const plucked=track.profile&&track.patch.resonance&&stringed(track.instrument);
+  const plucked=!bowed&&track.profile&&track.patch.resonance&&stringed(track.instrument);
   // A grace pluck can disappear under several simultaneous attacks.
   // Borrow a little lead time in a chord, keeping the end beat intact.
   if(grace&&plucked&&count>1&&!spread){
@@ -113,7 +114,7 @@ function playNote(out,track,event,when,duration,index,count,lowest) {
     contact+=random()*strength*(finger?.035:.13);
     const seed=strength?random():0;
     if(!velocity) continue;
-    const voice={track,midi:event.midi+change,start,gate,velocity,rank,string:event.string,
+    const voice={track,bowed,midi:event.midi+change,start,gate,velocity,rank,string:event.string,
       air:instrumentInfo[track.instrument].engine==='air',
       connected:Boolean(event.connected||i&&gesture&&(grace||playing.ornament!=='normal')),sympathy:event.sympathy,pedalLeft:event.pedalLeft,
       pad:event.pad,choke:pad?.choke,playing,pick,linked,release,jitter,detune,color,contact,seed,follow,rake:i===0?rake:0};
@@ -135,15 +136,21 @@ function playNote(out,track,event,when,duration,index,count,lowest) {
       const gain=t=>from*(to/from)**t;
       voice.ramp={from:gain(a),to:gain(b),span:gate};
     }
+    if(bowed){
+      const detached=accent==='staccato'||accent==='short';
+      voice.release=Math.min(voice.release,detached?.075:.24);
+    }
     if(voice.air&&track.patch.resonance){
       voice.trace=windTrace(voice);
       const family=instrumentInfo[track.instrument].family;
-      if(boreRoom(track,voice)&&attacks===1&&!voice.connected&&!follow){
+      const mapped=track.profile?.column;
+      if(boreRoom(track,voice)&&attacks===1&&!voice.connected&&(!follow||mapped)){
         // Stop the lip or reed drive at the gate. Leave room for the
         // resonating column and early reflections after a detached attack.
         const detached=gate<.18||accent==='staccato'||accent==='short';
         const factor=track.instrument==='trombone'&&detached?2.25:family==='brass'?1.32:1.12;
-        voice.release=Math.min(.6,track.patch.release/1000*factor);
+        const scale=mapped&&detached?.49/(instrumentInfo[track.instrument].defaults.release/1000):factor;
+        voice.release=Math.min(.6,track.patch.release/1000*scale);
       }
     }
     adjustGate(voice,track);
@@ -188,6 +195,10 @@ export function pitchRatio(voice,t) {
   if(voice.playing.pianoTouch==='twist')shift+=1.3*Math.sin(9*t)*Math.exp(-1.5*t);
   if(voice.playing.preparation==='water')shift-=.18+.38*Math.sin(t*12)*Math.exp(-1.7*t);
   if(voice.air)shift+=airPitch(voice,t);
+  if(voice.bowed&&voice.track.board?.family!=='bow'){
+    const x=t*13+voice.seed;
+    shift+=.029*Math.sin(x+.6*Math.sin(2.3*x))+.018*Math.sin(2.9*x)-.07*Math.exp(-26*t);
+  }
   return 2**(shift/12);
 }
 
@@ -195,7 +206,7 @@ export function pitchRatio(voice,t) {
 // export passes to begin at precisely the same phase.
 export {STRIDE};
 export function pitchCurve(voice,rate) {
-  if(!voice.playing||!voice.air&&voice.playing.preparation!=='water'&&voice.playing.pianoTouch!=='twist'&&['normal','hammer','pull','trill'].includes(voice.playing.motion))return;
+  if(!voice.playing||!voice.air&&!voice.bowed&&voice.playing.preparation!=='water'&&voice.playing.pianoTouch!=='twist'&&['normal','hammer','pull','trill'].includes(voice.playing.motion))return;
   const count=Math.ceil((voice.end-voice.start)*rate/STRIDE)+2;
   const sums=new Float64Array(count+1),steps=new Float64Array(count);
   for(let i=0;i<count;i++){
@@ -216,7 +227,9 @@ export function shapeVoice(tones,v) {
   const tiltAmount=v.color+(tilt[touch]??0)-.18*v.pick;
   const excitation=(v.linked?.06:swell?.015:harmonics?.15:1)*(1+v.contact-.13*v.pick);
   const scale=v.linked?.77:v.pick>0?1.05:v.pick<0?.94:1;
-  const damp=damping[touch]??0;
+  // On an ordinarily plucked instrument a written pizzicato asks for a
+  // shorter, lightly damped finger pluck. Bowed instruments have a separate take.
+  const damp=touch==='pizzicato'&&v.track.board?.family!=='bow'?3.4:damping[touch]??0;
   const onset=Math.min(v.gate*.75,v.jitter+v.rake);
   for(const t of tones) {
     t.release=v.release;
@@ -244,7 +257,7 @@ export function shapeVoice(tones,v) {
     }
     if(damp)t.damp=damp*(1+.04*Math.min(n,16));
   }
-  if(!tones.length)return tones;
+  if(!tones.length||v.bowed)return tones;
   // Windowed, inharmonic sine bursts for pick, fret and wound-string noise.
   // Successive windows fall in frequency as the plectrum travels.
   const random=randomFor(v.seed);
