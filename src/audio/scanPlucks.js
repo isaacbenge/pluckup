@@ -1,3 +1,4 @@
+import {simultaneousPlucks} from './pluckGroups.js';
 import {separateStrings} from './stringOverlap.js';
 import {Fourier} from './Fourier.js';
 import {excerpt} from './clip.js';
@@ -141,6 +142,80 @@ function lateDecay(fit,sound,levels,time,end){
   if(modes.length)fit.ringOut={modes,levels:trace.map(x=>Math.min(1400,Math.round(1000*x/trace[0])))};
 }
 
+function fitPluck({start,time,lead,length,original,residual,mixed,levels,end,cleanup},signal,hz,chord){
+  let raw=signal;
+  let clipped=false;
+  let confidence=1;
+  if(mixed){
+    // A shared subharmonic of a chord can masquerade as a low note.
+    // Require real energy in the first or second partial at the onset.
+    clipped=original.subarray(0,Math.round(48000*length)).some(x=>Math.abs(x)>.998);
+    const size=length<.28?4096:8192;
+    const first=lead+.027,end=Math.min(lead+.155,length-size/96000-.006);
+    const rows=[0,1,2,3].map(i=>peaksAt(raw,Math.round(48000*(first+(end-first)*i/3))-size/2,size));
+    const early=pluckPitch([null,...rows]);
+    if(!early||early.purity<.32||!rows.some(row=>row.peaks.slice(0,9).some(p=>
+      Math.abs(p.hz/early.hz-1)<.033||Math.abs(p.hz/early.hz-2)<.035)))return;
+    confidence=early.purity;
+    raw=isolate(raw,early.hz,length-.022,lead);
+  }
+  let result;
+  try{result=fitSound(raw,cleanup,true,{inferCourse:!mixed});}
+  catch(e){
+    if(/silent|No usable frequencies|No sound to capture/.test(e.message))return;
+    throw e;
+  }
+  const {profile:fit,metrics:{series},warnings}=result;
+  if(mixed){
+    // The synthesized decay is not evidence of the recorded release.
+    fit.capture={context:'mixed',clipped,lead:0,quiet:0,fade:0,frames:0,matches:0};
+  }
+  if(chord){
+    if(Math.abs(fit.rootHz/hz-1)>.024)return;
+    fit.capture.chord=chord;
+  }
+  if(residual||chord){
+    if(residual)fit.capture.separated=true;
+    if(!mixed)fit.capture.clipped=original.some(v=>Math.abs(v)>.998);
+  }
+  if(fit.capture.clipped&&!warnings.includes('Possible clipping'))warnings.push('Possible clipping');
+  const midi=detectedNote(fit);
+  if(!series||series.frames<2||series.purity<(mixed?.72:.32)||midi<21||midi>108)return;
+  // A little low-frequency handling noise under a chord can look like
+  // a bass fundamental. Ask for a low overtone too when a higher mode
+  // dominates a separated bass note.
+  if(residual&&fit.rootHz<55&&fit.modes[0][0]>6*fit.rootHz&&!fit.modes.some(([hz,level])=>{
+    const order=Math.round(hz/fit.rootHz);
+    return order>=2&&order<=5&&level>.05&&Math.abs(hz-order*fit.rootHz)<Math.max(3,hz*.018);
+  }))return;
+  if(series.purity<.6&&!fit.modes.some(([hz,level])=>level>.055&&
+    (Math.abs(hz/fit.rootHz-1)<.035||Math.abs(hz/fit.rootHz-2)<.04)))return;
+  const quality=confidence*series.purity*Math.min(1,fit.duration/.8);
+  if(mixed&&quality<.5&&!fit.modes.some(([hz,level])=>level>.09&&Math.abs(hz/fit.rootHz-1)<.03))return;
+  if(!mixed&&!residual&&!chord)lateDecay(fit,result.clean.subarray(Math.round(result.metrics.onset*48000)),levels,time,end);
+  const at=Math.round(time*100);
+  let level=Math.max(...levels.slice(at,at+10));
+  if(residual||chord){
+    // Recover the strength of the incoming contact alone.
+    level=0;
+    for(let j=Math.max(0,Math.round(lead*48000)-480);j+480<=Math.min(signal.length,length*48000,(lead+.1)*48000);j+=480){
+      let sum=0;
+      for(let k=j;k<j+480;k++)sum+=signal[k]**2;
+      level=Math.max(level,Math.sqrt(sum/480));
+    }
+  }
+  return {start,length,midi,fit,quality,warnings,mixed,level};
+}
+
+function keep(candidates,row){
+  if(!row)return;
+  // Prefer a clean solo take to a separated chord at the same key.
+  const rank=n=>n.quality*(n.fit.capture.chord ? .68 : 1);
+  const old=candidates.findIndex(item=>item.midi===row.midi);
+  if(old<0)candidates.push(row);
+  else if(rank(row)>rank(candidates[old]))candidates[old]=row;
+}
+
 export async function scanPlucks(source,{cleanup,channel}={}){
   const duration=source.frames/source.sampleRate;
   const seconds=Math.min(180,duration);
@@ -151,10 +226,9 @@ export async function scanPlucks(source,{cleanup,channel}={}){
     const start=Math.max(0,time-.06);
     let length=Math.min(3,(times[i+1]??seconds)-.025-start);
     if(length<.145)continue;
-    let raw=await excerpt(source,start,length,channel);
-    const residual=await separateStrings(source,start,time,raw,channel);
-    const original=raw;
-    if(residual)raw=residual;
+    const original=await excerpt(source,start,length,channel);
+    const residual=await separateStrings(source,start,time,original,channel);
+    const raw=residual??original;
     const lead=time-start;
     const next=changes(raw,lead)[0];
     // Include the next distinct attack if a ringing string hid it from
@@ -162,74 +236,31 @@ export async function scanPlucks(source,{cleanup,channel}={}){
     if(next&&next>=lead+.109&&(!times[i+1]||times[i+1]-start-next>.112))
       times.splice(i+1,0,start+next);
     const mixed=!!next||length<.58&&i+1<times.length||time-times[i-1]<.4;
-    let clipped=false;
-    let confidence=1;
-    if(mixed){
-      // A shared subharmonic of a chord can masquerade as a low note.
-      // Require real energy in the first or second partial at the onset.
-      length=next??length;
-      clipped=original.subarray(0,Math.round(48000*length)).some(x=>Math.abs(x)>.998);
-      const size=length<.28?4096:8192;
-      const first=lead+.027,end=Math.min(lead+.155,length-size/96000-.006);
-      const rows=[0,1,2,3].map(i=>peaksAt(raw,Math.round(48000*(first+(end-first)*i/3))-size/2,size));
-      const early=pluckPitch([null,...rows]);
-      if(!early||early.purity<.32||!rows.some(row=>row.peaks.slice(0,9).some(p=>
-        Math.abs(p.hz/early.hz-1)<.033||Math.abs(p.hz/early.hz-2)<.035)))continue;
-      confidence=early.purity;
-      raw=isolate(raw.subarray(0,Math.round(48000*length)),early.hz,length-.022,lead);
-    }
-    let result;
-    try{result=fitSound(raw,cleanup,true);}
-    catch(e){
-      if(/silent|No usable frequencies|No sound to capture/.test(e.message))continue;
-      throw e;
-    }
-    const {profile:fit,metrics:{series},warnings}=result;
-    if(mixed){
-      // The synthesized decay is not evidence of the recorded release.
-      fit.capture={context:'mixed',clipped,lead:0,quiet:0,fade:0,frames:0,matches:0};
-    }
-    if(residual){
-      fit.capture.separated=true;
-      if(!mixed)fit.capture.clipped=original.some(v=>Math.abs(v)>.998);
-    }
-    if(fit.capture.clipped&&!warnings.includes('Possible clipping'))warnings.push('Possible clipping');
-    const midi=detectedNote(fit);
-    if(!series||series.frames<2||series.purity<(mixed?.72:.32)||midi<21||midi>108)continue;
-    // A little low-frequency handling noise under a chord can look like
-    // a bass fundamental. Ask for a low overtone too when a higher mode
-    // dominates a separated bass note.
-    if(residual&&fit.rootHz<55&&fit.modes[0][0]>6*fit.rootHz&&!fit.modes.some(([hz,level])=>{
-      const order=Math.round(hz/fit.rootHz);
-      return order>=2&&order<=5&&level>.05&&Math.abs(hz-order*fit.rootHz)<Math.max(3,hz*.018);
-    }))continue;
-    if(series.purity<.6&&!fit.modes.some(([hz,level])=>level>.055&&
-      (Math.abs(hz/fit.rootHz-1)<.035||Math.abs(hz/fit.rootHz-2)<.04)))continue;
-    const quality=confidence*series.purity*Math.min(1,fit.duration/.8);
-    if(mixed&&quality<.5&&!fit.modes.some(([hz,level])=>level>.09&&Math.abs(hz/fit.rootHz-1)<.03))continue;
-    if(!mixed&&!residual)lateDecay(fit,result.clean.subarray(Math.round(result.metrics.onset*48000)),levels,time,times[i+1]??seconds);
-    const at=Math.round(time*100);
-    let level=Math.max(...levels.slice(at,at+10));
-    if(residual){
-      // Recover the strength of the incoming contact alone.
-      level=0;
-      for(let j=Math.round(lead*48000)-480;j+480<=Math.min(residual.length,length*48000,(lead+.1)*48000);j+=480){
-        let sum=0;
-        for(let k=j;k<j+480;k++)sum+=residual[k]**2;
-        level=Math.max(level,Math.sqrt(sum/480));
+    length=next??length;
+    const take={start,time,lead,length,original,residual,mixed,levels,end:times[i+1]??seconds,cleanup};
+    const signal=raw.subarray(0,Math.round(48000*length));
+    const parts=simultaneousPlucks(signal,lead);
+    if(parts.length){
+      const rows=parts.map(p=>fitPluck(take,p.signal,p.hz,parts.length));
+      // Only replace the single-note interpretation if the separated
+      // spectra independently resolve back to different playable keys.
+      if(rows.every(Boolean)&&new Set(rows.map(r=>r.midi)).size===rows.length){
+        for(const row of rows)keep(candidates,row);
+        continue;
       }
     }
-    const row={start,length,midi,fit,quality,warnings,mixed,level};
-    const old=candidates.findIndex(item=>item.midi===midi);
-    if(old<0)candidates.push(row);
-    else if(quality>candidates[old].quality)candidates[old]=row;
+    keep(candidates,fitPluck(take,signal));
   }
   // Keep part of the relative level within one performance. Normalizing
   // each strike independently makes lightly picked treble notes jump out.
   const median=candidates.map(n=>n.level).sort((a,b)=>a-b)[Math.floor(candidates.length/2)];
   for(const row of candidates){
-    if((row.mixed||row.fit.capture.separated)&&median>0)row.fit.strikeLevel=Math.round(1000*Math.max(.5,Math.min(1,(row.level/median)**.7)));
+    if((row.mixed||row.fit.capture.separated||row.fit.capture.chord)&&median>0)row.fit.strikeLevel=Math.round(1000*Math.max(.5,Math.min(1,(row.level/median)**.7)));
     delete row.level;
   }
+  // Keep questionable peaks available for correction, but do not let
+  // a short overlap with little pitch evidence define a whole register.
+  const uncertain=candidates.filter(n=>n.mixed&&n.quality<.15);
+  if(candidates.length-uncertain.length>=2)for(const row of uncertain)row.checkPitch=true;
   return {notes:candidates.sort((a,b)=>a.midi-b.midi),limited:seconds<duration||times.length>120,attacks:times.length};
 }

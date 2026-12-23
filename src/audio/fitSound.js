@@ -1,4 +1,5 @@
 import {captureEvidence} from './captureEvidence.js';
+import {measureCourse} from './stringCourse.js';
 import {pluckPitch} from './pluckFit.js';
 import {scrapeGroups} from './ridgedScrape.js';
 import {breathFit} from './breathFit.js';
@@ -124,7 +125,7 @@ function blockStrike(sound,start){
   return early.peaks[0]?.hz>=350?early.peaks:null;
 }
 
-export function fitSound(samples,cleanup=55,strings=false) {
+export function fitSound(samples,cleanup=55,strings=false,{inferCourse=true}={}) {
   if(!(samples instanceof Float32Array)||samples.length<rate*.015||samples.length>3*rate||!samples.every(Number.isFinite))
     throw Error('Select 0.015 to 3 seconds of playable audio.');
   const dc=samples.reduce((a,v)=>a+v,0)/samples.length;
@@ -256,6 +257,11 @@ export function fitSound(samples,cleanup=55,strings=false) {
   const frames=captureFrames(sound.subarray(begin,Math.min(sound.length,(tail+3)*hop)));
   const profile={frames,rootHz:round(rootHz),duration:round(duration),attack:round(clamp(peakIndex*.005,.001,.5)),
     modes,noise:noise.map(v=>round(Math.sqrt(v/norm))),pulses,pitched:!!breath||pitchy||tonal||suggestion==='pluck'&&stable,suggestion};
+  if(inferCourse&&suggestion==='pluck'&&duration>=.26){
+    const size=duration>.75?65536:32768;
+    const course=measureCourse(peaksAt(sound,start,size).peaks,rootHz,rate/size,sound.subarray(start));
+    if(course)profile.course=course;
+  }
   if(breath)profile.bore=breath.bore;
   let stroke;
   if(groups.length){

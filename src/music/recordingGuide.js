@@ -14,7 +14,7 @@ export function takeEvidence(fit,expected=detectedNote(fit)){
     Math.abs(cents)>=35?'Between keys':!c?'Unverified':c.context==='mixed'?'Overlap':
     c.frames<3?'Brief':c.matches<.75*c.frames?'Unsteady':'Clear';
   const attack=!c?'Unverified':c.clipped?'Clipping risk':c.context==='linked'?'Connected':
-    c.separated?'Separated':c.context==='mixed'?'Overlap':c.lead<5?'At start':'Clear';
+    c.chord?'From chord':c.separated?'Separated':c.context==='mixed'?'Overlap':c.lead<5?'At start':'Clear';
   const release=!c?'Unverified':c.context==='mixed'?'Estimated':c.quiet<20?
     (fit.ringOut?'Long decay':'At end'):c.fade<15?'Abrupt':'Captured';
   return {pitch,attack,release,cents};
@@ -37,7 +37,8 @@ function measurements({board,profile}){
     const quality=takeEvidence(fit,detectedNote(profile)+steps);
     const keyName=inRange(midi)?pitchName(midi):'outside keyboard';
     const label=mode==='normal'?keyName:(extra?takeRoles[role].label:styles[mode])+' '+keyName;
-    return {...quality,steps,midi,role,mode,label,duplicate,primary:!style&&!extra,
+    const pair=fit.course?.cents;
+    return {...quality,pair,steps,midi,role,mode,label,duplicate,primary:!style&&!extra,
       playable:inRange(midi)&&!extra&&!duplicate&&(!style||sustains&&(style!=='pizzicato'||board.family==='bow')),
       fit};
   });
@@ -87,6 +88,7 @@ function advice(board,rows,keys,sustains,fixed){
       .sort((a,b)=>Math.min(...keys.map(k=>Math.abs(k-b.midi)))-Math.min(...keys.map(k=>Math.abs(k-a.midi))))[0];
     if(missing)return add(missing.midi);
   }
+  if(main.attack==='From chord')return {text:phrase(board.root)+' A solo note gives the Workshop a clearer attack.',role:'main'};
   if(main.attack==='Overlap')return {text:phrase(board.root)+' The notes overlap in this take.',role:'main'};
   const bad=rows.find(r=>r.duplicate||r.pitch==='Check key'||r.pitch==='Between keys');
   if(bad)return {text:bad.duplicate?'Replace the duplicate '+bad.label+' with a fresh recording.':

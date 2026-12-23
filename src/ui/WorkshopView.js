@@ -352,7 +352,7 @@ export default class WorkshopView {
         }
         const hint=p.ridges?'Rapid taps excite the same resonance, as on a güiro.':stepName[p.suggestion];
         this.el('wsAnalysis').innerHTML=`<strong>${title}</strong> ${extra?'':hint}
-          <small>${p.modes.length} modes · ${p.rootHz.toFixed(1)} Hz ${warnings.length?' · '+warnings.join(' · '):''}</small>`;
+          <small>${p.modes.length} modes · ${p.rootHz.toFixed(1)} Hz${p.course?' · Paired strings · '+p.course.cents.toFixed(1)+' ¢':''} ${warnings.length?' · '+warnings.join(' · '):''}</small>`;
       }catch(e){if(id===this.serial){this.el('wsAnalysis').textContent='Choose another region.';this.error(e);}}
     },140);
   }

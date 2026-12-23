@@ -1,3 +1,4 @@
+import {moveCourse} from './stringCourse.js';
 import {pressureGain,stringShift} from './stringResponse.js';
 import {vibrateDetail,vibratoShift} from './stringVibrato.js';
 import {Fourier} from './Fourier.js';
@@ -116,7 +117,7 @@ function shiftFrame(peaks,ratio,previous,drum,pins,moving=false,root=0,anchor) {
         const a=Math.log(low.amp/center.amp),b=Math.log(high.amp/center.amp);
         if(a+b<-.001)delta=clamp(.5*(a-b)/(a+b),-.5,.5);
       }
-      const position=k+delta;
+      const position=center.midpoint??(k+delta);
       const stationary=pins?.some(hz=>Math.abs(hz-position*binHz)<Math.max(binHz*.65,hz*.014));
       const follow=stationary?0:drum?clamp((1450-position*binHz)/650,0,1):1;
       const step=(ratio-1)*position*follow;
@@ -185,7 +186,10 @@ function atFrame(ratio,frame,bend){
 // Skip frames closer than two pixels when zoomed out.
 export function sourceDots(detail,scale,draw) {
   const stride=Math.max(1,Math.ceil(2*rate/(scale*H)));
-  for(const {peaks,frame} of spectra(detail.frames,stride)){
+  const pair=detail.course&&!detail.pressure&&!detail.bend;
+  const rows=pair?moveCourse(spectra(detail.frames),detail.course,detail.shift,detail.contactAt,detail.pins):spectra(detail.frames,stride);
+  for(const {peaks,frame} of rows){
+    if(frame%stride)continue;
     const ratio=atFrame(detail.shift,frame,detail.bend);
     if(ratio!==1||detail.vibrato)shiftFrame(peaks,ratio,new Map(),detail.centers.length>0,detail.pins,false,detail.vibrato?detail.root:0);
     voiceFrame(peaks,detail.voicing,(frame*H-(detail.contactAt??0))/rate);
@@ -206,12 +210,14 @@ function overlap(fft,result,offset){
   }
 }
 
-export function reconstruct(frames,ratio=1,drum=false,pressure,pins,bend,split,voicing,contactAt){
+export function reconstruct(frames,ratio=1,drum=false,pressure,pins,bend,split,voicing,contactAt,course){
   const {samples}=frames;
   const fft=new Fourier(N),result=new Float32Array(samples);
   const strings=split?new Fourier(N):null;
   let previous=new Map();
-  for(const {peaks,frame} of spectra(frames)){
+  const pair=course&&!pressure&&!bend;
+  const rows=pair?moveCourse(spectra(frames),course,ratio,contactAt,pins):spectra(frames);
+  for(const {peaks,frame} of rows){
     const ms=frame*H*1000/rate;
     if(pressure&&ms*pressure.speed>490)break;
     const age=(frame*H-(contactAt??0))/rate;
@@ -241,7 +247,11 @@ export function reconstruct(frames,ratio=1,drum=false,pressure,pins,bend,split,v
     // Preserve the source's syllables without restoring the open-string
     // level after damping the Fourier bins.
     const contour=pressure?pressureGain(pressure,pressure.root,i*levelStep*1000/rate):1;
-    gains.push(Math.min(2.4,goal*contour/(energyAt(result,i*levelStep)+1e-7)));
+    const gain=Math.min(2.4,goal*contour/(energyAt(result,i*levelStep)+1e-7));
+    // A stored short-term level includes the old beat pattern. Reapplying
+    // it after moving the pair would bring back the untransposed rhythm.
+    const keep=pair?clamp(((i*levelStep-contactAt)/rate-.04)/.09,0,1):0;
+    gains.push(gain+(1-gain)*keep);
   }
   for(let i=0;i<result.length;i++){
     const pos=i/levelStep-.5,j=Math.floor(pos),fraction=pos-j;
@@ -292,14 +302,14 @@ function layers(detail) {
   let bank=cache.get(frames);
   if(!bank){bank=new Map();cache.set(frames,bank);}
   const root=detail.vibrato?detail.root:0;
-  const key=JSON.stringify([shift,centers,body,damping,hardness,pressure,detail.pins,bend,root,speed,detail.voicing,detail.contactAt]);
+  const key=JSON.stringify([shift,centers,body,damping,hardness,pressure,detail.pins,bend,root,speed,detail.voicing,detail.contactAt,detail.course]);
   if(bank.has(key))return bank.get(key);
   const split=root?{root,signal:new Float32Array(frames.samples)}:null;
   let source;
   if(shift===1&&!pressure&&!bend&&!split){
     if(!bank.has('excitation'))bank.set('excitation',reconstruct(frames));
     source=bank.get('excitation');
-  }else source=reconstruct(frames,shift,centers.length>0,pressure,detail.pins,bend,split,detail.voicing,detail.contactAt);
+  }else source=reconstruct(frames,shift,centers.length>0,pressure,detail.pins,bend,split,detail.voicing,detail.contactAt,detail.course);
   const result=centers.length?drive(source,detail):source.slice();
   if(speed!==1){
     // Move contact accents through the reconstructed scrape at a different

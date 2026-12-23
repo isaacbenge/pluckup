@@ -102,17 +102,25 @@ const nameOK=(s,limit)=>typeof s==='string'&&s.trim().length&&s.length<=limit;
 const only=(obj,...keys)=>Object.keys(obj).every(key=>keys.includes(key));
 const header=['schemaVersion','type','id'];
 function checkFit(p,main=false) {
-    check(p&&only(p,...(main?[...header,'references']:[]),'frames','bore','column','ridges','ringOut','strikeLevel','capture','rootHz','duration','attack','modes','noise','pulses','pitched','suggestion')&&
+    check(p&&only(p,...(main?[...header,'references']:[]),'frames','bore','column','ridges','ringOut','strikeLevel','capture','course','rootHz','duration','attack','modes','noise','pulses','pitched','suggestion')&&
       typeof p.suggestion==='string'&&Object.hasOwn(families,p.suggestion)&&typeof p.pitched==='boolean'&&within(p.rootHz,20,12000)&&
       within(p.duration,.008,3)&&within(p.attack,0,.5),'Invalid fitted profile');
     if(Object.hasOwn(p,'capture')){
       const c=p.capture;
-      check(c&&only(c,'lead','quiet','fade','clipped','frames','matches','context','separated')&&
+      check(c&&only(c,'lead','quiet','fade','clipped','frames','matches','context','separated','chord')&&
+        (!Object.hasOwn(c,'chord')||integer(c.chord,2,3))&&
         (!Object.hasOwn(c,'separated')||typeof c.separated==='boolean')&&
         ['single','mixed','linked'].includes(c.context)&&typeof c.clipped==='boolean'&&
         integer(c.frames,0,64)&&integer(c.matches,0,c.frames)&&
         [c.lead,c.quiet,c.fade].every(t=>integer(t,0,3000)&&t%5===0)&&
         c.lead+c.quiet+c.fade<=3000,'Invalid recording measurements');
+    }
+    if(Object.hasOwn(p,'course')){
+      const c=p.course;
+      check(c&&only(c,'cents','balance','orders','centers')&&within(c.cents,1,38)&&within(c.balance,.14,1)&&
+        Array.isArray(c.orders)&&integer(c.orders.length,2,16)&&c.orders.every((v,i)=>
+          integer(v,1,16)&&(!i||v>c.orders[i-1]))&&Array.isArray(c.centers)&&c.centers.length===c.orders.length&&
+        c.centers.every((hz,i)=>within(hz,20,21000)&&Math.abs(hz/(p.rootHz*c.orders[i])-1)<.03),'Invalid paired string measurement');
     }
     if(Object.hasOwn(p,'strikeLevel'))check(integer(p.strikeLevel,500,1000),'Invalid relative strike level');
     if(Object.hasOwn(p,'ringOut')){

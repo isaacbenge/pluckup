@@ -6,6 +6,7 @@ import {attackFrames,contactSample} from './sourceDetail.js';
 import {Fourier} from './Fourier.js';
 import {headMode,workshopResponse} from './workshopResponse.js';
 import {exciteRidges} from './ridgedScrape.js';
+import {soundCourse} from './stringCourse.js';
 import {extension,shapeDuration} from './workshopDuration.js';
 
 // Cache a random-phase sum of sines per octave. Sample different sections
@@ -163,7 +164,8 @@ export function workshopSpectrum(track,midi,velocity,padIndex,seed=0,voice) {
       const contactGain=pick?(pick===source?1/source.weight:0):undefined;
       const contactAt=plucked?contactSample(source.fit.frames):undefined;
       tones.push({...base,mode:1,hz:target,phase:0,decay:0,fixed:true,contactGain,
-        gain:strength*detail*source.weight*strike,detail:{frames:source.fit.frames,contactAt,pins:source.pins,root:source.fit.rootHz,
+        gain:strength*detail*source.weight*strike,detail:{frames:source.fit.frames,contactAt,
+          course:plucked&&Math.abs(shift-1)>.035?source.fit.course:undefined,pins:source.pins,root:source.fit.rootHz,
           shift:direct?shift:centers.length?clamp(shift**.72,.4,2.5):clamp(shift,.125,8),
           voicing:kind==='pluck'?stringVoicing(source.fit,shift,body):undefined,
           centers,body,damping:texture,hardness,
@@ -178,6 +180,7 @@ export function workshopSpectrum(track,midi,velocity,padIndex,seed=0,voice) {
     return tones;
   }
   shapeDuration(tones,p,voice,detail,kind);
+  if(kind==='pluck')soundCourse(tones,p,target);
   if(!patch.click||!blend)return tones;
   // Short windowed sine packets recreate the measured attack texture. Contact
   // speed affects packet spacing, independent of the fixed surface modes.

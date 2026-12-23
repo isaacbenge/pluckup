@@ -5,7 +5,7 @@ import {builtins,frequency} from '../src/music/definitions.js';
 import {detectedNote,mappedNotes,withTake,maxInstrumentBytes} from '../src/music/references.js';
 import {defaultBoard} from '../src/music/workshop.js';
 import {decodedSource} from '../src/audio/clip.js';
-import {fitSound} from '../src/audio/fitSound.js';
+import {fitSound,peaksAt} from '../src/audio/fitSound.js';
 import {scanPlucks} from '../src/audio/scanPlucks.js';
 import {audition} from '../src/audio/performance.js';
 import {workshopResponse} from '../src/audio/workshopResponse.js';
@@ -118,6 +118,118 @@ test('an octave can recover its shared fundamental, and a file starting at the f
   const run=await ringing([[45,0,1],[52,.5,.17]]);
   assert.deepEqual(run.notes.map(n=>n.midi),[45,52]);
   assert.ok(rms(reconstruct(run.notes[0].fit.frames).slice(0,480))>.1);
+});
+
+// Independent strings with a common pick time. Non-integer MIDI numbers
+// express slight detuning within one course.
+function simultaneous(keys,{lead=.1,loss=2}={}){
+  const x=new Float32Array(Math.round(1.75*RATE));
+  keys.forEach((midi,j)=>{
+    const f=frequency(midi);
+    for(let i=Math.round(lead*RATE);i<x.length;i++){
+      const t=i/RATE-lead,phase=2*Math.PI*t*f+.3*j;
+      const y=Math.sin(phase)+.55*Math.sin(phase*2)+.25*Math.sin(phase*3)+.29*Math.sin(phase*4)+.14*Math.sin(phase*5);
+      x[i]+=(j?.161:.23)*Math.min(1,t*1500)*Math.exp(-loss*t)*y;
+    }
+  });
+  return x;
+}
+
+test('one attack maps adjacent strings, fifths and triads to independent playable keys',async()=>{
+  const api=studio();
+  for(const keys of [[45,46],[57,64],[52,56,59]]){
+    const source=simultaneous(keys,{lead:keys.length===3?0:.1});
+    const {notes,attacks}=await scanPlucks(decodedSource([source]));
+    assert.equal(attacks,1);
+    assert.deepEqual(notes.map(n=>n.midi),keys);
+    for(const {fit,midi} of notes){
+      assert.equal(fit.capture.chord,keys.length);
+      assert.ok(Number.isFinite(fit.strikeLevel));
+      const x=reconstruct(fit.frames);
+      assert.ok(partial(x,midi)>.25);
+      for(const k of keys)if(k!==midi)assert.ok(partial(x,k)<.09);
+    }
+    const data=api.buildPlucks('Chord',notes);
+    assert.ok(api.recordingGuide(data).rows.every(r=>r.attack==='From chord'));
+    assert.equal(api.recordingGuide(data).tests.length,0);
+    api.applyBoard(data);
+    const copy=studio();copy.open(api.save());
+    assert.equal(copy.getSnapshot().track.profile.capture.chord,keys.length);
+    data.profile.capture.chord=99;
+    assert.throws(()=>api.applyBoard(data),/recording measurements/);
+  }
+});
+
+test('one harmonic series, an octave and a unison stay together. A solo take wins over the same chord key',async()=>{
+  for(const keys of [[57],[57,57],[57,69]]){
+    const {notes}=await scanPlucks(decodedSource([simultaneous(keys)]));
+    assert.equal(notes.length,1);
+    assert.ok(!notes[0].fit.capture.chord&&!notes[0].fit.course);
+  }
+  const x=new Float32Array(RATE*4);
+  x.set(simultaneous([52,56]));x.set(simultaneous([56]),RATE*2);
+  const {notes}=await scanPlucks(decodedSource([x]));
+  assert.deepEqual(notes.map(n=>[n.midi,!!n.fit.capture.chord]),[[52,true],[56,false]]);
+});
+
+test('paired strings share one key and retain their pitch separation when transposed and sustained',async()=>{
+  const x=simultaneous([57,57.12],{loss:1.4});
+  const {notes}=await scanPlucks(decodedSource([x]),{cleanup:0});
+  assert.equal(notes.length,1);
+  const {course}=notes[0].fit;
+  assert.ok(Math.abs(course.cents-12)<.5&&course.orders.length>=2);
+  assert.ok(course.balance>.55&&course.balance<.85);
+  const api=studio(),data=api.buildPlucks('Course',notes);
+  data.board.detail=100;
+  const track=api.inspectBoard(data);track.humanize=0;
+  const plan=play(track,69,1.4);
+  const audio=render(plan,72000);
+  const peaks=peaksAt(audio,4200,65536).peaks.filter(p=>p.hz>430&&p.hz<450);
+  const [a,b]=peaks.slice(0,2).sort((a,b)=>a.hz-b.hz);
+  assert.ok(a&&b&&Math.abs(1200*Math.log2(b.hz/a.hz)-course.cents)<.7);
+  assert.ok(render(plan,4700,19321).every((v,i)=>Math.abs(v-audio[19321+i])<1e-6));
+  const sustained=play(track,69,4);
+  const modes=voiceSpectrum(sustained.notes[0]).filter(t=>t.hz>430&&t.hz<450&&!t.detail&&t.ring);
+  assert.equal(modes.length,2);
+  assert.ok(Math.abs(1200*Math.log2(modes[1].hz/modes[0].hz)-course.cents)<.1);
+  assert.ok(rms(render(sustained,4800,3*RATE))>.0001);
+  api.applyBoard(data);
+  const copy=studio();copy.open(JSON.parse(JSON.stringify(api.save())));
+  assert.deepEqual(copy.getSnapshot().track.profile.course,course);
+  for(const patch of [{cents:200},{balance:2},{orders:[1,1]},{centers:[0]}]){
+    const bad=structuredClone(data);
+    Object.assign(bad.profile.course,patch);
+    assert.throws(()=>api.applyBoard(bad),/paired string/);
+  }
+});
+
+test('a paired note can coexist with a separate simultaneous pluck',async()=>{
+  const {notes}=await scanPlucks(decodedSource([simultaneous([52,52.09,59])]));
+  assert.deepEqual(notes.map(n=>n.midi),[52,59]);
+  assert.ok(Math.abs(notes[0].fit.course.cents-9)<1);
+  assert.ok(!notes[1].fit.course);
+});
+
+test('a single moving string and tremolo at one fixed rate are not evidence for two strings',()=>{
+  for(const bend of [false,true]){
+    const x=Float32Array.from({length:RATE*1.6},(_,i)=>{
+      const t=i/RATE;
+      const phase=2*Math.PI*220*t+(bend?1.6*Math.sin(2*Math.PI*3*t):0);
+      const strength=Math.exp(-1.6*t)*(bend?1:.7+.3*Math.sin(2*Math.PI*5*t));
+      return .25*strength*(Math.sin(phase)+.5*Math.sin(2*phase)+.3*Math.sin(3*phase)+.21*Math.sin(5*phase));
+    });
+    assert.ok(!fitSound(x,0,true).profile.course);
+  }
+});
+
+test('the built-in oud retains its measured paired note when opened in the Workshop',()=>{
+  const api=studio(),data=api.presetBoard('oud');
+  const measured=api.recordingGuide(data).rows.filter(r=>r.pair);
+  assert.ok(measured.some(r=>r.midi===62&&r.pair>5&&r.pair<8));
+  const track=api.inspectBoard(data);
+  const plan=play(track,63,3);
+  assert.ok(voiceSpectrum(plan.notes[0]).some(t=>t.detail?.course));
+  assert.ok(render(plan).every(Number.isFinite));
 });
 
 test('recover D2 under a louder transient and a dominant octave',()=>{

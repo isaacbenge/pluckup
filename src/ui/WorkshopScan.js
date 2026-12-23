@@ -23,12 +23,15 @@ export async function findNotes(view,op){
   }
 }
 
-function scanLabels({midi,fit,mixed,quality,warnings},sustained){
+function scanLabels({midi,fit,mixed,quality,warnings,checkPitch},sustained){
   const labels=[];
   if(sustained){
     if(Math.abs(69+12*Math.log2(fit.rootHz/440)-midi)>.35)labels.push('Check pitch');
   }else{
+    if(fit.course)labels.push('Paired · '+fit.course.cents.toFixed(1)+' ¢');
+    if(fit.capture?.chord)labels.push('From chord');
     if(fit.capture?.separated)labels.push('Separated');
+    if(checkPitch)labels.push('Check pitch');
     if(mixed)labels.push('Estimated tail');
     else if(fit.ringOut)labels.push('Long ring');
     else if(fit.duration<.45)labels.push('Short');
@@ -54,6 +57,8 @@ function review(view,{notes,limited,family},token){
     <button class="outlined" id="wsTrim">Trim one sound</button></div>
     ${sustained?`<label class="wsScanFamily">Sound family <select id="wsScanFamily">${scanFamilies.map(id=>`<option value="${id}" ${id===family?'selected':''}>${families[id].label}${id===family?' · suggested':''}</option>`).join('')}</select></label>`:''}
     <small>${sustained?'Keep a held note and a staccato at the same pitch. Short notes use nearby detached takes. Change the family or any pitch before building.':'Pick up to '+maxPitchNotes+' notes. Two are enough to play a scale. More notes capture differences between strings.'}${limited?' Scan stopped at 3 minutes or 120 attacks.':''}
+    ${notes.some(n=>n.fit.course)?'Paired strings share one key. The difference in tuning is shown in cents. ':''}
+    ${notes.some(n=>n.fit.capture?.chord)?'For chord notes, Original plays the whole chord and Built plays the selected pitch. ':''}
     ${notes.some(n=>n.fit.capture?.separated)?'Separated means a previous string was still ringing and has been reduced. ':''}
     ${notes.some(n=>n.mixed)?'Short gaps leave less decay to measure. Compare the estimated tails before keeping them.':''}</small>
     <div class="wsRow"><button class="outlined" id="wsAuto">Auto select</button>
@@ -73,13 +78,14 @@ function review(view,{notes,limited,family},token){
     view.el('wsBuild').disabled=!count||!!error;
     view.el('wsChosen').textContent=error||(count?count+' selected · Main '+pitchName(primary[Math.floor((primary.length-1)/2)].midi):'Select at least one note.');
   }
-  function choose(count){
-    const keep=new Set(Array.from({length:count},(_,i)=>Math.round(i*(notes.length-1)/Math.max(1,count-1))));
-    notes.forEach((_,i)=>at('Use',i).checked=keep.has(i));
+  function choose(count,pool=notes){
+    const keep=new Set(Array.from({length:count},(_,i)=>pool[Math.round(i*(pool.length-1)/Math.max(1,count-1))]));
+    notes.forEach((n,i)=>at('Use',i).checked=keep.has(n));
     update();
   }
   view.bind('wsTrim',()=>{api.stopPreview();view.trim();});
-  const auto=()=>choose(Math.min(maxPitchNotes,notes.length));
+  const recommended=notes.filter(n=>!n.checkPitch);
+  const auto=()=>choose(Math.min(maxPitchNotes,recommended.length),recommended);
   view.bind('wsAuto',auto);view.bind('wsNone',()=>choose(0));
   if(!sustained&&notes.length>2)view.bind('wsPair',()=>choose(2));
   notes.forEach((n,i)=>{
